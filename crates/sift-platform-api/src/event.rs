@@ -4,7 +4,10 @@ use std::sync::Arc;
 use thiserror::Error;
 
 use crate::{
-    clipboard::ClipboardSequence, geometry::Output, input::HotkeyPress, window::WindowEvent,
+    clipboard::{ClipboardOwner, ClipboardSequence},
+    geometry::Output,
+    input::HotkeyPress,
+    window::WindowEvent,
 };
 
 /// Everything a backend reports
@@ -29,8 +32,14 @@ pub enum PlatformEvent {
     Hotkey(HotkeyPress),
     /// The clipboard changed; the sequence is `None` when the backend has no
     /// sequence numbers
+    ///
+    /// Every backend with [`ClipboardAccess::Unfocused`] reports changes,
+    /// including its own writes, which carry [`ClipboardOwner::Sift`].
+    ///
+    /// [`ClipboardAccess::Unfocused`]: crate::capabilities::ClipboardAccess::Unfocused
     ClipboardChanged {
         sequence: Option<ClipboardSequence>,
+        owner: ClipboardOwner,
     },
 }
 

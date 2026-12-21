@@ -84,6 +84,11 @@ impl InputInjector for RegularWindow {
     fn inject(&mut self, _injection: Injection, _press: KeyPress) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(Feature::Injection))
     }
+
+    /// Never presses anything, so there is nothing to release
+    fn release_modifiers(&mut self) -> Result<(), PlatformError> {
+        Ok(())
+    }
 }
 
 impl Clipboard for RegularWindow {

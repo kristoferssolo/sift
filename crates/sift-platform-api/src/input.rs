@@ -141,6 +141,18 @@ pub trait InputInjector {
     /// focus, and [`PlatformError::Unsupported`] when the backend cannot
     /// inject.
     fn inject(&mut self, injection: Injection, press: KeyPress) -> Result<(), PlatformError>;
+
+    /// Releases every modifier this injector pressed and still holds
+    ///
+    /// Never releases a modifier the user holds physically, and spends no
+    /// [`KeyPress`] because it sends nothing to the game's server. `sift-core`
+    /// calls it after every injection attempt, so a modifier stuck by a
+    /// failed or interrupted sequence cannot outlive the capture.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlatformError::Backend`] when the native call fails.
+    fn release_modifiers(&mut self) -> Result<(), PlatformError>;
 }
 
 #[cfg(test)]

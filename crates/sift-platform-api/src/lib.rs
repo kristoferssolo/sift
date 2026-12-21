@@ -18,7 +18,7 @@ pub use crate::{
     capabilities::{
         Backend, Capabilities, ClickThrough, ClipboardAccess, HotkeyMode, Presentation, Tracking,
     },
-    clipboard::{Clipboard, ClipboardSequence, ClipboardText},
+    clipboard::{Clipboard, ClipboardOwner, ClipboardSequence, ClipboardText},
     error::{Feature, PlatformError},
     event::{EventSink, PlatformEvent, SharedSink, SinkError},
     focus::{FocusControl, FocusTarget},
