@@ -35,8 +35,13 @@ struct Pin {
     sha256: String,
 }
 
+/// Lowercase hex SHA-256 of `bytes`
 fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    Sha256::digest(bytes)
+        .iter()
+        .flat_map(|byte| [byte >> 4, byte & 0x0f])
+        .filter_map(|nibble| char::from_digit(u32::from(nibble), 16))
+        .collect()
 }
 
 impl Pin {
@@ -319,6 +324,14 @@ fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn digest_is_lowercase_hex_sha256() {
+        assert_eq!(
+            digest(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
 
     #[test]
     fn translation_preserves_signed_variants() {

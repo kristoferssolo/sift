@@ -2,7 +2,7 @@
 use color_eyre::eyre::{ContextCompat, Result, WrapErr};
 use resvg::{
     tiny_skia::{Pixmap, Transform},
-    usvg::{Options, Tree},
+    usvg::{Options, Resolvers, Tree},
 };
 
 /// A class of SVG elements that renders into one atlas channel
@@ -64,7 +64,7 @@ fn render(svg: &str, scale: u16, ink: Ink) -> Result<(u32, u32, Vec<u8>)> {
         style_sheet: Some(ink.isolate().to_owned()),
         ..Options::default()
     };
-    let tree = Tree::from_str(svg, &options).wrap_err("parsing SVG")?;
+    let tree = Tree::from_str(svg, &options, &Resolvers::default()).wrap_err("parsing SVG")?;
     let size = tree.size().to_int_size();
     let width = size.width().saturating_mul(u32::from(scale));
     let height = size.height().saturating_mul(u32::from(scale));
