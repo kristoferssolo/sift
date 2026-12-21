@@ -2,7 +2,8 @@
 //!
 //! One event per line: a millisecond offset, a command and its arguments.
 //! `#` starts a comment. Offsets never decrease. Rectangles are
-//! `x,y+WIDTHxHEIGHT`.
+//! `x,y+WIDTHxHEIGHT`. A clipboard change names its owner (`game`, `sift`
+//! or `other`) after the sequence, or nothing when the owner is unknown.
 //!
 //! ```text
 //! 0    outputs 1@0,0+1920x1080=0,0+1920x1080
@@ -16,6 +17,7 @@
 //! 1100 minimize 1 on
 //! 1200 hotkey 3 17
 //! 1300 clipboard 42
+//! 1350 clipboard 43 game
 //! 1400 clipboard -
 //! 1500 detach 1
 //! ```
@@ -25,8 +27,8 @@
 use std::{fmt::Write, str::SplitWhitespace, time::Duration};
 
 use sift_platform_api::{
-    ClipboardSequence, GameWindowId, HotkeyId, HotkeyPress, KeyPress, LogicalRect, Output,
-    OutputId, PhysicalRect, Placement, PlatformEvent, WindowEvent,
+    ClipboardOwner, ClipboardSequence, GameWindowId, HotkeyId, HotkeyPress, KeyPress, LogicalRect,
+    Output, OutputId, PhysicalRect, Placement, PlatformEvent, WindowEvent,
 };
 use thiserror::Error;
 
@@ -114,10 +116,13 @@ pub fn render(event: &PlatformEvent) -> String {
         PlatformEvent::Hotkey(press) => {
             format!("hotkey {} {}", press.hotkey.0, press.press.sequence())
         }
-        PlatformEvent::ClipboardChanged { sequence } => sequence.map_or_else(
-            || "clipboard -".into(),
-            |sequence| format!("clipboard {}", sequence.0),
-        ),
+        PlatformEvent::ClipboardChanged { sequence, owner } => {
+            let sequence = sequence.map_or_else(|| "-".into(), |sequence| sequence.0.to_string());
+            owner_word(*owner).map_or_else(
+                || format!("clipboard {sequence}"),
+                |owner| format!("clipboard {sequence} {owner}"),
+            )
+        }
     }
 }
 
@@ -173,6 +178,15 @@ fn physical(r: PhysicalRect) -> String {
     format!("{},{}+{}x{}", r.x, r.y, r.width, r.height)
 }
 
+const fn owner_word(owner: ClipboardOwner) -> Option<&'static str> {
+    match owner {
+        ClipboardOwner::Game => Some("game"),
+        ClipboardOwner::Sift => Some("sift"),
+        ClipboardOwner::Other => Some("other"),
+        ClipboardOwner::Unknown => None,
+    }
+}
+
 const fn on(value: bool) -> &'static str {
     if value { "on" } else { "off" }
 }
@@ -197,6 +211,13 @@ fn parse_step(line: &str) -> Result<Step, Problem> {
             {
                 "-" => None,
                 value => Some(ClipboardSequence(parse(value, "clipboard sequence")?)),
+            },
+            owner: match tokens.next() {
+                None => ClipboardOwner::Unknown,
+                Some("game") => ClipboardOwner::Game,
+                Some("sift") => ClipboardOwner::Sift,
+                Some("other") => ClipboardOwner::Other,
+                Some(value) => return Err(invalid("clipboard owner", value)),
             },
         },
         window => PlatformEvent::Window(parse_window(window, &mut tokens)?),
@@ -356,7 +377,9 @@ mod tests {
 1100 minimize 1 on
 1200 hotkey 3 17
 1300 clipboard 42
+1350 clipboard 43 game
 1400 clipboard -
+1450 clipboard - sift
 1500 detach 1
 ";
 
@@ -385,6 +408,8 @@ mod tests {
             ("0 detach 1 now", Problem::Trailing("now".into())),
             ("0 attach 1 unknown windowed", Problem::Missing("title")),
             ("0 move 1 exact 1 0,0+10", invalid("rect", "0,0+10")),
+            ("0 clipboard 4 wine", invalid("clipboard owner", "wine")),
+            ("0 clipboard 4 game now", Problem::Trailing("now".into())),
         ];
         for (text, problem) in cases {
             assert_eq!(

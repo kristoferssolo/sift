@@ -5,12 +5,30 @@ use crate::error::PlatformError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ClipboardSequence(pub u64);
 
+/// Who owns the clipboard, as far as the backend can tell
+///
+/// Lets `sift-core` tell the game's copy from another application's, which
+/// a sequence number alone cannot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ClipboardOwner {
+    /// The tracked game window, such as Wine's selection window under X11
+    Game,
+    /// Sift itself, such as when it puts the user's text back
+    Sift,
+    /// Another application
+    Other,
+    /// The backend cannot tell, as with Wayland data-control
+    Unknown,
+}
+
 /// Text read from the clipboard
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClipboardText {
     pub text: String,
     /// The sequence the text was read at, when the backend has sequence numbers
     pub sequence: Option<ClipboardSequence>,
+    /// Who set the text
+    pub owner: ClipboardOwner,
 }
 
 /// Reads and writes clipboard text

@@ -48,7 +48,7 @@ external = ["serde", "serde_json", "tempfile", "thiserror", "tracing", "tracing-
 
 [sift-core]
 layer = 3
-external = ["tempfile", "thiserror", "tokio"]
+external = ["proptest", "tempfile", "thiserror", "tokio"]
 
 [sift-theme]
 layer = 4
