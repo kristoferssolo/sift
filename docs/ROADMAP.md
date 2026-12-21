@@ -32,7 +32,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| F0 | Foundation research and architecture docs | none | macOS | review | this coordinator thread | Research reports, ADRs 0001 to 0013, ARCHITECTURE, ROADMAP, AGENTS merged |
+| F0 | Foundation research and architecture docs | none | macOS | done | coordinator, [#1](https://github.com/kristoferssolo/sift/pull/1) | Research reports, ADRs 0001 to 0013, ARCHITECTURE, ROADMAP, AGENTS merged |
 | F1 | Workspace scaffold | F0 | macOS + CI | planned | | Virtual workspace per [ADR 0005](adr/0005-workspace-layering.md) with `sift-game`, `sift-platform-api`, `sift-platform`, `sift-core`, `sift-theme`, `sift-widgets`, `sift-ui`, `sift-shell`, `sift-shell-winit`, `sift-app`, `xtask`; workspace lints; `deny.toml` with license policy and wrappers; `xtask layers`; toolchain 1.100.1 with Linux and Windows targets; `--locked` everywhere; `sift` opens a regular iced window on macOS; `just check` and cross-target Clippy pass |
 | F2 | CI and supply chain | F1 | CI | planned | | CI per R10 section 3.2: `lint-fast`, `deny`, `check-linux`, `check-windows`, `check-macos` (main and weekly while private), `codegen-check`, `pr-title`, single `ci-ok` required check; SHA-pinned actions; nextest profiles; typos and actionlint; Renovate config; weekly fresh-resolve and beta canaries |
 | F3 | Linux test container | F1 | ghost (Podman) + CI | planned | | `ci/Containerfile` with -dev packages, headless Sway, Xvfb with a window manager, lavapipe; `just container-build`, `container-test`, `container-shell`; proven on ghost and in CI |
