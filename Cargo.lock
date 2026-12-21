@@ -3551,6 +3551,8 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "image",
+ "sift-game",
+ "sift-theme",
 ]
 
 [[package]]
