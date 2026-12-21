@@ -4,7 +4,8 @@
 //! edge rounds up, so the result always covers the input. A game rectangle
 //! converted either way never leaves an uncovered sliver, and an interactive
 //! region never loses a fractional pixel. With an integer scale and aligned
-//! input the conversion is exact.
+//! input the conversion is exact. An empty span stays empty: only its
+//! origin moves, rounded down.
 mod output;
 mod x11;
 
@@ -47,7 +48,7 @@ pub fn to_logical(rect: PhysicalRect, scale: Scale) -> Option<LogicalRect> {
 
 /// Maps the span `start..start + len` from a space whose origin is `from` to
 /// one whose origin is `to`, scaling offsets by `num / den` and rounding
-/// outward
+/// outward; an empty span stays empty
 fn map_span(start: i32, len: u32, from: i32, to: i32, num: u32, den: u32) -> Option<(i32, u32)> {
     let num = i128::from(num);
     let den = i128::from(den);
@@ -55,7 +56,10 @@ fn map_span(start: i32, len: u32, from: i32, to: i32, num: u32, den: u32) -> Opt
     let end_offset = offset.checked_add(i128::from(len))?;
     let to = i128::from(to);
     let begin = floor_div(offset.checked_mul(num)?, den)?.checked_add(to)?;
-    let end = ceil_div(end_offset.checked_mul(num)?, den)?.checked_add(to)?;
+    let end = match len {
+        0 => begin,
+        _ => ceil_div(end_offset.checked_mul(num)?, den)?.checked_add(to)?,
+    };
     Some((
         i32::try_from(begin).ok()?,
         u32::try_from(end.checked_sub(begin)?).ok()?,

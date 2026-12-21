@@ -52,7 +52,12 @@ fn edges(start: i32, len: u32) -> (i128, i128) {
 
 /// Whether `outer` covers `inner` once both are measured in 120ths of an
 /// outer pixel; `inner_units` is how many 120ths one inner pixel spans
+///
+/// An empty span covers an empty span: emptiness is kept, not covered.
 fn covers(outer: (i32, u32), inner: (i32, u32), inner_units: u32) -> bool {
+    if inner.1 == 0 {
+        return outer.1 == 0;
+    }
     let (outer_start, outer_end) = edges(outer.0, outer.1);
     let (inner_start, inner_end) = edges(inner.0, inner.1);
     let den = i128::from(Scale::DENOMINATOR);
@@ -256,20 +261,32 @@ fn the_documented_fractional_examples_hold() {
             height: 2
         })
     );
-    // An empty rect stays empty at an aligned origin
-    let empty = LogicalRect {
-        x: 2,
-        y: 2,
-        width: 0,
-        height: 0,
-    };
-    assert_eq!(
-        to_physical(empty, scale(180)),
-        Some(PhysicalRect {
-            x: 3,
-            y: 3,
+    // An empty rect stays empty, at aligned and unaligned origins
+    for (origin, physical) in [(2, 3), (1, 1)] {
+        let empty = LogicalRect {
+            x: origin,
+            y: origin,
             width: 0,
-            height: 0
-        })
-    );
+            height: 0,
+        };
+        assert_eq!(
+            to_physical(empty, scale(180)),
+            Some(PhysicalRect {
+                x: physical,
+                y: physical,
+                width: 0,
+                height: 0
+            })
+        );
+        let back = PhysicalRect {
+            x: origin,
+            y: origin,
+            width: 0,
+            height: 0,
+        };
+        assert_eq!(
+            to_logical(back, scale(180)).map(|r| (r.width, r.height)),
+            Some((0, 0))
+        );
+    }
 }

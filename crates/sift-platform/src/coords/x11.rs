@@ -28,13 +28,16 @@ pub struct X11Rect {
 ///
 /// A fullscreen game covers one output exactly, in logical or in physical
 /// pixels, which identifies the output whichever space the compositor uses.
-/// The X11 root origin can differ from the logical layout's, so a match by
-/// size alone is the last resort. Other bounds are taken as logical.
+/// Physical matches try the output's reported physical rectangle, then its
+/// logical origin scaled, as the original does. The X11 root origin can
+/// differ from both, so a match by size alone is the last resort. Other
+/// bounds are taken as logical.
 #[must_use]
 pub fn x11_to_logical(bounds: X11Rect, outputs: &[OutputLayout]) -> Placement {
     let covering = outputs
         .iter()
         .find(|o| covers(bounds, o, false, true))
+        .or_else(|| outputs.iter().find(|o| is_physical_rect(bounds, o)))
         .or_else(|| outputs.iter().find(|o| covers(bounds, o, true, true)))
         .or_else(|| {
             outputs
@@ -57,6 +60,16 @@ pub fn x11_to_logical(bounds: X11Rect, outputs: &[OutputLayout]) -> Placement {
         rect,
         output: output_for_logical(outputs, rect).map(OutputLayout::id),
     }
+}
+
+/// Whether `bounds` is the output's reported physical rectangle within a
+/// pixel
+fn is_physical_rect(bounds: X11Rect, output: &OutputLayout) -> bool {
+    let physical = output.physical();
+    near(bounds.x.into(), physical.x.into())
+        && near(bounds.y.into(), physical.y.into())
+        && near(bounds.width.into(), physical.width.into())
+        && near(bounds.height.into(), physical.height.into())
 }
 
 /// Whether `bounds` covers `output` within a pixel, with the output measured
@@ -99,7 +112,7 @@ const fn near(a: i64, b: i64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use sift_platform_api::OutputId;
+    use sift_platform_api::{Output, OutputId, PhysicalRect};
 
     use super::*;
 
@@ -176,6 +189,38 @@ mod tests {
             x11_to_logical(bounds, &outputs()),
             exact(1920, 2560, 1440, 2)
         );
+    }
+
+    #[test]
+    fn equal_panels_at_mixed_scales_match_by_physical_rect() {
+        // Two 1080p panels side by side; the right one runs at 150%
+        let panel = |id, x, width, height, units| {
+            OutputLayout::new(Output {
+                id: OutputId(id),
+                logical: LogicalRect {
+                    x,
+                    y: 0,
+                    width,
+                    height,
+                },
+                physical: PhysicalRect {
+                    x,
+                    y: 0,
+                    width: 1920,
+                    height: 1080,
+                },
+            })
+            .filter(|layout| layout.scale().units() == units)
+            .unwrap()
+        };
+        let outputs = [panel(1, 0, 1920, 1080, 120), panel(2, 1920, 1280, 720, 180)];
+        let bounds = X11Rect {
+            x: 1920,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        assert_eq!(x11_to_logical(bounds, &outputs), exact(1920, 1280, 720, 2));
     }
 
     #[test]
