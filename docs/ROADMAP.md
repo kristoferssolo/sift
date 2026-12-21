@@ -1,0 +1,175 @@
+# Sift roadmap
+
+The living plan for Sift: tasks, dependencies, status, owners, threads, gates, risks and open decisions. The coordinator thread keeps it current; each feature PR updates its own row. Architecture is in [`ARCHITECTURE.md`](ARCHITECTURE.md), decisions in [`adr/`](adr/), evidence in [`research/`](research/).
+
+Status legend: `done`, `review` (PR open), `active` (thread running), `ready` (dependencies met), `blocked` (waiting on a named dependency or decision), `planned`.
+
+## How work runs
+
+- **One T3 thread per task**, titled `Sift <ID> · <title>`, in its own worktree branched from the integrated `main` that contains its dependencies. Threads are grouped by milestone in T3.
+- **Briefs** state the task ID, base revision, scope (crates and files), interfaces it consumes and provides, acceptance criteria, relevant ADRs and research, and the permissions granted. The coordinator grants Full Send for Sift implementation tasks unless a task says otherwise.
+- **Models:** Claude Opus 5.5 for architecture and implementation; Gemini Neon (`antigravity`, `gemini-4-neon`) for performance work and long-form prose such as PR descriptions; Codex `gpt-6.1-sol` for independent reviews through `sol-loop`. Unavailable models are reported, never silently substituted.
+- **Review:** substantial PRs pass a `sol-loop` review before merge. Platform PRs also need their CI integration jobs green.
+- **Concurrency budget:** at most four Opus implementation threads at once. Nine concurrent Opus tracks exhausted the five-hour Claude limit in about 20 minutes on 2026-12-21. Reviews run on Codex and performance work on Gemini, which have separate quotas.
+- **Shared files:** the coordinator owns the root `Cargo.toml` sections other than `[workspace.dependencies]` additions, `deny.toml`, CI workflows and the ADR index. Threads reconcile `Cargo.lock` by rebasing and re-resolving with `--locked` checks.
+- **Live gates** are run by the user on ghost's physical seat ([ADR 0012](adr/0012-verification-model.md)). Agents prepare the build, checklist and evidence template.
+
+## Milestones
+
+| Milestone | Outcome | Exit criterion |
+| --- | --- | --- |
+| M0 Foundation | Workspace, CI, supply chain, Linux test container, visual direction chosen | F1, F2, F3 merged; D1 selected |
+| M1 Building blocks | Domain crates, platform contracts, shell seam, design system foundation, storage, diagnostics, benchmarks, all on macOS | A1 to A7, P1, P2, D2, D3, S1, Q1 to Q3, I1 merged |
+| M2 Overlays | X11, Wayland and Windows overlay backends behind the shared shell | P3 to P6 merged; G1 passed on Linux |
+| M3 Core loop | Hotkey to priced item card with filter verdict on PoE1 and PoE2 | U1, U2, I2 merged; G2 passed on Linux |
+| M4 Parity and depth | Filter editor, settings, trade login, regex, audit, client log, plugins, packaging | Per backlog item |
+
+Repository visibility: the user chose to make the repository public after M0's workspace scaffold and CI land. The coordinator confirms with the user before the switch.
+
+## Tasks
+
+### M0 Foundation
+
+| ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| F0 | Foundation research and architecture docs | none | macOS | review | this coordinator thread | Research reports, ADRs 0001 to 0013, ARCHITECTURE, ROADMAP, AGENTS merged |
+| F1 | Workspace scaffold | F0 | macOS + CI | planned | | Virtual workspace per [ADR 0005](adr/0005-workspace-layering.md) with `sift-game`, `sift-platform-api`, `sift-platform`, `sift-core`, `sift-theme`, `sift-widgets`, `sift-ui`, `sift-shell`, `sift-shell-winit`, `sift-app`, `xtask`; workspace lints; `deny.toml` with license policy and wrappers; `xtask layers`; toolchain 1.100.1 with Linux and Windows targets; `--locked` everywhere; `sift` opens a regular iced window on macOS; `just check` and cross-target Clippy pass |
+| F2 | CI and supply chain | F1 | CI | planned | | CI per R10 section 3.2: `lint-fast`, `deny`, `check-linux`, `check-windows`, `check-macos` (main and weekly while private), `codegen-check`, `pr-title`, single `ci-ok` required check; SHA-pinned actions; nextest profiles; typos and actionlint; Renovate config; weekly fresh-resolve and beta canaries |
+| F3 | Linux test container | F1 | ghost (Podman) + CI | planned | | `ci/Containerfile` with -dev packages, headless Sway, Xvfb with a window manager, lavapipe; `just container-build`, `container-test`, `container-shell`; proven on ghost and in CI |
+| D1 | Visual direction mocks | F0 | macOS | planned | | Three distinct static HTML directions, each with PoE1 and PoE2 variants, showing a price card, a panel frame, buttons, toggles and typography with OFL fonts; each direction carries a provisional token sheet (CSS custom properties per game, using the planned token names) per [ADR 0011](adr/0011-design-system.md); published for the user; user selects one |
+
+### M1 Building blocks (macOS first)
+
+| ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| D2 | Design token pipeline | F1, D1 | macOS | planned | | `tokens.toml` from the chosen direction's provisional token sheet; `cargo xtask codegen` emits `sift-theme` constants and CSS variables; `--check` in CI; `SiftTheme` with semantic classes |
+| D3 | Widget foundation | D2 | macOS | planned | | 9-slice frame primitive, glow primitive, texture atlas build, font registration with a resolution test, tracking and small-caps text widget, gallery example; no seams at scales 1.0, 1.25, 1.5, 2.0; full panel prepare and draw under 1 ms |
+| P1 | Platform contracts and macOS backends | F1 | macOS | planned | | `sift-platform-api` traits and events per [ADR 0006](adr/0006-platform-abstraction.md); `regular-window` and `replay` backends; `FocusArbiter` ported with attribution; coordinate conversions with property tests; capability-based backend selection as a pure function; recorded event fixtures for PoE1 and PoE2 window lifecycles |
+| P2 | Shell seam | P1 | macOS | planned | | `sift-shell` trait and `SurfaceSpec` diffing; `InteractiveRegions` operation; `sift-shell-winit` regular-window host with two surfaces; idle CPU 0% between animations; regions logged on layout change (PoC-M1) |
+| Q3 | Shared runtime PoC | F1 | macOS | planned | | iced runs on the app-owned Tokio runtime through a custom executor, or ADR 0009 is amended to two runtimes with measurements |
+| I1 | Capture flow policy | P1 | macOS | planned | | `sift-core` capture state machine: one copy keystroke per key press, clipboard borrow and restore, staleness by sequence or owner, timeouts, game-focus gating, basic-copy hint; property tests with a fake backend replaying 0 to 700 ms, missing and stale responses; modifiers always released |
+| A1 | Game data pipeline | F1 | macOS | planned | | `sift-data` bundles per game and patch (postcard plus zstd) from repoe-fork and trade stat ids via `cargo xtask data`; embedded English baseline; versioning; `docs/DATA-SOURCES.md` entries |
+| A2 | Item parser | A1 | macOS | planned | | `sift-item` parses PoE1 and PoE2 basic and advanced copies across item classes with explicit `Game`; unknown sections preserved; fixture corpus (self-captured plus EE2 MIT with attribution); snapshot tests and a fuzz target; under 5 µs per item |
+| A3 | Stat matcher | A1, A2 | macOS | planned | | `sift-stats` normalized-hash matching with disambiguation; at least 98% agreement with a hand-checked set of 200 fixture mod lines; under 25 µs for 8 mods |
+| A4 | Trade transport and rate limiter | F1 | macOS | planned | | `sift-net` transport and fixture transport; `sift-trade` limiter with state per `X-Rate-Limit-Policy` and rule shared by every endpoint mapped to that policy, one request in flight until a policy is known, slot reservation, 429 classification, no automatic retry after 4xx; penalty state exported and restored as a versioned value (persisted through `sift-store` in I2); cookie-less requests and `Sift/<version>` User-Agent per [ADR 0008](adr/0008-trade-and-external-services.md); simulation never exceeds advertised buckets, including two endpoints that share one policy |
+| A5 | Trade query builder | A3, A4 | macOS | planned | | Query model from parsed items for both games and the `pathofexile2.com` host; result parsing; cancellation; tests against recorded cassettes |
+| A6 | Pricing sources | A4, S1 | macOS | planned | | Currency Exchange feed and poe.ninja clients with responses cached in `cache.db` and credit; league handling; recorded fixtures |
+| A7 | Filter document and verdict | F1, A2 | macOS | planned | | `sift-filter` lossless CST round-trips representative PoE1 and PoE2 filters byte for byte; malformed input reported with line numbers; read-only matcher returns the matching block for a parsed item; 2 MB filter loads under 10 ms |
+| Q1 | Benchmarks and perf harness | F1 | macOS, later all | planned | | divan and gungraun benches wired into `just bench` and a CI job; dhat allocation budget tests; `sift-perf-harness` measuring idle CPU, wakeups, RSS and frame times with documented method per OS. Owner: Gemini Neon |
+| Q2 | Diagnostics | F1 | macOS | planned | | `sift-diag` subscriber, rolling logs, ring buffer, panic crash files; `sift diagnose` redacted bundle; gate evidence template in `.github/ISSUE_TEMPLATE/` |
+| S1 | Storage foundation | F1 | macOS | planned | | `sift-store`: app directories per OS, versioned TOML settings with migrations and atomic writes, `state.db` and `cache.db` behind actor threads with `rusqlite_migration`, a typed key-value API in `state.db` for small state such as limiter penalties, a TTL cache API in `cache.db`; corruption and migration tests on temp directories per [ADR 0009](adr/0009-runtime-and-persistence.md) |
+
+### M2 Overlays
+
+| ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| P3 | X11 and XWayland backend | P2, F3 | ghost container, seat | planned | | `sift-platform-x11`: tracking, XInput2 hotkeys, XTest injection, selection clipboard, `FocusBroker` with both Wine grab strategies; X11 overlay host in `sift-shell-winit` with SHAPE input regions and window types (PoC-X1); container tests on Xvfb with a window manager |
+| P4 | Wayland backend | P2, F3; hybrid part needs P3 | ghost container, seat | planned | | Capability probe; `sift-shell-wayland` on `iced_exwlshell` pinned exactly; full-output overlay surface with runtime input region and keyboard modes; compositor IPC trackers for KWin, Hyprland, Sway, niri plus wlr-foreign-toplevel; data-control clipboard; XWayland hybrid composition; container tests on headless Sway (PoC-L2, P0, P2) |
+| P5 | Windows backend | P2, F2 | CI Windows runners | planned | | `sift-platform-windows`: WinEvent tracking, `RegisterHotKey`, `SendInput`, clipboard sequence; overlay host with DirectComposition transparency, no-activate show, persistent extended styles, physical positioning, region click-through (PoC-W1, W2); `sift-fakegame` helper; integration tests on Windows runners |
+| P6 | Gate D1: overlay host strategy | P3, P5 | coordinator | planned | | ADR deciding between `iced::daemon` with patches and a Sift-owned fork of `iced_winit`, listing each gap and its resolution |
+| G1 | Gate 1: live overlay | P3, P4, Q2, I1 | ghost seat (user) | planned | | User confirms interactive regions, text focus, dismissal, click-through, alt-tab, fullscreen transitions, monitor moves and fractional scaling over live PoE1 and PoE2 on KDE Plasma and one wlroots compositor, plus X11 mode; idle CPU and GPU recorded. Windows portion pending hardware |
+
+### M3 Core loop
+
+| ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| D4 | Core loop mocks | D1, D2, A2 | macOS | planned | | Distinct static mocks of the price card with filter verdict and the mod filter panel, using real parsed items for both games; user selects one |
+| U1 | Price check overlay UI | D3, D4, A5, A6, A7 | macOS, then all | planned | | Chosen mock implemented in `sift-ui`; item card renders immediately; prices stream in; filter verdict shown; no focus loss |
+| U2 | Mod filter controls | U1 | macOS, then all | planned | | Toggle mods, edit roll ranges, re-query with live result counts, keyboard navigation |
+| I2 | Core loop integration | U1, I1, G1, P5, P6, S1 | all backends | planned | | Hotkey to priced card end to end on X11, Wayland and Windows backends, Windows on the host strategy chosen in P6; limiter penalties persist across restarts; latency spans recorded against [ADR 0013](adr/0013-performance-budgets.md) budgets |
+| G2 | Gate 2: live core loop | I2, U2 | ghost seat (user) | planned | | User confirms copy, parse, filter verdict, price check and refiltering over live PoE1 and PoE2. Windows portion pending hardware |
+
+### M4 Parity and depth (ordered backlog)
+
+| ID | Task | Deps | Notes |
+| --- | --- | --- | --- |
+| B1 | Local filter editor | A7, G2 | Edits, persisted undo journal, atomic saves, backups, concurrent edit detection; approved mocks |
+| B2 | Online filter sync | B1 | FilterBlade filters with intent-based replay of local edits |
+| B3 | Settings, profiles and layout | G2 | Settings and profile screens on S1's store; per-game settings; draggable panels; offscreen recovery; approved mocks |
+| B4 | Trade login | A4 | Optional logged-in session as Scalpel offers; webview login window or pasted id; OS keyring |
+| B5 | Regex generator | A1 | Sift's own generator for stash, maps and waystones |
+| B6 | Economy audit | A6, A7 | Retier filter blocks by current prices |
+| B7 | Client log | F1 | `sift-clientlog`: zones, level-ups, whispers; Steam and Proton path discovery |
+| B8 | Chat macros | I1 | One action per key press |
+| B9 | Cheat sheets | U1 | Prefabs and user images |
+| B10 | Multi-language clients | A2, A3 | As repoe-fork data allows |
+| B11 | `sift ctl` and plugin phase 1 | Q2 | Versioned IPC event and command stream |
+| B12 | Plugin phase 2 | B11 | Wasmtime components, WIT, capability manifests, declarative UI |
+| B13 | Packaging | G2 | Velopack (Windows installer, AppImage), deb, rpm, AUR; update N to N+1 test; nothing published without authorization |
+| B14 | iced 0.15 migration | upstream | When iced 0.15 and `iced_exwlshell` support it |
+| B15 | Windows live gate | hardware | Run G1 and G2 checklists on Windows |
+| B16 | macOS overlay | deferred | `sift-platform-macos` and an NSPanel host |
+| B17 | PoE1 tools | U1 | Dust explorer, divination card explorer, socket recolor |
+| B18 | Screen capture features | P3 to P5 | Panel detection and capture-backed tools with their own budgets |
+
+## What can run where
+
+| Now on macOS | Needs Linux (ghost containers or seat) | Needs Windows |
+| --- | --- | --- |
+| F1, F2 (CI), D1 to D4, P1, P2, S1, Q1 to Q3, I1, A1 to A7, U1, U2, most of M4 | F3, P3, P4, G1, G2, Linux idle measurements | P5 integration tests (CI runners), Windows live gate (hardware, pending) |
+
+## Proofs of concept
+
+| PoC | Retires | Task |
+| --- | --- | --- |
+| PoC-M1 runner-agnostic UI with two surfaces and interactive regions | Shell seam design | P2 |
+| PoC-R1 9-slice, glow, atlas, fonts | Textured design feasibility and cost | D3 |
+| Shared runtime | ADR 0009 runtime choice | Q3 |
+| P0 Wayland capability probe | Compositor detection and protocol matrix | P4 |
+| PoC-L2 exwlshell overlay with runtime input regions and keyboard modes | Layer-shell interaction model | P4 |
+| P2 compositor trackers | Geometry and focus per compositor | P4 |
+| P3 mapped versus unmapped surface cost | Direct scanout and VRR for the game | P4, G1 |
+| P4 XWayland hybrid | Hotkeys and XTest from a layer-shell process | P4, G1 |
+| PoC-X1 X11 overlay with SHAPE regions | X11 presentation and focus | P3 |
+| FocusBroker strategies | Wine fullscreen pointer grabs | P3, G1 |
+| PoC-W1 Windows transparency, no-activate, styles, DPI | Windows presentation | P5 |
+| PoC-W2 Windows region click-through | Windows input | P5 |
+| D1 host strategy | Fork or patch iced_winit | P6 |
+
+## Risks
+
+| Risk | Likelihood | Impact | Mitigation | Owner |
+| --- | --- | --- | --- | --- |
+| Wine and Proton fullscreen pointer grabs send overlay clicks to the game | High | High | Two FocusBroker strategies, live PoC on the seat | P3 |
+| Windows transparency needs patches or a fork of iced's winit shell | High | High | DirectComposition patch, PoC-W1, gate D1 | P5, P6 |
+| `iced_exwlshell` breaks APIs or stalls | Medium | High | Exact pin, isolated crate, smithay-client-toolkit fallback budgeted | P4 |
+| Windows behavior unverified without hardware | Certain until hardware | High | CI with a fake game window; Windows live gate tracked as open | P5, B15 |
+| GGG changes or blocks the trade endpoints, or PoE2 host migration | Medium | High | Adapter boundary, recorded fixtures, host in data manifest | A4, A5 |
+| Stat data lags patches | High | Medium | Runtime `/data/stats` freshness check, data CI diff | A1, A3 |
+| Cloudflare challenges on trade requests | Medium | High | Cookie-less requests, 429 classification, no header leakage | A4 |
+| Compositor variance (KWin script API, portals, XTest prompts on KWin 6.1 to 6.3) | High | Medium | Capability probing, per-compositor matrix, container tests | P4, G1 |
+| Mapped transparent overlay costs the game direct scanout or VRR | Medium | Medium | Measure in PoC P3; unmap instead of hiding where it matters, keeping GPU resources alive ([ADR 0013](adr/0013-performance-budgets.md)) | P4 |
+| iced release cadence (0.15 unreleased a year after 0.14) | Medium | Medium | Stay on 0.14 with small patches; B14 migration task | coordinator |
+| Claude usage limits stall parallel threads | High | Medium | Concurrency budget; resume threads after reset | coordinator |
+| GPL dependency enters transitively | Low | High | cargo-deny license gate on every PR | F2 |
+
+## Open decisions
+
+| Decision | Owner | Needed by |
+| --- | --- | --- |
+| Visual direction and fonts | user | D2 |
+| Trade login mechanism (webview window or pasted session id) | coordinator, with user review | B4 |
+| Windows code signing route (Azure eligibility depends on country; SignPath needs a public repo) | user | B13 |
+| Confirm making the repository public after F1 and F2 | user | after F2 |
+
+## Thread ledger
+
+| Task | Thread | Model | Status |
+| --- | --- | --- | --- |
+| Coordinator | [Native PoE overlay architecture roadmap](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/c9cb029a-580b-477b-87f5-6597175bbdff) | Claude Opus 5.5 | active |
+| G0 ghost probe | [Sift G0 · ghost Linux environment probe](t3-thread://v2/03e17013-07f2-4cd2-adcd-7f67a05575d2/mcp:launch:4fc9bdb57261a96539203f00bb72b6eb87c490b61d21333d0697d2aa0f8d8466) | Claude Opus 5.5 | done |
+| R01 | [Sift R01 · Scalpel feature inventory](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Af384c5a3-de83-4701-a00b-85557f782db1) | Claude Opus 5.5 | done |
+| R02 | [Sift R02 · Iced integration and rendering](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Aa0ee5ae9-64b8-4996-bb2d-822808856efa) | Claude Opus 5.5 | done |
+| R03 | [Sift R03 · Wayland and layer-shell](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Ad1dad690-4d96-43a1-bfbf-50300b79a6e2) | Claude Opus 5.5 | done |
+| R04 | [Sift R04 · X11, XWayland, Wine and Proton](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Aa6703040-8e90-44fc-b9ba-f27f0d35bdf8) | Claude Opus 5.5 | done |
+| R05 | [Sift R05 · Windows overlay](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3A36dbc430-5897-4ba7-9ed7-6c2ec605ec59) | Claude Opus 5.5 | done |
+| R06 | [Sift R06 · Workspace architecture](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Adeb1e268-fb1f-44e3-9e4a-8754737be352) | Claude Opus 5.5 | done |
+| R07 | [Sift R07 · Item parsing, trade and data](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3A62016d0b-ff9b-4161-aede-c751c0242b86) | Claude Opus 5.5 | done |
+| R08 | [Sift R08 · Performance and benchmarking](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3Ad233b77f-31bc-4a01-ad57-9873b084e5df) | Gemini Neon | done |
+| R09 | [Sift R09 · UI design system and widgets](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3A37822f6e-2529-4e17-800a-ff838845bb05) | Claude Opus 5.5 | done |
+| R10 | [Sift R10 · Testing, CI and packaging](t3-thread://v2/79237069-6743-45c9-87f6-2c8e94fd115c/thread:delegated-task:command%3Amcp%3A3baff8fd-05be-4fb0-84f8-840ddb9be002%3Adelegate-task%3A03fd29a0-a300-4d2b-98d2-9daf67eeb76f) | Claude Opus 5.5 | done |
+
+## Changelog
+
+- 2026-12-21: Initial roadmap from the ten research tracks, replacing the draft plan.
+- 2026-12-21: Review round 1 fixes: listed intra-layer edges, enforcement split between `xtask layers` and cargo-deny wrappers, per-policy rate limits, new S1 storage foundation task, I2 depends on P5 and P6, provisional D1 tokens and D4 after D2, overlay hidden rather than destroyed while the game runs.
