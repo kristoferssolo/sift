@@ -1,9 +1,11 @@
 [tools]
 just = "1.59.0"
 cargo-nextest = "0.9.152"
+# Generates release notes into CHANGELOG.md through `just changelog` and cliff.toml
 git-cliff = "2.14.2"
+# Rebuilds and reruns checks on save through `just watch`
 "cargo:bacon" = "3.26.0"
+# Checks licences, advisories, bans and sources against deny.toml in `just deny`
 cargo-deny = "0.22.3"
-typos = "1.53.0"
-actionlint = "1.7.12"
-zig = "0.17.1"
+# Caches rustc output when RUSTC_WRAPPER=sccache is set in the environment
+sccache = "0.22.0"

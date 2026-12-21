@@ -19,7 +19,7 @@ Sift targets Linux (X11, XWayland and wlr-layer-shell Wayland compositors such a
 
 Generated from [starter-rs](https://github.com/kristoferssolo/starter-rs/tree/a33cc5cd4d602f5f5cdd5aef28aaf057b07bdbae). Run `just setup` to install the pinned toolchain and tools. Use `just` to list recipes and `just check` for the workspace checks, including dependency policy and crate layers.
 
-Run `just build` and open `target/debug/sift` for the regular development window. Use `just clippy-linux` and `just clippy-windows` to check both target configurations from macOS. Register new crates and their direct dependencies in `xtask/layers.toml`, then run `cargo xtask layers`.
+Run `just build` and open `target/debug/sift` for the regular development window. CI runs Clippy and tests on Linux and Windows. Register new crates and their direct dependencies in `xtask/layers.toml`, then run `cargo xtask layers`.
 
 ## License
 
