@@ -57,6 +57,7 @@ Sift is `MIT OR Apache-2.0`. See [ADR 0002](docs/adr/0002-clean-room-licensing.m
 - No agent or model attribution in commits or PR descriptions (no `Co-Authored-By`, no generated-by footers).
 - One logical scope per PR. Substantial work gets an independent review through the `sol-loop` skill with Codex `gpt-6.1-sol` before it is considered done.
 - Use the `file-pr` skill to open PRs and `babysit-pr` for CI and review follow-up.
+- PRs are rebase-merged, never squashed. `main` is protected by a ruleset (PR, linear history, required checks, resolved threads, no bypass). Rebase your own branch and push with `--force-with-lease` to keep up with `main`.
 - Update `docs/ROADMAP.md` status for your task in the PR that completes it.
 
 ## Platform verification
