@@ -1,0 +1,203 @@
+# game	source	class	rarity	name	text	expected trade stat id
+# Lines from the sift-item fixture corpus (crates/sift-item/tests/fixtures)
+poe1	crafted	Body Armours	rare	-	+19(16-20) to Intelligence	crafted.stat_328541901
+poe1	crafted	Rings	rare	-	+12% to Fire Resistance	crafted.stat_3372524247
+poe1	enchant	Jewels	rare	-	2 Added Passive Skills are Jewel Sockets	enchant.stat_4079888060
+poe1	enchant	Jewels	rare	-	Adds 8 Passive Skills	enchant.stat_3086156145
+poe1	explicit	Amulets	unique	-	+92 to all Attributes	explicit.stat_1379411836
+poe1	explicit	Amulets	unique	-	-4 Physical Damage taken from Attack Hits	explicit.stat_3441651621
+poe1	explicit	Body Armours	rare	-	+14(12-14)% to all Elemental Resistances	explicit.stat_2901986750
+poe1	explicit	Body Armours	rare	-	+22(20-25) to maximum Life	explicit.stat_3299347043
+poe1	explicit	Body Armours	rare	-	+31(29-33) to maximum Energy Shield	explicit.stat_4052037485
+poe1	explicit	Body Armours	rare	-	41(39-42)% increased Energy Shield	explicit.stat_4015621042
+poe1	explicit	Boots	rare	-	+38(36-41)% to Lightning Resistance	explicit.stat_1671376347
+poe1	explicit	Jewels	rare	-	1 Added Passive Skill is Burning Bright	explicit.stat_4199056048
+poe1	explicit	Jewels	rare	-	Added Small Passive Skills also grant: +2 to Strength	explicit.stat_3258414199
+poe1	explicit	Jewels	rare	-	Added Small Passive Skills also grant: 3% increased Damage	explicit.stat_1719521705
+poe1	explicit	Jewels	unique	-	+28(20-30)% to Critical Strike Multiplier while affected by Precision	explicit.stat_1817023621
+poe1	explicit	Jewels	unique	-	5(4-6)% increased maximum Energy Shield	explicit.stat_2482852589
+poe1	explicit	Jewels	unique	-	5(4-6)% increased maximum Life	explicit.stat_983749596
+poe1	explicit	Jewels	unique	-	5(4-6)% increased maximum Mana	explicit.stat_2748665614
+poe1	explicit	Life Flasks	magic	-	135% increased Recovery rate	explicit.stat_173226756
+poe1	explicit	Life Flasks	magic	-	50% of Recovery applied Instantly	explicit.stat_2503377690
+poe1	explicit	Life Flasks	magic	-	50% reduced Amount Recovered	explicit.stat_700317374
+poe1	explicit	Life Flasks	magic	-	Grants Immunity to Bleeding for 13(12-14) seconds if used while Bleeding\nGrants Immunity to Corrupted Blood for 13(12-14) seconds if used while affected by Corrupted Blood	explicit.stat_182714578
+poe1	explicit	Maps	rare	-	26(22-25)% increased Monster Damage	explicit.stat_1890519597
+poe1	explicit	Maps	rare	-	46(40-49)% more Monster Life	explicit.stat_95249895
+poe1	explicit	Maps	rare	-	Area has patches of Burning Ground	explicit.stat_133340941
+poe1	explicit	Maps	rare	-	Monsters take 40% reduced Extra Damage from Critical Strikes	explicit.stat_337935900
+poe1	explicit	Maps	rare	-	Players have -12(-12--9)% to all maximum Resistances	explicit.stat_3376488707
+poe1	explicit	Rings	magic	-	+44% to Cold Resistance	explicit.stat_4220027924
+poe1	explicit	Rings	rare	-	+38% to Lightning Resistance	explicit.stat_1671376347
+poe1	explicit	Rings	rare	-	+42 to maximum Life	explicit.stat_3299347043
+poe1	explicit	Rings	rare	-	Adds 4 to 9 Physical Damage to Attacks	explicit.stat_3032590688
+poe1	explicit	Two Hand Axes	rare	-	137(135-154)% increased Physical Damage	explicit.stat_1509134228
+poe1	explicit	Two Hand Axes	rare	-	17(17-19)% increased Attack Speed	explicit.stat_210067635
+poe1	explicit	Two Hand Swords	unique	-	+92 to maximum Life	explicit.stat_3299347043
+poe1	explicit	Two Hand Swords	unique	-	20% increased Area of Effect for Attacks	explicit.stat_1840985759
+poe1	explicit	Two Hand Swords	unique	-	517% increased Physical Damage	explicit.stat_1509134228
+poe1	explicit	Two Hand Swords	unique	-	Adds 70 to 90 Physical Damage	explicit.stat_1940865751
+poe1	explicit	Two Hand Swords	unique	-	Deal no Elemental Damage	explicit.stat_2998305364
+poe1	explicit	Two Hand Swords	unique	-	Your Physical Damage can Shock	explicit.stat_3848047105
+poe1	fractured	Boots	rare	-	35% increased Movement Speed	fractured.stat_2250533757
+poe1	implicit	Amulets	unique	-	+14 to all Attributes	implicit.stat_1379411836
+poe1	implicit	Boots	rare	-	+14(8-12)% to Fire and Lightning Resistances	implicit.stat_3441501978
+poe1	implicit	Boots	rare	-	12% chance to avoid being Stunned	implicit.stat_4262448838
+poe1	implicit	Rings	magic	-	+12% to Global Critical Strike Multiplier	implicit.stat_3556824919
+poe1	implicit	Rings	magic	-	+24% to Cold Resistance	implicit.stat_4220027924
+poe1	implicit	Rings	rare	-	+14% to Fire and Cold Resistances	implicit.stat_2915988346
+poe1	implicit	Shields	-	-	+10% to all Elemental Resistances	implicit.stat_2901986750
+poe1	implicit	Two Hand Swords	unique	-	30% increased Elemental Damage with Attack Skills	implicit.stat_387439868
+poe2	corruption	Body Armours	unique	-	+10% to all Elemental Resistances	enchant.stat_2901986750
+poe2	crafted	Bows	rare	-	+3.45(3.11-3.8)% to Critical Hit Chance	crafted.stat_518292764
+poe2	desecrated	Amulets	rare	-	+17(13-17)% to Fire and Chaos Resistances	desecrated.stat_378817135
+poe2	desecrated	Body Armours	rare	-	+256(226-256) to Armour	desecrated.stat_809229260
+poe2	desecrated	Bows	rare	-	Adds 21(16-24) to 39(28-42) Physical Damage	desecrated.stat_1940865751
+poe2	desecrated	Crossbows	rare	-	Gain 21(21-27) Mana per enemy killed	desecrated.stat_1368271171
+poe2	desecrated	Rings	rare	-	+21% to Lightning Resistance	desecrated.stat_1671376347
+poe2	enchant	Crossbows	rare	-	45% increased Elemental Damage with Attacks	enchant.stat_387439868
+poe2	explicit	Amulets	rare	-	+112(110-124) to maximum Life	explicit.stat_3299347043
+poe2	explicit	Amulets	rare	-	+3 to Level of all Spell Skills	explicit.stat_124131830
+poe2	explicit	Amulets	rare	-	+30(30-33) to Spirit	explicit.stat_3981240776
+poe2	explicit	Amulets	rare	-	+90(90-104) to maximum Mana	explicit.stat_1050105434
+poe2	explicit	Amulets	rare	-	29(27-30)% increased Spell Damage	explicit.stat_2974417149
+poe2	explicit	Belts	rare	-	+32(31-35)% to Fire Resistance	explicit.stat_3372524247
+poe2	explicit	Belts	rare	-	+33(31-33) to Strength	explicit.stat_4080418644
+poe2	explicit	Belts	rare	-	+94(73-97) to Stun Threshold	explicit.stat_915769802
+poe2	explicit	Belts	rare	-	11(10-15)% increased Charm Effect Duration	explicit.stat_1389754388
+poe2	explicit	Belts	unique	-	All Mage's Legacies have 39(25-50)% increased effect per duplicate Mage's Legacy you have	explicit.stat_3874491706
+poe2	explicit	Body Armours	rare	-	+70(70-86) to Armour	explicit.stat_809229260
+poe2	explicit	Body Armours	rare	-	103(101-110)% increased Armour	explicit.stat_2866361420
+poe2	explicit	Body Armours	rare	-	48(50-46)% reduced Duration of Bleeding on You	explicit.stat_1692879867
+poe2	explicit	Body Armours	rare	-	Hits against you have 44(40-50)% reduced Critical Damage Bonus	explicit.stat_3855016469
+poe2	explicit	Body Armours	unique	-	124(100-150)% increased Evasion and Energy Shield	explicit.stat_1999113824
+poe2	explicit	Bows	rare	-	+113(98-123) to Accuracy Rating	explicit.stat_803737631
+poe2	explicit	Bows	rare	-	+3 to Level of all Attack Skills	explicit.stat_3035140377
+poe2	explicit	Bows	rare	-	+4.4(3.81-4.4)% to Critical Hit Chance	explicit.stat_518292764
+poe2	explicit	Bows	rare	-	134(110-134)% increased Physical Damage	explicit.stat_1509134228
+poe2	explicit	Bows	rare	-	15% increased Light Radius	explicit.stat_1263695895
+poe2	explicit	Bows	rare	-	15(14-16)% increased Attack Speed	explicit.stat_681332047
+poe2	explicit	Bows	rare	-	20(20-25)% chance to gain Onslaught on Killing Hits with this Weapon	explicit.stat_1881230714
+poe2	explicit	Bows	rare	-	Adds 27(20-30) to 36(31-46) Fire Damage	explicit.stat_709508406
+poe2	explicit	Bows	rare	-	Adds 32(26-39) to 59(44-66) Physical Damage	explicit.stat_1940865751
+poe2	explicit	Bows	rare	-	Adds 5(1-5) to 82(62-89) Lightning Damage	explicit.stat_3336890334
+poe2	explicit	Bows	rare	-	Adds 9(6-9) to 13(10-15) Cold Damage	explicit.stat_1037193709
+poe2	explicit	Bows	rare	-	Leeches 9.6(9-9.9)% of Physical Damage as Life	explicit.stat_55876295
+poe2	explicit	Charms	magic	-	Recover 106(96-130) Life when Used	explicit.stat_2365392475
+poe2	explicit	Crossbows	rare	-	+7 to Level of all Projectile Skills	explicit.stat_1202301673
+poe2	explicit	Crossbows	rare	-	109(100-119)% increased Elemental Damage with Attacks	explicit.stat_387439868
+poe2	explicit	Crossbows	rare	-	Leeches 7.59(7-7.9)% of Physical Damage as Mana	explicit.stat_669069897
+poe2	explicit	Crossbows	rare	-	Loads 2 additional bolts	explicit.stat_1967051901
+poe2	explicit	Foci	unique	-	+26(20-30)% to Lightning Resistance	explicit.stat_1671376347
+poe2	explicit	Foci	unique	-	+5% to Maximum Lightning Resistance	explicit.stat_1011760251
+poe2	explicit	Foci	unique	-	40% increased Mana Regeneration Rate	explicit.stat_789117908
+poe2	explicit	Foci	unique	-	40% increased Mana Regeneration Rate while stationary	explicit.stat_3308030688
+poe2	explicit	Foci	unique	-	56(50-70)% increased Energy Shield	explicit.stat_4015621042
+poe2	explicit	Helmets	unique	-	+11(10-15) to maximum Energy Shield	explicit.stat_3489782002
+poe2	explicit	Helmets	unique	-	+17(10-20) to Intelligence	explicit.stat_328541901
+poe2	explicit	Helmets	unique	-	+21(20-25) to Evasion Rating	explicit.stat_2144192055
+poe2	explicit	Helmets	unique	-	21(20-40)% increased Critical Hit Chance for Spells	explicit.stat_737908626
+poe2	explicit	Helmets	unique	-	Blood Magic	explicit.stat_2801937280
+poe2	explicit	Life Flasks	magic	-	54% increased Amount Recovered	explicit.stat_700317374
+poe2	explicit	Rings	rare	-	+15(11-15)% to Cold Resistance	explicit.stat_4220027924
+poe2	explicit	Rings	rare	-	11% increased Rarity of Items found	explicit.stat_3917489142
+poe2	explicit	Sceptres	rare	-	52(51-55)% increased Spirit	explicit.stat_3984865854
+poe2	explicit	Sceptres	rare	-	Allies in your Presence deal 2(1-2) to 34(33-40) added Attack Lightning Damage	explicit.stat_2854751904
+poe2	explicit	Sceptres	rare	-	Minions have 28(26-30)% increased maximum Life	explicit.stat_770672621
+poe2	explicit	Wands	rare	-	20% reduced Attribute Requirements	explicit.stat_3639275092
+poe2	explicit	Wands	rare	-	71(65-74)% increased Chaos Damage	explicit.stat_736967255
+poe2	explicit	Wands	rare	-	Gain 28(28-30)% of Damage as Extra Cold Damage	explicit.stat_2505884597
+poe2	explicit	Waystones	rare	-	+31(30-34)% Monster Elemental Resistances	explicit.stat_1054098949
+poe2	explicit	Waystones	rare	-	20(20-25)% more Monster Life	explicit.stat_95249895
+poe2	explicit	Waystones	rare	-	30(26-30)% increased Monster Damage	explicit.stat_1890519597
+poe2	explicit	Waystones	rare	-	40(50-40)% less effect of Curses on Monsters	explicit.stat_3796523155
+poe2	explicit	Waystones	rare	-	Area has patches of Shocked Ground	explicit.stat_3477720557
+poe2	explicit	Waystones	rare	-	Monsters Break Armour equal to 29(25-30)% of Physical Damage dealt	explicit.stat_1879340377
+poe2	explicit	Waystones	rare	-	Monsters are Armoured	explicit.stat_2539290279
+poe2	rune	Body Armours	unique	-	+20 to Spirit	rune.stat_2704225257
+# Hand-written lines
+poe1	explicit	Rings	rare	-	+45 to maximum Life	explicit.stat_3299347043
+poe1	explicit	Boots	rare	-	+38% to Cold Resistance	explicit.stat_4220027924
+poe1	explicit	Amulets	rare	-	+12% to all Elemental Resistances	explicit.stat_2901986750
+poe1	explicit	Boots	rare	-	25% increased Movement Speed	explicit.stat_2250533757
+poe1	explicit	One Hand Swords	rare	-	Adds 12 to 24 Physical Damage	explicit.stat_1940865751
+poe1	explicit	Rings	rare	-	Adds 12 to 24 Physical Damage to Attacks	explicit.stat_3032590688
+poe1	explicit	Two Hand Axes	rare	-	120% increased Physical Damage	explicit.stat_1509134228
+poe1	explicit	Bows	rare	-	15% increased Attack Speed	explicit.stat_210067635
+poe1	explicit	Gloves	rare	-	8% increased Attack Speed	explicit.stat_681332047
+poe1	explicit	Body Armours	rare	-	+85 to Armour	explicit.stat_3484657501
+poe1	explicit	Belts	rare	-	+320 to Armour	explicit.stat_809229260
+poe1	explicit	Helmets	rare	-	62% increased Evasion Rating	explicit.stat_124859000
+poe1	explicit	Amulets	rare	-	18% increased Evasion Rating	explicit.stat_2106365538
+poe1	explicit	Shields	rare	-	+48 to maximum Energy Shield	explicit.stat_4052037485
+poe1	explicit	Rings	rare	-	+28 to maximum Energy Shield	explicit.stat_3489782002
+poe1	explicit	Wands	rare	-	68% increased Spell Damage	explicit.stat_2974417149
+poe1	explicit	Amulets	rare	-	+30% to Global Critical Strike Multiplier	explicit.stat_3556824919
+poe1	explicit	Daggers	rare	-	32% increased Critical Strike Chance	explicit.stat_2375316951
+poe1	explicit	Rings	rare	-	+37 to Strength	explicit.stat_4080418644
+poe1	explicit	Amulets	rare	-	+16 to all Attributes	explicit.stat_1379411836
+poe1	explicit	Gloves	rare	-	+290 to Accuracy Rating	explicit.stat_803737631
+poe1	explicit	Two Hand Swords	rare	-	+290 to Accuracy Rating	explicit.stat_691932474
+poe1	explicit	Rings	rare	-	Regenerate 6.4 Life per second	explicit.stat_3325883026
+poe1	explicit	Belts	rare	-	+42 to maximum Mana	explicit.stat_1050105434
+poe1	explicit	Rings	rare	-	12% reduced Mana Cost of Skills	explicit.stat_474294393
+poe1	explicit	Belts	rare	-	22% reduced Flask Charges used	explicit.stat_644456512
+poe1	explicit	Gloves	rare	-	0.6% of Physical Attack Damage Leeched as Life	explicit.stat_3593843976
+poe1	explicit	Boots	rare	-	-14% to Chaos Resistance	explicit.stat_2923486259
+poe1	explicit	Amulets	rare	-	+27% to Chaos Resistance	explicit.stat_2923486259
+poe1	explicit	Quivers	rare	-	+1 to Level of Socketed Bow Gems	explicit.stat_2027269580
+poe1	explicit	Helmets	rare	-	+2 to Level of Socketed Minion Gems	explicit.stat_3604946673
+poe1	explicit	Amulets	rare	-	+1 to Level of all Fire Skill Gems	explicit.stat_599749213
+poe1	explicit	Gloves	rare	-	Adds 5 to 11 Cold Damage to Attacks	explicit.stat_4067062424
+poe1	explicit	Claws	rare	-	Adds 18 to 33 Cold Damage	explicit.stat_1037193709
+poe1	explicit	Body Armours	rare	-	14% increased Stun and Block Recovery	explicit.stat_2511217560
+poe1	explicit	Jewels	rare	-	7% increased maximum Life	explicit.stat_983749596
+poe1	explicit	Jewels	rare	-	16% increased Fire Damage	explicit.stat_3962278098
+poe1	explicit	Jewels	rare	-	+12% to Fire and Cold Resistances	explicit.stat_2915988346
+poe1	explicit	Abyss Jewels	rare	-	Adds 3 to 6 Fire Damage to Attacks	explicit.stat_1573130764
+poe1	crafted	Rings	rare	-	+25 to maximum Life	crafted.stat_3299347043
+poe1	crafted	Two Hand Maces	rare	-	Adds 22 to 45 Physical Damage	crafted.stat_1940865751
+poe1	implicit	Rings	rare	-	+25% to Lightning Resistance	implicit.stat_1671376347
+poe1	implicit	Amulets	rare	-	+28 to Dexterity	implicit.stat_3261801346
+poe1	implicit	Belts	rare	-	+38 to maximum Life	implicit.stat_3299347043
+poe1	implicit	Two Hand Swords	rare	-	+470 to Accuracy Rating	implicit.stat_691932474
+poe1	fractured	Boots	rare	-	30% increased Movement Speed	fractured.stat_2250533757
+poe1	enchant	Helmets	rare	-	32% increased Arc Damage	enchant.stat_2740567252
+poe1	explicit	Utility Flasks	magic	-	40% increased Duration	explicit.stat_1256719186
+poe2	explicit	Rings	rare	-	+82 to maximum Life	explicit.stat_3299347043
+poe2	explicit	Boots	rare	-	30% increased Movement Speed	explicit.stat_2250533757
+poe2	explicit	Body Armours	rare	-	+120 to Armour	explicit.stat_809229260
+poe2	explicit	Belts	rare	-	+90 to Armour	explicit.stat_809229260
+poe2	explicit	Helmets	rare	-	80% increased Evasion Rating	explicit.stat_2106365538
+poe2	explicit	Body Armours	rare	-	+55 to maximum Energy Shield	explicit.stat_3489782002
+poe2	explicit	Amulets	rare	-	+35 to maximum Energy Shield	explicit.stat_3489782002
+poe2	explicit	One Hand Maces	rare	-	130% increased Physical Damage	explicit.stat_1509134228
+poe2	explicit	Amulets	rare	-	22% increased Global Physical Damage	explicit.stat_1310194496
+poe2	explicit	Quarterstaves	rare	-	Adds 20 to 38 Physical Damage	explicit.stat_1940865751
+poe2	explicit	Rings	rare	-	Adds 7 to 12 Physical Damage to Attacks	explicit.stat_3032590688
+poe2	explicit	Crossbows	rare	-	22% increased Attack Speed	explicit.stat_681332047
+poe2	explicit	Gloves	rare	-	8% increased Attack Speed	explicit.stat_681332047
+poe2	explicit	Wands	rare	-	+3 to Level of all Spell Skills	explicit.stat_124131830
+poe2	explicit	Amulets	rare	-	+2 to Level of all Minion Skills	explicit.stat_2162097452
+poe2	explicit	Rings	rare	-	+40% to Fire Resistance	explicit.stat_3372524247
+poe2	explicit	Boots	rare	-	+18% to Chaos Resistance	explicit.stat_2923486259
+poe2	explicit	Gloves	rare	-	+25 to Dexterity	explicit.stat_3261801346
+poe2	explicit	Amulets	rare	-	+12 to all Attributes	explicit.stat_1379411836
+poe2	explicit	Two Hand Maces	rare	-	+12 to all Attributes	explicit.stat_2897413282
+poe2	explicit	Amulets	rare	-	+40 to Spirit	explicit.stat_3981240776
+poe2	explicit	Sceptres	rare	-	38% increased Spirit	explicit.stat_3984865854
+poe2	explicit	Daggers	rare	-	30% increased Critical Hit Chance	explicit.stat_2375316951
+poe2	explicit	Amulets	rare	-	30% increased Critical Hit Chance	explicit.stat_587431675
+poe2	explicit	Rings	rare	-	+250 to Accuracy Rating	explicit.stat_803737631
+poe2	explicit	Bows	rare	-	+250 to Accuracy Rating	explicit.stat_803737631
+poe2	explicit	Focus	rare	-	60% increased Spell Damage	explicit.stat_2974417149
+poe2	implicit	Rings	rare	-	+12% to Cold Resistance	implicit.stat_4220027924
+poe2	implicit	Belts	rare	-	+40 to maximum Life	implicit.stat_3299347043
+poe2	rune	Body Armours	rare	-	+12% to Lightning Resistance	rune.stat_1671376347
+poe2	desecrated	Rings	rare	-	+90 to maximum Life	desecrated.stat_3299347043
+poe2	fractured	Boots	rare	-	25% increased Movement Speed	fractured.stat_2250533757
+poe1	explicit	Rings	unique	-	Consumes Socketed Uncorrupted Support Gems when they reach Maximum Level\nCan Consume 4 Uncorrupted Support Gems\nHas not Consumed any Gems	explicit.stat_3221550523
+poe1	enchant	Jewels	magic	-	1 Added Passive Skill is a Jewel Socket	enchant.stat_4079888060
+poe1	corruption	Body Armours	rare	-	+1 to Level of Socketed Gems	implicit.stat_2843100721
+poe1	explicit	Two Hand Maces	rare	-	25% reduced Enemy Stun Threshold	explicit.stat_1443060084
+poe2	explicit	Body Armours	rare	-	+40 to Spirit	explicit.stat_3981240776

@@ -18,6 +18,11 @@ external = ["postcard", "serde", "thiserror", "zstd"]
 layer = 1
 external = ["divan", "insta", "proptest", "thiserror"]
 
+[sift-stats]
+layer = 1
+peers = ["sift-data", "sift-item"]
+external = ["divan", "proptest", "thiserror"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]
