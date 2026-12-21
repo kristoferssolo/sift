@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="12" viewBox="0 0 64 12">
-  <!-- Separator ornament: twin scrolls around a diamond, centred on the rule -->
-  <path class="hi" fill="none" stroke="#fff" stroke-width="1" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/>
-  <path class="hi" fill="#fff" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/>
-  <circle class="hi" fill="#fff" cx="25.5" cy="6" r="1"/>
-  <circle class="hi" fill="#fff" cx="38.5" cy="6" r="1"/>
-</svg>

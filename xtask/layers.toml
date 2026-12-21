@@ -57,7 +57,7 @@ external = ["divan", "gungraun"]
 [sift-widgets]
 layer = 4
 peers = ["sift-theme"]
-external = ["divan", "iced", "image"]
+external = ["divan", "iced"]
 
 [sift-ui]
 layer = 4
@@ -88,4 +88,4 @@ external = ["libc", "serde", "serde_json", "thiserror"]
 
 [xtask]
 layer = 7
-external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "resvg", "serde", "toml"]
+external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "serde", "toml"]

@@ -75,26 +75,27 @@ impl Label {
         }
     }
 
-    /// An item name: display face, size and tracking, as the mock's `.plate__name`
+    /// An item name: display face, size and tracking
     pub fn display(theme: &SiftTheme, content: impl Into<String>) -> Self {
         let ty = &theme.tokens().typography;
         Self::new(theme, FontRole::Display, ty.display_size.0, content)
             .tracking(ty.display_tracking)
     }
 
-    /// A panel title, as the mock's `.panel__title`
+    /// A panel title in the heading face
     pub fn title(theme: &SiftTheme, content: impl Into<String>) -> Self {
         let ty = &theme.tokens().typography;
         Self::new(theme, FontRole::Heading, ty.title_size.0, content)
             .tracking(ty.display_tracking)
-            .class(TextClass::Accent)
+            .class(TextClass::Body)
     }
 
-    /// A letter-spaced small-caps label, as the mock's `.t-label`
+    /// A dim, letter-spaced label in OpenType small caps
     pub fn small_caps(theme: &SiftTheme, content: impl Into<String>) -> Self {
         let ty = &theme.tokens().typography;
         Self::new(theme, FontRole::SmallCaps, ty.label_size.0, content)
             .tracking(ty.label_tracking)
+            .small_caps_feature(true)
             .class(TextClass::Dim)
     }
 
@@ -104,8 +105,8 @@ impl Label {
         self
     }
 
-    /// Turns on the `smcp` feature, for faces with true small caps such as
-    /// EB Garamond; Marcellus SC is small caps already
+    /// Turns on the `smcp` feature, which Source Sans 3 provides, as the
+    /// List mock's `font-variant-caps: small-caps`
     #[must_use]
     pub const fn small_caps_feature(mut self, enabled: bool) -> Self {
         self.key.small_caps = enabled;

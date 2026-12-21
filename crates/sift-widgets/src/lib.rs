@@ -1,15 +1,9 @@
-//! Layer 4 custom iced widgets, wgpu primitives and the `SiftTheme` catalogs
+//! Layer 4 custom iced widgets and the `SiftTheme` catalogs
 //!
-//! - [`ornament`]: atlas-textured 9-slice frames and separators
-//! - [`glow`]: Gaussian halos
-//! - [`widget`]: panels, separators, glowing content and the tracked [`widget::Label`]
+//! - [`theme`]: `SiftTheme` and the semantic class of each widget catalog
+//! - [`widget`]: the flat List panel, hairline rules and the tracked [`widget::Label`]
 //! - [`fonts`]: the bundled OFL faces and their roles
-pub mod atlas;
 pub mod fonts;
-pub mod geometry;
-pub mod glow;
-pub mod gpu;
-pub mod ornament;
 pub mod theme;
 pub mod widget;
 
