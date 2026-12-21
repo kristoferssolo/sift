@@ -4,7 +4,7 @@ external = ["dhat", "divan", "gungraun"]
 
 [sift-platform-api]
 layer = 0
-external = ["divan", "gungraun"]
+external = ["divan", "gungraun", "thiserror"]
 
 [sift-store]
 layer = 2
