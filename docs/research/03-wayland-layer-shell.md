@@ -15,7 +15,7 @@ Reference paths are abbreviated:
 - `SC/` = `scalpel/packages/platform/src/linux/` (AGPL-3.0, behavior reference only, no code reuse).
 - `EOW/` = `electron-overlay-window/src/` (MIT, porting allowed with attribution).
 
-Both live under `/private/tmp/claude-501/-Users-kristians-repos-sift/375f04db-a7e7-43ff-ac9a-1b874126b1f7/scratchpad/refs/`.
+Both refer to local clones of the upstream repositories.
 
 ## 1. Summary
 
@@ -193,7 +193,7 @@ Sources: `hyprland.portal`, `wlr.portal`, `cosmic.portal`, `kde.portal`, `niri-p
 | `hyprland` | 0.3.13 (0.4.0-beta.3) | **GPL-3.0-or-later** | Hyprland IPC | Incompatible with Sift's license. [V] |
 | `niri-ipc` | 26.4.0 | **GPL-3.0-or-later** | niri IPC types | Incompatible with Sift's license. [V] |
 
-Local experiment (`/private/tmp/sift-research-r3/probe`, toolchain 1.100.0, macOS arm64) [V]:
+Local experiment (`probe`, toolchain 1.100.0, macOS arm64) [V]:
 
 - `iced_layershell = "=0.19.1"`: build fails in `wayland-sys` because `pkg-config --libs wayland-client` fails. It cannot be a non-optional dependency on macOS.
 - `wayland-client`, `wayland-protocols`, `wayland-protocols-wlr`, `zbus` 6.8.0 (tokio), `ashpd` 0.14.3 (tokio), `wl-clipboard-rs` 0.9.5, `evdev` 0.13.2: `cargo check` succeeds.
@@ -415,7 +415,7 @@ Local references (read-only):
 
 - electron-overlay-window fork, MIT: `src/lib/wayland/README.md`, `src/lib/wayland/host.c`, `src/lib/wayland/host.h`, `src/lib/wayland/kwin.c`, `src/lib/wayland/remote-desktop.c`, `src/wayland/tracker.ts`, `src/wayland/layer-window.ts`, `src/index.ts`, `FORK.md`.
 - Scalpel fork, AGPL-3.0: `packages/platform/src/linux/` files `common/wayland/{focus,window-tracker,window-geometry,geometry-provider,clipboard}.ts`, `common/layer-shell/{support,adapter,windowing,backend,capture,native-shortcuts}.ts`, `common/global-shortcuts/{portal,evdev}.ts`, `common/key-injection.ts`, `common/clipboard.ts`, `common/regular-window/backend.ts`, `common/display.ts`, `desktops/index.ts`, `desktops/kde-plasma/{support,adapter,focus,input,tracker,session}.ts`, `desktops/hyprland/{tracker,policy,focus,geometry,adapter,ipc,game-mode,backend}.ts`, `desktops/sway/geometry.ts`, `desktops/niri/geometry.ts`, `desktops/umbriel/geometry.ts`, `FORK.md`.
-- Local experiment: `/private/tmp/sift-research-r3/probe` (cargo check results), crate sources under `/private/tmp/sift-research-r3/crates/`.
+- Local experiment: `probe` (cargo check results), with crate sources downloaded locally.
 
 Upstream issues and PRs (read with `gh`):
 

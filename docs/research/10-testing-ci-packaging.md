@@ -4,7 +4,7 @@ Research track R10 for Sift. Date: 2026-12-21. Author: research subagent (Claude
 
 Legend: **[V]** verified in this session (file path and line, URL, crate version, or a local experiment), **[I]** inference or recommendation, **[U]** unverified or uncertain and needing a check before it is relied on.
 
-Throwaway experiments ran under `/private/tmp/sift-research-r10/` with an isolated `RUSTUP_HOME` (toolchain 1.100.0 plus the `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` targets) and in a rootless Podman container (`docker.io/library/debian:trixie`, arm64, on the local Podman machine). Nothing was installed globally and nothing was added to the Sift repo.
+Throwaway experiments ran in a scratch directory outside the repository with an isolated `RUSTUP_HOME` (toolchain 1.100.0 plus the `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` targets) and in a rootless Podman container (`docker.io/library/debian:trixie`, arm64, on the local Podman machine). Nothing was installed globally and nothing was added to the Sift repo.
 
 ---
 
@@ -109,7 +109,7 @@ Findings and recommendation [I]:
 
 ### 2.6 Iced UI testing: what `iced_test` 0.14 really does
 
-Verified by reading `iced_test` 0.14.0 source and running an experiment on macOS (crate `/private/tmp/sift-research-r10/itest`, iced 0.14.0 with `wgpu`, `tiny-skia`, `tokio`) [V]:
+Verified by reading `iced_test` 0.14.0 source and running an experiment on macOS (crate `itest`, iced 0.14.0 with `wgpu`, `tiny-skia`, `tokio`) [V]:
 
 - **APIs**: `Simulator` (headless `UserInterface` with `click(selector)`, `find(selector)`, `tap_key`, `typewrite`, `snapshot(theme)`, `into_messages()`), `Emulator` (runs a full `Program` with tasks, `screenshot(program, theme, scale_factor)` returning a public `window::Screenshot` with RGBA bytes), `.ice` script tests via `iced_test::run(program, dir)`, and selectors by text or widget id. `iced` 0.14 also has a `tester` feature (`iced_tester` 0.14.0, "A test recorder, editor, and runner") and `debug`, `hot` and `time-travel` features (`iced-0.14.0/Cargo.toml` `[features]`).
 - **The counter test from the docs passed** with both renderers (1.25 s on wgpu/Metal, 0.59 s on tiny-skia) and the hash was stable across three runs each.
@@ -137,7 +137,7 @@ Verified by reading `iced_test` 0.14.0 source and running an experiment on macOS
 
 ### 2.8 Platform integration tests
 
-Verified in a rootless Podman container on Debian 13 trixie (arm64, local Podman machine), script `/private/tmp/sift-research-r10/compositor/probe.sh`, total run 39 s including apt install [V]:
+Verified in a rootless Podman container on Debian 13 trixie (arm64, local Podman machine), script `compositor/probe.sh`, total run 39 s including apt install [V]:
 
 | Environment | Result |
 | --- | --- |
@@ -172,7 +172,7 @@ Facts that constrain the design [V unless marked]:
 - **Repo visibility is PRIVATE** (`gh repo view kristoferssolo/sift --json visibility`).
 - **Actions billing**: public repos use standard hosted runners for free; private repos draw from the plan's included allowance. GitHub's docs still state Windows and macOS consume minutes at 2x and 10x the Linux rate, while GitHub's 2026 pricing lists 2-core Linux at $0.006/min, 2-core Windows at $0.010/min and 3 to 4 core macOS at $0.062/min ([billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [2026 pricing changes](https://resources.github.com/actions/2026-pricing-changes-for-github-actions/)). Third-party reporting says allowances moved to a dollar pool in October 2026 (Free about $12, Pro about $18) [U: confirm on the billing page]. The planned self-hosted runner charge was postponed ([changelog](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/)).
 - **Runner labels** available: `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025` (moved to Visual Studio 2026 by default from June 2026), `windows-2022`, `windows-11-arm`, `macos-15`, macOS 26 images ([runner reference](https://docs.github.com/actions/reference/github-hosted-runners-reference), [image migrations](https://github.blog/changelog/2026-05-14-github-actions-upcoming-image-migrations)). Scalpel and electron-overlay-window both pinned `windows-2022` after `windows-latest` image rotations broke native builds; Rust with the MSVC linker is less fragile than node-gyp, but pinning explicit labels is still the right default.
-- **Cross-target Clippy from macOS** (crate `/private/tmp/sift-research-r10/xcheck`: iced 0.14 with wgpu, x11, wayland, tokio; `iced_layershell` 0.19.1 and x11rb 0.13 under `cfg(target_os = "linux")`; windows 0.62 under `cfg(windows)`):
+- **Cross-target Clippy from macOS** (crate `xcheck`: iced 0.14 with wgpu, x11, wayland, tokio; `iced_layershell` 0.19.1 and x11rb 0.13 under `cfg(target_os = "linux")`; windows 0.62 under `cfg(windows)`):
   - `cargo clippy --target x86_64-pc-windows-msvc -- -D warnings`: passed, 12.9 s cold. `cargo build` for the same target also succeeded in 13.1 s, so even linking works for this graph without cargo-xwin (Rust's bundled `rust-lld` and raw-dylib in windows-rs) [V]. Crates with C build scripts (`cc`) would still need cargo-xwin [I].
   - `--target x86_64-unknown-linux-gnu`: failed in `smithay-client-toolkit-0.20.0/build.rs:3` (`pkg_config::Config::new().find("xkbcommon").unwrap()`, enabled by `layershellev`'s default features). With `PKG_CONFIG_ALLOW_CROSS=1` and `PKG_CONFIG_LIBDIR` pointing at a stub `xkbcommon.pc`, Clippy passed in 12.2 s cold. Only `xkbcommon` needed a stub for *checking*; linking would need the real libraries.
 - **Cargo's built-in unused dependency lint is active**: on 1.100.0, `cargo clippy` printed "unused dependency `iced` ... `cargo::unused_dependencies` is set to `warn` by default" [V]. Cargo documents it under `[lints.cargo]`, style group, and notes it does not check `[dev-dependencies]` ([Cargo lints reference](https://doc.rust-lang.org/cargo/reference/lints.html)).
@@ -439,7 +439,7 @@ Local files (read-only):
 - electron-overlay-window (MIT): `FORK.md`, `DEVELOPING.md`, `.github/workflows/ci.yml`, `scripts/test-linux-tracker.mjs`, `scripts/test-linux-tracker.c`, `src/lib/wayland/README.md`.
 - Crate sources from the local Cargo registry: `iced_test-0.14.0/src/{lib.rs,simulator.rs,emulator.rs}`, `iced_renderer-0.14.0/src/fallback.rs`, `iced_wgpu-0.14.0/src/lib.rs`, `iced-0.14.0/Cargo.toml`, `smithay-client-toolkit-0.20.0/build.rs`, `iced_exdevtools-0.19.1/Cargo.toml`.
 
-Experiments (throwaway, `/private/tmp/sift-research-r10/`): `itest/` (iced_test on macOS), `xcheck/` (cross-target Clippy, fresh-resolve failure and beta.2 pin, cargo-deny license listing), `compositor/probe.sh` (headless Sway, Weston, Xvfb, lavapipe in `debian:trixie` under rootless Podman).
+Experiments (throwaway, outside the repository): `itest/` (iced_test on macOS), `xcheck/` (cross-target Clippy, fresh-resolve failure and beta.2 pin, cargo-deny license listing), `compositor/probe.sh` (headless Sway, Weston, Xvfb, lavapipe in `debian:trixie` under rootless Podman).
 
 Registries and APIs:
 

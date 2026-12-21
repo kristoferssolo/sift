@@ -1,6 +1,6 @@
 # Research
 
-Ten parallel research tracks ran on 2026-12-21 to validate Sift's technology stack and plan. Each report follows the same structure: summary, findings with evidence, recommendations with alternatives, risks, proof-of-concept candidates, a platform verification matrix, cross-track implications and sources. The briefs each track received are in [`briefs/`](briefs/).
+Ten parallel research tracks ran on 2026-12-21 to validate Sift's technology stack and plan. Each report follows the same structure: summary, findings with evidence, recommendations with alternatives, risks, proof-of-concept candidates, a platform verification matrix, cross-track implications and sources.
 
 The consolidated outcome is in [`../ARCHITECTURE.md`](../ARCHITECTURE.md), the ADRs in [`../adr/`](../adr/) and the plan in [`../ROADMAP.md`](../ROADMAP.md). Where a report and an ADR disagree, the ADR wins; the reconciliation notes below say why.
 
@@ -31,4 +31,4 @@ The consolidated outcome is in [`../ARCHITECTURE.md`](../ARCHITECTURE.md), the A
 - **Overlay lifecycle.** R8 distinguishes hiding (resources kept, under one frame to reopen) from destroying (device dropped, an estimated 50 to 250 ms to recreate on Linux and Windows). Sift hides while the game runs and destroys only after it exits ([ADR 0013](../adr/0013-performance-budgets.md)).
 - **x11rb version.** R6 lists x11rb without a version; R4 recommends 0.13.2 because winit 0.30, arboard and iced's clipboard pin 0.13.
 - **Draft plan.** Reports cite `docs/PLAN.md`, the draft plan this foundation replaced. It is in Git history at commit `5ec1e9b`.
-- **Reference snapshots.** Scalpel paths cite the fork at `7226e48`; upstream had moved 41 commits ahead during research. Reference clones lived in a session scratch directory, so paths under `/private/tmp` are historical.
+- **Reference snapshots.** Scalpel paths cite the fork at `7226e48`; upstream had moved 41 commits ahead during research. Reference clones and throwaway experiments lived in scratch directories outside the repository and were not kept.

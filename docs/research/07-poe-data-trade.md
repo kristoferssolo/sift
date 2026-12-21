@@ -453,7 +453,7 @@ exports (`grindinggear/skilltree-export`, `atlastree-export`, `poe2-skilltree-ex
 | poe2db.tw / poedb.tw | Website | Rich reference | | No API. Scraping is out of bounds. Manual reference only. |
 | Trade `data/*` endpoints | GGG | Trade IDs, static IDs, filter IDs, base types, localized per site | Cloudflare max-age 4 h (stats) | Authoritative for trade IDs. Snapshot at build time, refresh at runtime. |
 
-**Data volume** [V experiment, `/private/tmp/sift-research-r7/statkey`]: PoE2 trade stats JSON
+**Data volume** [V experiment, `statkey`]: PoE2 trade stats JSON
 is 983 KB uncompressed (195 KB gzip on the wire). The same entries in postcard take 640 KB
 and decode in 0.5 ms. The PoE1 trade stats are 422 KB gzip. The full set of matcher inputs
 for one game and language (stat descriptions with trade joins, bases, uniques, client
@@ -869,7 +869,7 @@ struct Window { max: u32, period: Duration, restrict: Duration,
 
 | ID | Scope | Success criteria | Platform |
 |---|---|---|---|
-| P1 Stat matcher | Rust crate: load repoe-fork PoE2 and PoE1 `stat_translations` plus trade `data/stats`, build key maps, run the disambiguation pass, report collisions. Extends the experiment at `/private/tmp/sift-research-r7/statkey`. | Every EE2 fixture stat line (31 items) resolves to the expected trade ID. Collisions after disambiguation are below 10 per game, each listed. Build under 50 ms. Lookup p99 under 2 microseconds. | macOS |
+| P1 Stat matcher | Rust crate: load repoe-fork PoE2 and PoE1 `stat_translations` plus trade `data/stats`, build key maps, run the disambiguation pass, report collisions. Extends the experiment at `statkey`. | Every EE2 fixture stat line (31 items) resolves to the expected trade ID. Collisions after disambiguation are below 10 per game, each listed. Build under 50 ms. Lookup p99 under 2 microseconds. | macOS |
 | P2 Section parser | `split_sections`, name plate, 6 section parsers (properties, requirements, sockets, item level, modifiers, flags) for both games, basic and advanced copy, English | Parses all EE2 fixtures plus 20 self-written PoE1 texts with zero unparsed lines. No panics in 10 minutes of `cargo fuzz` on nightly. Clippy clean under the repo lints. | macOS |
 | P3 Trade governor | `RateGovernor` with header parsing, multi-window reservation, server sync and 429 classification, tested with `tokio::time::pause` and recorded header fixtures. **Optional live step** (needs user authorization): 3 to 5 anonymous PoE2 searches spaced 30 s apart to record real headers and test the UA choice. | Unit tests cover seed, sync, padding, lock, challenge stop and persistence. Live step: no 429, headers recorded as fixtures. | macOS (live step optional) |
 | P4 Data bundle | `sift-data` xtask: fetch inputs, join, write postcard + zstd plus manifest. Runtime loader with sha256 check and embedded baseline. | Bundle for one game and language at or below 2 MB compressed. Cold load (decompress, decode, build maps) under 30 ms on an M-series Mac. Deterministic output (same inputs give the same sha256). | macOS |
@@ -962,4 +962,4 @@ Pricing:
 
 Rust crates (crates.io API, 2026-12-21): aho-corasick 1.1.5, regex-automata 0.4.19, regex 1.13.2, rkyv 0.8.18, postcard 1.2.0, bitcode 0.6.9, bincode 3.0.0 (tombstone; RUSTSEC-2025-0141 https://rustsec.org/advisories/RUSTSEC-2025-0141), reqwest 0.13.5, governor 0.10.4, tokio 1.55.0, serde 1.0.230, serde_json 1.0.157, moka 0.12.16, insta 1.49.0, libfuzzer-sys 0.4.13, cargo-fuzz 0.13.2, bolero 0.13.7, arbitrary 1.5.0, rusqlite 0.44.0, zstd 0.14.5, compact_str 0.10.0, smol_str 0.3.7, phf 0.14.0, keyring 4.2.0, oauth2 5.0.0.
 
-Experiment: `/private/tmp/sift-research-r7/statkey` (Rust 1.100.0, release build, postcard 1.2.0, serde_json 1.0.157), inputs `trade2_data_stats.json` and `trade_data_stats.json` fetched 2026-12-21.
+Experiment: `statkey` (Rust 1.100.0, release build, postcard 1.2.0, serde_json 1.0.157), inputs `trade2_data_stats.json` and `trade_data_stats.json` fetched 2026-12-21.

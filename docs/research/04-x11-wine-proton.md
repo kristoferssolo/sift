@@ -128,7 +128,7 @@ Verified facts that ground these values:
 
 ### 2.3 Click-through: XShape input regions
 
-- **X11 has a separate input shape** (`ShapeInput`, Shape 1.1). Setting it to the union of interactive rectangles makes everything else click-through, with no focus change. x11rb exposes it as `shape_rectangles(SO::SET, SK::INPUT, ...)`. A throwaway crate using x11rb 0.13.2 with `shape`, `xfixes`, `xinput`, `xtest`, `randr`, `res` and `record` compiles on macOS with `dl-libxcb` (verified with `cargo check` under `/private/tmp/sift-research-r4/x11probe`).
+- **X11 has a separate input shape** (`ShapeInput`, Shape 1.1). Setting it to the union of interactive rectangles makes everything else click-through, with no focus change. x11rb exposes it as `shape_rectangles(SO::SET, SK::INPUT, ...)`. A throwaway crate using x11rb 0.13.2 with `shape`, `xfixes`, `xinput`, `xtest`, `randr`, `res` and `record` compiles on macOS with `dl-libxcb` (verified with `cargo check` under `x11probe`).
 - **winit's `set_cursor_hittest` is all or nothing on X11.** It sets the input shape to the full window or empty (`winit-0.30.13/src/platform_impl/linux/x11/window.rs:1623-1653`). iced 0.14's `window::enable_mouse_passthrough` and `disable_mouse_passthrough` call it (`iced_runtime-0.14.0/src/window.rs:487-501`, `iced_winit-0.14.1/src/lib.rs:1657-1662`). Sift's X11 `InputRegion` adapter must own the input shape exclusively and never call these iced tasks on X11, or the two writers will fight.
 - **Region source.** The UI layer (R2, R9) must publish the rectangles of interactive widgets in window-local physical pixels after each layout, and the adapter diffs and applies them. One `ShapeRectangles` request per change is cheap. Inference: update at most once per frame and only when the set changes.
 - **Do not decide inside or outside with global hooks.** Scalpel #648 and #639 show global hooks delivering no mouse events or wrong coordinates. With ShapeInput, Sift's own window receives `ButtonPress` inside its regions. "Click outside to dismiss" can use an XI2 raw button event on root, which carries no coordinates of its own, plus a `QueryPointer` check against the regions.
@@ -414,7 +414,7 @@ Local source (read-only references and downloaded upstream files):
 - sway master: `sway/tree/root.c`. https://github.com/swaywm/sway
 - gamescope master: `src/steamcompmgr.cpp`. https://github.com/ValveSoftware/gamescope
 - umu-launcher: `umu/umu_run.py`. https://github.com/Open-Wine-Components/umu-launcher
-- Rust crates (cargo registry sources): `iced_core-0.14.0`, `iced_runtime-0.14.0`, `iced_winit-0.14.1`, `iced_wgpu-0.14.0`, `winit-0.30.13`, `arboard-3.7.0`, `x11-clipboard-0.9.3`. Throwaway probes in `/private/tmp/sift-research-r4/{probe,x11probe}` (`cargo fetch`, `cargo tree`, `cargo check` with toolchain 1.100.0).
+- Rust crates (cargo registry sources): `iced_core-0.14.0`, `iced_runtime-0.14.0`, `iced_winit-0.14.1`, `iced_wgpu-0.14.0`, `winit-0.30.13`, `arboard-3.7.0`, `x11-clipboard-0.9.3`. Throwaway probes in `{probe,x11probe}` (`cargo fetch`, `cargo tree`, `cargo check` with toolchain 1.100.0).
 
 GitHub (read-only via `gh`):
 
