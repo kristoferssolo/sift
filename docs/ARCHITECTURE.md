@@ -92,7 +92,7 @@ Rules, enforced by `cargo xtask layers` (internal edges and each workspace crate
 
 Contracts in `sift-platform-api` ([ADR 0006](adr/0006-platform-abstraction.md)):
 
-- `GameWindowTracker` emits `Attached`, `Moved`, `Focus`, `Fullscreen` and `Detached` events with an explicit `Placement` (`Exact`, `OutputOnly`, `Unknown`) and opaque `GameWindowId` and `OutputId`.
+- `GameWindowTracker` emits six `WindowEvent`s: `Attached`, `Moved`, `Focus`, `Minimized`, `Fullscreen` and `Detached`, with an explicit `Placement` (`Exact`, `OutputOnly`, `Unknown`) and opaque `GameWindowId` and `OutputId`. `Attached`, the window-found event, carries the matched window title rather than a `Game`: layer-0 crates cannot depend on each other, so `sift-platform-api` cannot name `sift-game`'s type, and `sift-core` maps the title to a game with `Game::from_str`.
 - `Clipboard` reads text with an optional sequence number and writes text. `HotkeyService` delivers game-scoped actions. `InputInjector` accepts a closed `Injection` set and refuses unless the game is focused. `ScreenCapture` returns a frame or a typed `CaptureFailure`.
 - `Capabilities` states what the active backend supports (click-through, tracking, unfocused clipboard, injection, hotkey mode). Features degrade from capabilities, never from backend names.
 - Adapters are synchronous and push into a non-blocking `EventSink`. `sift-core` owns retries, timeouts, staleness and debouncing.
