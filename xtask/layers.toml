@@ -42,6 +42,10 @@ layer = 1
 peers = ["sift-data", "sift-item"]
 external = ["divan", "proptest", "thiserror"]
 
+[sift-diag]
+layer = 2
+external = ["serde", "serde_json", "tempfile", "thiserror", "tracing", "tracing-appender", "tracing-subscriber"]
+
 [sift-core]
 layer = 3
 external = ["tempfile", "thiserror", "tokio"]
@@ -75,7 +79,7 @@ external = ["iced", "tokio"]
 [sift-app]
 layer = 6
 peers = ["sift-shell", "sift-shell-winit"]
-external = ["clap", "color-eyre", "tokio"]
+external = ["clap", "color-eyre", "serde_json", "tempfile", "tokio"]
 
 # Development tooling sits above all runtime layers
 [sift-perf-harness]

@@ -1,0 +1,123 @@
+name: Live gate evidence
+description: Results of a live platform gate run on real hardware (ADR 0012)
+title: "Gate evidence: <gate> on <OS> / <compositor>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue per gate run on one machine and session type. A container or headless run never passes a live gate.
+        Attach the bundle from `sift diagnose` for the build under test. Review it before attaching: it is plain JSON, with secrets, home paths and user names redacted.
+  - type: dropdown
+    id: gate
+    attributes:
+      label: Gate
+      options:
+        - "G1: live overlay"
+        - "G2: live core loop"
+        - "B15: Windows live gate"
+        - Other (name it under Notes)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: Commit SHA or PR and head SHA of the build under test, plus debug or release
+      placeholder: "main @ 1a2b3c4, release"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result
+      options:
+        - Pass
+        - Pass with failures noted below
+        - Fail
+        - Incomplete
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "Debian 13, kernel 6.12"
+    validations:
+      required: true
+  - type: input
+    id: session
+    attributes:
+      label: Compositor or window manager and version
+      placeholder: "KDE Plasma 6.3 (Wayland), Sway 1.10, Xorg + KWin"
+    validations:
+      required: true
+  - type: input
+    id: display-mode
+    attributes:
+      label: Game display mode
+      placeholder: "Windowed fullscreen, exclusive fullscreen, windowed"
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: "AMD Renoir, Mesa 25.0"
+    validations:
+      required: true
+  - type: input
+    id: scale
+    attributes:
+      label: Monitors and scale factors
+      placeholder: "2560x1440 @ 1.25, 1920x1080 @ 1.0"
+    validations:
+      required: true
+  - type: input
+    id: wine
+    attributes:
+      label: Wine or Proton version
+      description: Leave blank on native Windows
+      placeholder: "Proton 10.0-1"
+  - type: input
+    id: games
+    attributes:
+      label: Games tested
+      placeholder: "PoE1 3.27, PoE2 0.4"
+    validations:
+      required: true
+  - type: textarea
+    id: idle
+    attributes:
+      label: Idle CPU and GPU
+      description: Measured per ADR 0013 states (game closed; game running with the overlay hidden). Name the tool and the sampling window.
+      placeholder: |
+        Game closed: CPU 0.01% (sift-perf-harness, 60 s)
+        Game running, overlay hidden: CPU 0.03%, GPU 0 frames in 30 s
+    validations:
+      required: true
+  - type: textarea
+    id: checklist
+    attributes:
+      label: Checklist results
+      description: Paste the gate checklist and mark each item pass, fail or not tested
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: failures
+    attributes:
+      label: Failures and deviations
+      description: What failed, how to reproduce it, and any workaround. Write "None" when everything passed.
+    validations:
+      required: true
+  - type: textarea
+    id: bundle
+    attributes:
+      label: Diagnostics bundle
+      description: Drag the `sift-diagnose-*.json` file here
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
