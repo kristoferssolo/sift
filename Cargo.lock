@@ -3939,6 +3939,7 @@ dependencies = [
  "iced",
  "sift-core",
  "sift-game",
+ "sift-platform-api",
  "sift-shell",
  "sift-ui",
  "tokio",
@@ -3999,6 +4000,8 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "sift-core",
+ "sift-game",
+ "sift-platform-api",
  "sift-theme",
  "sift-widgets",
 ]
