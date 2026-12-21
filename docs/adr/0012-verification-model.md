@@ -14,7 +14,7 @@ Development happens on macOS. Overlay behavior can only be proven over a live ga
 | --- | --- | --- |
 | macOS dev | The Mac, regular-window backend | Shared UI, state, domain logic, design system, replayed platform events |
 | Cross-target lint | The Mac (`cargo clippy --target`) and CI | Windows and Linux cfg code compiles and passes Clippy |
-| CI | GitHub Actions Linux and Windows runners; macOS on main and weekly while the repo is private | Tests, goldens, Windows hooks against a fake game window |
+| CI | GitHub Actions Linux and Windows runners | Tests, goldens, Windows hooks against a fake game window |
 | Linux automated | Rootless Podman on ghost and in CI: headless Sway, Xvfb with a window manager, lavapipe | Layer surfaces, input regions, scaling, IPC trackers, X11 shapes, clipboard, XTest |
 | Linux live | ghost's physical seat under user `kristofers`, operated manually by the user | Everything involving Wine/Proton, real compositors, the GPU and the game |
 | Windows live | Pending hardware | Transparency, focus, click-through and copy timing with the game; tracked as an open gate |

@@ -157,7 +157,7 @@ Budgets and lifecycle are in [ADR 0013](adr/0013-performance-budgets.md). Every 
 | Fixtures and replay | Golden item texts, filters, IPC JSON, recorded HTTP cassettes | Every OS, every PR |
 | UI | `iced_test` simulator for interaction; Sift golden harness for pixels (wgpu on lavapipe, tolerant diffs) | Every PR |
 | Platform integration | Containers with headless Sway, Xvfb and lavapipe; Windows runners with a fake game window | PRs touching platform crates, main, nightly |
-| Fuzz and canaries | cargo-fuzz, fresh-resolve and beta toolchain canaries | Scheduled |
+| Fuzz | cargo-fuzz | Scheduled |
 | Live gates | Manual runs on ghost's seat (Linux) and later Windows hardware | Per roadmap gate |
 
 Verification levels and who runs what are in [ADR 0012](adr/0012-verification-model.md).

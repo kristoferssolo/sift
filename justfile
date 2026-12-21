@@ -189,10 +189,6 @@ actionlint:
     actionlint
 
 [group("checks")]
-commit-subjects:
-    bash .github/scripts/commit-subjects.sh
-
-[group("checks")]
 linux-deps:
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libegl1-mesa-dev libudev-dev
