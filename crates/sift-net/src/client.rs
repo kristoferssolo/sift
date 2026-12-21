@@ -2,13 +2,15 @@
 //!
 //! Built without reqwest's `cookies` feature, so there is no cookie store and
 //! a `Set-Cookie` from the server is never echoed back. TLS is rustls with the
-//! operating system's trust store. Redirects are returned, not followed: a
+//! operating system's trust store and the `ring` crypto provider. Redirects
+//! are returned, not followed: a
 //! followed redirect would be a second request without a rate-limit permit,
 //! and reqwest would add a `Referer` to it.
 
 use std::{future::Future, time::Duration};
 
 use reqwest::{Client, ClientBuilder, redirect::Policy};
+use rustls::crypto::{CryptoProvider, ring};
 
 use crate::{
     HttpTransport, USER_AGENT,
@@ -39,6 +41,13 @@ impl ReqwestTransport {
     }
 
     fn from_builder(builder: ClientBuilder) -> Result<Self, TransportError> {
+        // reqwest is built without a crypto provider and takes the process
+        // default; install ring unless the application already installed one.
+        // A concurrent install wins the race just as well, so the result is
+        // irrelevant
+        if CryptoProvider::get_default().is_none() {
+            let _ = ring_provider().install_default();
+        }
         builder
             .user_agent(USER_AGENT)
             .timeout(REQUEST_TIMEOUT)
@@ -88,6 +97,15 @@ impl HttpTransport for ReqwestTransport {
             })
         }
     }
+}
+
+/// The ring crypto provider, chosen over aws-lc-rs so builds need no cmake
+#[expect(
+    deprecated,
+    reason = "rustls 0.23.48 deprecated its ring provider for lacking post-quantum key exchange; ring is the chosen provider and rustls offers no other constructor for it"
+)]
+fn ring_provider() -> CryptoProvider {
+    ring::default_provider()
 }
 
 fn classify(error: reqwest::Error) -> TransportError {
