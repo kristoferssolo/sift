@@ -13,7 +13,13 @@ workspace = true
 
 [dependencies]
 sift-game.workspace = true
-tokio.workspace = true
+sift-net.workspace = true
+sift-pricing.workspace = true
+sift-store.workspace = true
+sift-trade.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["rt", "time"] }
+sift-data.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,44 @@
+---
+source: crates/sift-pricing/tests/sources/ninja.rs
+expression: summary(&book)
+---
+game: Poe1
+league: Covens
+base: Chaos Orb
+
+rates:
+  Chaos Orb: 1
+  Divine Orb: 235
+  Exalted Orb: 1.32
+  Mirror of Kalandra: 310908
+  Orb of Alchemy: 0.06807
+  Orb of Annulment: 11.05
+  Orb of Fusing: 0.146
+
+lines:
+  [Currency] Chaos Orb = 1 (change Some(5.63), volume None)
+  [Currency] Divine Orb = 235 (change Some(-5.35), volume None)
+  [Currency] Orb of Alchemy = 0.06807 (change Some(-32.46), volume None)
+  [Currency] Orb of Annulment = 11.05 (change Some(-5.84), volume None)
+  [Currency] Exalted Orb = 1.32 (change Some(-1.46), volume None)
+  [Currency] Orb of Fusing = 0.146 (change Some(31.37), volume None)
+  [Currency] Mirror of Kalandra = 310908 (change Some(2.53), volume None)
+  [Fragment] An Audience With The King = 26.25 (change Some(-24.55), volume None)
+  [Fragment] Awakening Fragment = 4.68 (change Some(-42.22), volume None)
+  [Fragment] Baran's Crest = 8.67 (change Some(-31.31), volume None)
+  [DivinationCard] Alone in the Darkness = 4 (change Some(17.07), volume None)
+  [DivinationCard] Arrogance of the Vaal = 4.9 (change Some(-42.4), volume None)
+  [DivinationCard] Atziri's Arsenal = 90 (change Some(1339.0), volume None)
+  [Map] Al-Hezmin Vaal Temple Map <T0, Atlas> = 104 (change None, volume None)
+  [Map] Drox Vaal Temple Map <T0, Atlas> = 100 (change Some(25.0), volume None)
+  [Map] The Purifier Vaal Temple Map <T0, Atlas> = 100 (change Some(4.17), volume None)
+  [UniqueWeapon] Kingmaker <Despot Axe, 6L> = 36660 (change None, volume None)
+  [UniqueWeapon] Kingmaker <Despot Axe> = 6345 (change Some(-32.79), volume None)
+  [UniqueWeapon] Starforge <Infernal Sword, 6L> = 869.5 (change Some(-13.67), volume None)
+  [UniqueWeapon] Starforge <Infernal Sword> = 705 (change Some(-6.67), volume None)
+  [SkillGem] Vaal Molten Shell <21/23c> = 397411 (change None, volume None)
+  [SkillGem] Vaal Blade Vortex <21/23c> = 310908 (change None, volume None)
+  [SkillGem] Vaal Storm Call <21/23c> = 310908 (change None, volume None)
+  [Wombgift] Ancient Wombgift <40> = 165 (change Some(-18.35), volume None)
+  [Wombgift] Ancient Wombgift <68> = 27.9 (change Some(55.0), volume None)
+  [Wombgift] Ancient Wombgift <84> = 10 (change Some(-13.04), volume None)

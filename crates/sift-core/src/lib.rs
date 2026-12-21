@@ -1,4 +1,7 @@
-//! Layer 3 command and snapshot boundary between services and views
+//! Layer 3 command and snapshot boundary between services and views, and
+//! the services behind it
+pub mod pricing;
+
 use sift_game::Game;
 use tokio::sync::{mpsc, watch};
 
