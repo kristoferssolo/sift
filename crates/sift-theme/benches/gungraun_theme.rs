@@ -16,17 +16,17 @@ use gungraun::prelude::*;
 #[cfg(target_os = "linux")]
 use sift_game::Game;
 #[cfg(target_os = "linux")]
-use sift_theme::{Palette, palette};
+use sift_theme::{Tokens, tokens};
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]
 #[benches::games(Game::Poe1, Game::Poe2)]
-fn lookup_palette(game: Game) -> Palette {
-    palette(black_box(game))
+fn lookup_tokens(game: Game) -> &'static Tokens {
+    tokens(black_box(game))
 }
 
 #[cfg(target_os = "linux")]
-library_benchmark_group!(name = theme_lookups, benchmarks = [lookup_palette]);
+library_benchmark_group!(name = theme_lookups, benchmarks = [lookup_tokens]);
 
 #[cfg(target_os = "linux")]
 main!(library_benchmark_groups = theme_lookups);

@@ -4,8 +4,9 @@ Approved static mocks and the visual decisions behind them. See [ADR 0011](../ad
 
 | Path | What it is |
 | --- | --- |
+| [`tokens.css`](tokens.css) | CSS custom properties generated from [`crates/sift-theme/tokens.toml`](../../crates/sift-theme/tokens.toml) (D2); every new mock links it |
 | [`mocks/d1/reliquary/index.html`](mocks/d1/reliquary/index.html) | Selected visual direction (D1), PoE1 and PoE2 variants |
-| [`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) | Provisional token sheet for the selected direction |
+| [`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) | Provisional token sheet for the selected direction, kept as the D1 record |
 | [`mocks/glacier.html`](mocks/glacier.html) | Approved app icon rendering (D5) |
 
 ## D1 visual direction
@@ -36,3 +37,17 @@ They remain in the history of the D1 pull request branch.
 - **Corrupted red.** The mock lifts it above the game's red: `#E85A50` on PoE1 (5.0:1) and `#F26A5F` on PoE2 (4.7:1), both AA on the worst-case surface.
 - **Narrow AA margins.** On PoE2, `--rarity-magic` and `--mod-explicit` (`#8888FF`) reach 4.7:1 and `--mod-fractured` (`#A29160`) 4.5:1. They pass, but D2 should keep them in its contrast check.
 - **iced gaps the direction relies on** (R09 section 2.5): iced 0.14 has no letter-spacing or font-feature control, so letter-spaced small caps need the planned `SpacedText` workaround and tabular numerals need a face whose default figures are tabular or cosmic-text features; the medallion overlapping the frame needs `stack` plus floating placement; the radial gradients (medallion, gem toggle, confidence dots) and per-rarity tints on separators and caps become pre-rendered images.
+
+## D2 design tokens
+
+[`crates/sift-theme/tokens.toml`](../../crates/sift-theme/tokens.toml) is the single token source. `cargo xtask codegen` writes the `sift-theme` Rust constants and [`tokens.css`](tokens.css); `cargo xtask codegen --check` (part of `just check`) and a freshness test fail on drift. A `sift-theme` test checks every text colour against WCAG AA on each game's worst-case surface.
+
+Changes from the provisional Reliquary sheet:
+
+- **Unique rarity:** `#D78641`, the game's hue lifted to 6.1:1 on PoE1 and 5.0:1 on PoE2.
+- **PoE2 negative:** `#F26A5F`, the PoE2 corrupted red, because `#F06358` reaches only 4.46:1. PoE1 already uses its corrupted red for negative.
+- **Per-game tokens:** `rarity-gem` and `mod-corrupted` are defined for each game instead of a shared value with a PoE2 override; a token is either shared or per-game.
+- **Renamed:** `--sep-*` is `--separator-*`, `--stone-sheen-peak` is `--surface-sheen-peak`, and `--surface-opacity` is dropped in favour of `--surface-alpha`.
+- **Left out:** mock page chrome (`--chrome-*`, `--layout-*`, `--states-head`, `--backdrop-image`, `--texture-grain`, the `--stone-sheen` gradient) stays local to the mocks that need it. `--backdrop-base` and `--backdrop-peak` remain because the contrast check uses the peak.
+
+The D1 mock keeps its provisional sheet as the record of the selection; it was not switched to the generated file because it also depends on the page-chrome properties above.

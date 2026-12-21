@@ -1,30 +1,43 @@
-//! Layer 4 toolkit-independent placeholder tokens pending D2
+//! Layer 4 design tokens as toolkit-free values
+//!
+//! `crates/sift-theme/tokens.toml` is the single token source. `cargo xtask
+//! codegen` turns it into [`schema`], the [`POE1`] and [`POE2`] constants and
+//! `docs/design/tokens.css`; never edit the generated files by hand. Both
+//! games share one schema and differ only in values.
+mod contrast;
+// Generated modules keep the generator's layout
+#[rustfmt::skip]
+pub mod schema;
+mod semantic;
+mod value;
+#[rustfmt::skip]
+mod values;
+
 use sift_game::Game;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Color(pub u8, pub u8, pub u8);
-pub struct Spacing(pub u32);
-pub struct Palette {
-    pub accent: Color,
-    pub gap: Spacing,
-}
+pub use contrast::Srgb;
+pub use schema::Tokens;
+pub use semantic::{ModKind, Rarity};
+pub use value::{Color, CubicBezier, Em, FontStack, FontWeight, Percent, Px, Shadow};
+pub use values::{POE1, POE2};
 
+/// The tokens of one game
 #[must_use]
-pub const fn palette(game: Game) -> Palette {
-    Palette {
-        accent: match game {
-            Game::Poe1 => Color(227, 192, 132),
-            Game::Poe2 => Color(152, 206, 214),
-        },
-        gap: Spacing(12),
+pub const fn tokens(game: Game) -> &'static Tokens {
+    match game {
+        Game::Poe1 => &POE1,
+        Game::Poe2 => &POE2,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn games_have_distinct_accents() {
-        assert_ne!(palette(Game::Poe1).accent, palette(Game::Poe2).accent);
+    fn games_resolve_to_their_own_tokens() {
+        assert_eq!(tokens(Game::Poe1), &POE1);
+        assert_eq!(tokens(Game::Poe2), &POE2);
+        assert_ne!(POE1.color.surface, POE2.color.surface);
     }
 }

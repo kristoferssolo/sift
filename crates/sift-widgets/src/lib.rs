@@ -1,4 +1,6 @@
-//! Layer 4 custom iced widgets
+//! Layer 4 custom iced widgets and the `SiftTheme` catalogs
+pub mod theme;
+
 use iced::advanced::{Layout, Renderer as _, Widget, layout, mouse, renderer, widget::Tree};
 use iced::{Color, Length, Rectangle, Renderer, Size, Theme};
 // Enable PNG and WebP decoding for iced's shared image dependency

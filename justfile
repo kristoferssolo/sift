@@ -16,7 +16,7 @@ ci: check test-doc
 
 # Run formatting, Clippy, test, and documentation checks
 [group("checks")]
-check: fmt-check clippy test doc layers deny
+check: fmt-check codegen-check clippy test doc layers deny
 
 # Format the crate
 [group("checks")]
@@ -161,6 +161,16 @@ setup:
 [group("checks")]
 layers:
     cargo xtask layers
+
+# Regenerate sift-theme Rust and docs/design/tokens.css from tokens.toml
+[group("development")]
+codegen:
+    cargo xtask codegen
+
+# Fail if generated design token files are stale
+[group("checks")]
+codegen-check:
+    cargo xtask codegen --check
 
 [group("checks")]
 deny:
