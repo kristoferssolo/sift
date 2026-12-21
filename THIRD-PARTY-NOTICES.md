@@ -85,6 +85,8 @@ Grinding Gear Games trade filters.
 | Marcellus SC | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Marcellus" | `assets/fonts/marcellus-sc/` |
 | EB Garamond | Copyright 2017 The EB Garamond Project Authors; copyright 2025 Deborah Khodanovich (RCS citation glyphs) | `assets/fonts/eb-garamond/` |
 
+The List design mock, [`docs/design/mocks/core-loop-list/index.html`](docs/design/mocks/core-loop-list/index.html), embeds Source Sans 3 Regular and Bold unmodified as WOFF data under the same licence: Copyright 2010-2023 Adobe (http://www.adobe.com/), with Reserved Font Name "Source". The copyright line and full licence text are in the mock's stylesheet.
+
 ## Stat data
 
 ### Exiled Exchange 2 and Awakened PoE Trade
