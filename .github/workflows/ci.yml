@@ -20,11 +20,7 @@ jobs:
       matrix:
         recipe: [fmt-check, clippy, test, doc, layers]
         os: [ubuntu-latest]
-        include:
-          - recipe: clippy
-            os: windows-latest
-          - recipe: test
-            os: windows-latest
+        # Windows clippy and test are paused until Actions minutes reset on 2027-01-01. Restore the include entries and their required checks then.
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
