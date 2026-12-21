@@ -3813,9 +3813,12 @@ dependencies = [
 name = "sift-core"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sift-data",
  "sift-game",
+ "sift-item",
  "sift-net",
+ "sift-platform-api",
  "sift-pricing",
  "sift-store",
  "sift-trade",

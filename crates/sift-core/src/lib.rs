@@ -1,5 +1,6 @@
 //! Layer 3 command and snapshot boundary between services and views, and
 //! the services behind it
+pub mod capture;
 pub mod pricing;
 
 use sift_game::Game;
