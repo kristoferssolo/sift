@@ -43,7 +43,9 @@ fn generate(source: &str) -> Result<[Output; 3]> {
     ])
 }
 
-fn workspace_root() -> PathBuf {
+/// The workspace root, from the xtask manifest directory
+#[must_use]
+pub fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
@@ -56,7 +58,8 @@ fn current(root: &Path) -> Result<[Output; 3]> {
 
 /// Whether a committed file matches generated output; a Windows checkout
 /// may have converted line endings to CRLF
-fn matches(committed: &str, generated: &str) -> bool {
+#[must_use]
+pub fn matches(committed: &str, generated: &str) -> bool {
     committed.replace("\r\n", "\n") == generated
 }
 

@@ -60,4 +60,4 @@ external = ["libc", "serde", "serde_json", "thiserror"]
 
 [xtask]
 layer = 7
-external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "serde", "toml"]
+external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "resvg", "serde", "toml"]

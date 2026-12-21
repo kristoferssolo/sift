@@ -5324,6 +5324,7 @@ version = "0.1.0"
 dependencies = [
  "cargo_metadata",
  "color-eyre",
+ "resvg",
  "serde",
  "serde_json",
  "sha2 0.10.9",
