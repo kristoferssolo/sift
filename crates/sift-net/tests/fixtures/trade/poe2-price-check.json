@@ -1,0 +1,68 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade2/search/Conquerors%20of%20Wraeclast"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Kx7Pq2Lm\", \"complexity\": 9, \"result\": [\"66336ed328b10a28649129c6e56f1e597ab9ba525affde2a301202bf4fe0ba5e\", \"1e6e02b3ddb0be94af9cba11c90557bd0482e64ae0310004631501df32702671\", \"d24129a53bbd13300cce46e84a730c76e6dcee1ff366fc52f541992a45929b34\"], \"total\": 3, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade2/fetch/66336ed328b10a28649129c6e56f1e597ab9ba525affde2a301202bf4fe0ba5e,1e6e02b3ddb0be94af9cba11c90557bd0482e64ae0310004631501df32702671,d24129a53bbd13300cce46e84a730c76e6dcee1ff366fc52f541992a45929b34?query=Kx7Pq2Lm"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:4:0,1:12:0"
+          ]
+        ],
+        "body": "{\"result\": [{\"id\": \"66336ed328b10a28649129c6e56f1e597ab9ba525affde2a301202bf4fe0ba5e\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-20T18:47:51Z\", \"stash\": {\"name\": \"1\", \"x\": 2, \"y\": 2}, \"price\": {\"type\": \"~b/o\", \"amount\": 2, \"currency\": \"exalted\"}, \"fee\": 240, \"account\": {\"name\": \"seller-one#0001\", \"online\": null}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 2, \"h\": 4, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/bow.png\", \"league\": \"Conquerors of Wraeclast\", \"id\": \"66336ed328b10a28649129c6e56f1e597ab9ba525affde2a301202bf4fe0ba5e\", \"name\": \"Oblivion Strike\", \"typeLine\": \"Rider Bow\", \"baseType\": \"Rider Bow\", \"rarity\": \"Rare\", \"ilvl\": 80, \"identified\": true, \"explicitMods\": [{\"description\": \"Adds 5 to 82 Lightning Damage\", \"hash\": \"explicit.stat_3336890334\"}], \"frameType\": 2}}, {\"id\": \"1e6e02b3ddb0be94af9cba11c90557bd0482e64ae0310004631501df32702671\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T09:05:00Z\", \"stash\": {\"name\": \"2\", \"x\": 0, \"y\": 0}, \"price\": {\"type\": \"~price\", \"amount\": 0.5, \"currency\": \"divine\"}, \"account\": {\"name\": \"seller-two#0002\", \"online\": {\"league\": \"Conquerors of Wraeclast\"}}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 2, \"h\": 4, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/bow.png\", \"league\": \"Conquerors of Wraeclast\", \"id\": \"1e6e02b3ddb0be94af9cba11c90557bd0482e64ae0310004631501df32702671\", \"name\": \"Grim Thirst\", \"typeLine\": \"Rider Bow\", \"baseType\": \"Rider Bow\", \"rarity\": \"Rare\", \"ilvl\": 79, \"identified\": true, \"corrupted\": true, \"frameType\": 2}}, null]}"
+      }
+    }
+  ]
+}

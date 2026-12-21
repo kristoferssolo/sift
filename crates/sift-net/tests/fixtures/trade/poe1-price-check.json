@@ -1,0 +1,100 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade/search/Covens"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Wm3Rt8Zb\", \"complexity\": 14, \"result\": [\"c3ce678a1b11cced59f7126e373763f22d0ccd9fdb183f152076e953615d544c\", \"cea8ac227d79e4b2265aa82ff491b0b1db0b8d79227a898a02111e978f535d43\", \"d0180219e8008ead9db3e50aaca6a980d1ec7729c101780a41a5cb36f1b98bdb\", \"d31ddf558b34156ebb5130fd42619c70865a3479c876c222e3495e2583515e5e\", \"e1de96094bf725e3aa7317ffe6a88ae6a34d0ff9a02cd532ee6c8a01c3ac1f88\", \"2a9a903404f1aadc46ade620cce97ffbf01119c5cf7c0b313945b178f3c2f399\", \"bff516ad10ffe9c0cbb3d29eeb11ec912fb238a8e32949080fb83a1c824d39f2\", \"6870a1e0fc7f7546181c344ba5584c61dd47f3a6914e61adb08b77d12c0652ff\", \"4f7a140e4ca4d291e0b70c62a151007aa38c56675be820ecd304220bc706cf2e\", \"16d6634d3bb699e65a0fc35692c15cdf2b9cd0b814302cd61a2abbb00a07f886\", \"a0ed05f4f1408c201e8de5e5440ee93c1283102762062e8f9c09023ff6b435f0\", \"b3f80d12d6c8a21306ebba5a58a019b90720542dadb0b89bb08aca16faae5099\"], \"total\": 57, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade/fetch/c3ce678a1b11cced59f7126e373763f22d0ccd9fdb183f152076e953615d544c,cea8ac227d79e4b2265aa82ff491b0b1db0b8d79227a898a02111e978f535d43,d0180219e8008ead9db3e50aaca6a980d1ec7729c101780a41a5cb36f1b98bdb,d31ddf558b34156ebb5130fd42619c70865a3479c876c222e3495e2583515e5e,e1de96094bf725e3aa7317ffe6a88ae6a34d0ff9a02cd532ee6c8a01c3ac1f88,2a9a903404f1aadc46ade620cce97ffbf01119c5cf7c0b313945b178f3c2f399,bff516ad10ffe9c0cbb3d29eeb11ec912fb238a8e32949080fb83a1c824d39f2,6870a1e0fc7f7546181c344ba5584c61dd47f3a6914e61adb08b77d12c0652ff,4f7a140e4ca4d291e0b70c62a151007aa38c56675be820ecd304220bc706cf2e,16d6634d3bb699e65a0fc35692c15cdf2b9cd0b814302cd61a2abbb00a07f886?query=Wm3Rt8Zb"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:4:0,1:12:0"
+          ]
+        ],
+        "body": "{\"result\": [{\"id\": \"c3ce678a1b11cced59f7126e373763f22d0ccd9fdb183f152076e953615d544c\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-19T22:10:03Z\", \"stash\": {\"name\": \"~b/o 3 chaos\", \"x\": 4, \"y\": 7}, \"whisper\": \"@SellerChar Hi, I would like to buy your Vaal Regalia\", \"account\": {\"name\": \"seller-three#0003\", \"lastCharacterName\": \"SellerChar\", \"online\": {\"league\": \"Covens\"}}, \"price\": {\"type\": \"~b/o\", \"amount\": 3, \"currency\": \"chaos\"}}, \"item\": {\"verified\": true, \"w\": 2, \"h\": 3, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/regalia.png\", \"league\": \"Covens\", \"id\": \"c3ce678a1b11cced59f7126e373763f22d0ccd9fdb183f152076e953615d544c\", \"name\": \"Carrion Shell\", \"typeLine\": \"Vaal Regalia\", \"baseType\": \"Vaal Regalia\", \"identified\": true, \"ilvl\": 86, \"frameType\": 2, \"note\": \"~b/o 3 chaos\"}}, {\"id\": \"cea8ac227d79e4b2265aa82ff491b0b1db0b8d79227a898a02111e978f535d43\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T07:00:00Z\", \"stash\": {\"name\": \"sale\", \"x\": 0, \"y\": 0}, \"whisper\": \"@OtherChar Hi\", \"account\": {\"name\": \"seller-four#0004\", \"lastCharacterName\": \"OtherChar\", \"online\": {\"league\": \"Covens\", \"status\": \"afk\"}}, \"price\": {\"type\": \"~price\", \"amount\": 1, \"currency\": \"divine\"}}, \"item\": {\"verified\": true, \"w\": 2, \"h\": 3, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/regalia.png\", \"league\": \"Covens\", \"id\": \"cea8ac227d79e4b2265aa82ff491b0b1db0b8d79227a898a02111e978f535d43\", \"name\": \"Doom Coat\", \"typeLine\": \"Vaal Regalia\", \"baseType\": \"Vaal Regalia\", \"identified\": true, \"ilvl\": 84, \"frameType\": 2, \"corrupted\": true}}, null, null, null, null, null, null, null, null]}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade/fetch/a0ed05f4f1408c201e8de5e5440ee93c1283102762062e8f9c09023ff6b435f0,b3f80d12d6c8a21306ebba5a58a019b90720542dadb0b89bb08aca16faae5099?query=Wm3Rt8Zb"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "2:4:0,2:12:0"
+          ]
+        ],
+        "body": "{\"result\": [null, null]}"
+      }
+    }
+  ]
+}

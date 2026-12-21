@@ -3868,6 +3868,8 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sift-game",
+ "sift-trade",
  "thiserror 2.0.21",
  "tokio",
 ]
