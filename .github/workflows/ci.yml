@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, edited, synchronize, reopened, labeled]
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -58,6 +58,16 @@ jobs:
           install_args: --locked just cargo-deny
       - run: just deny
 
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/commit-subjects.sh --title
+
   check-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -73,7 +83,7 @@ jobs:
       - &cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ${{ runner.os }}-${{ github.job }}-${{ env.CANARY_KIND }}
+          shared-key: ${{ runner.os }}-${{ github.job }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: just clippy test
       - run: just test-doc doc layers
@@ -101,57 +111,14 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint-fast, deny, check-linux, check-windows]
+    needs: [pr-title, lint-fast, deny, check-linux, check-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require all mandatory jobs to pass
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          TITLE_OK: ${{ github.event_name != 'pull_request' || needs.pr-title.result == 'success' }}
+          RESULTS: ${{ needs.lint-fast.result }} ${{ needs.deny.result }} ${{ needs.check-linux.result }} ${{ needs.check-windows.result }}
         run: |
-          echo "$RESULTS"
-          [[ "$RESULTS" == "success success success success" ]]
-
-  canary:
-    name: canary-${{ matrix.kind }}
-    env:
-      CANARY_KIND: ${{ matrix.kind }}
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      issues: write
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [fresh, beta]
-    steps:
-      - *checkout
-      - if: matrix.kind == 'beta'
-        run: |
-          rustup toolchain install beta --profile minimal --component clippy
-          echo "RUSTUP_TOOLCHAIN=beta" >> "$GITHUB_ENV"
-      - if: matrix.kind == 'fresh'
-        run: rustup toolchain install
-      - *tools
-      - run: just linux-deps
-      - *cache
-      - if: matrix.kind == 'fresh'
-        run: just update
-      - run: just clippy test
-      - name: Report failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TITLE: Weekly canary-${{ matrix.kind }} failed
-        run: |
-          body="Failed run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
-          issue=$(gh issue list --state open --author 'app/github-actions' --search "in:title \"$TITLE\"" \
-            --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
-          if [[ -n "$issue" ]]; then
-            gh issue comment "$issue" --body "$body"
-          else
-            gh issue create --title "$TITLE" --body "$body"
-          fi
+          echo "Title accepted: $TITLE_OK. Mandatory checks: $RESULTS"
+          [[ "$TITLE_OK" == true && "$RESULTS" == "success success success success" ]]

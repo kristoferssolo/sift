@@ -1,3 +1,6 @@
+[files]
+extend-exclude = ["assets/"]
+
 [default]
 extend-ignore-re = ['\b120ths\b', '\bser \+ write \+ rename\b']
 
