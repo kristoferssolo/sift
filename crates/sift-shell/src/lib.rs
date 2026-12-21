@@ -1,4 +1,18 @@
-//! Layer 6 host contract and runtime selection
+//! Layer 6 host contract, surface diffing and runtime selection
+//!
+//! See [ADR 0004](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0004-shell-architecture.md).
+//! The UI declares the surfaces it wants as `SurfaceSpec` data and reports
+//! interactive regions per surface; [`Surfaces`] diffs them against what is
+//! live and drives a platform [`SurfaceHost`] with only the changes.
+mod diff;
+mod surfaces;
+
+pub use crate::{
+    diff::{SurfaceChange, SurfaceUpdate, diff},
+    surfaces::{SurfaceHost, Surfaces},
+};
+
+/// A platform host that owns the event loop and presents the UI
 pub trait Shell {
     type Error;
     /// # Errors
