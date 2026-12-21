@@ -485,4 +485,4 @@ Related tools:
 
 Crates (crates.io API, 2026-12-21): arboard 3.7.0, global-hotkey 0.11.0, notify 9.0.1, rusqlite 0.44.0, wry 0.58.2, wasmtime 52.0.0, extism 1.42.0, mlua 0.12.3, rhai 1.27.0, keyring 4.2.0, interprocess 2.4.11.
 
-Throwaway analysis files (issue dumps, keyword classifier) are in `/private/tmp/sift-research-r1/`.
+Throwaway analysis files (issue dumps, keyword classifier) stayed outside the repository.

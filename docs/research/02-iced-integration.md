@@ -10,7 +10,7 @@ Source checkouts used for evidence (read-only, cloned for this track):
   that start with `iced@0.14/` refer to branch `0.14`; `iced@master/` refers to `master`.
 - `waycrate/exwlshelleventloop`: `master` (2d3b45f, 2026-12-19), latest tag `v0.21.4`.
 - `winit` 0.30.13 and `wgpu-hal` 27.0.4 / `wgpu-types` 27.0.1 from the local Cargo registry, as
-  resolved by the experiment in `/private/tmp/sift-research-r2/poc-window`.
+  resolved by the experiment in `poc-window`.
 
 ## 1. Summary
 
@@ -277,7 +277,7 @@ Verified facts:
   (idle CPU, updated 2026-10-31) and #328 "Software render selection".
 - It depends on `smithay-client-toolkit` 0.21.1, `wayland-client` 0.31.15 and `winit-core`
   **0.31.0-beta.5** (a pre-release, used for keymap conversion), per the
-  `/private/tmp/sift-research-r2/poc-exwl` dependency tree for `x86_64-unknown-linux-gnu`.
+  `poc-exwl` dependency tree for `x86_64-unknown-linux-gnu`.
 - API surface (`iced_exwlshell/src/actions.rs:290-345`, `settings.rs:57-66`,
   `exwlshellev/src/lib.rs:1770-1784`):
   - Startup `LayerShellSettings`: `anchor`, `layer`, `exclusive_zone`, `size`, `margin`,
@@ -394,7 +394,7 @@ Verified in `iced@0.14` source and in the experiment:
   window): `ps` sampled 0.0% CPU over five seconds of idle, with a total CPU time of 0.19 s, 0.23 s
   after some hover. RSS was about 85 MB, mostly the Metal device and the font system. Frames came
   only during hover animations, at about 117 fps on a 120 Hz display, and none between 0.33 s and
-  7 s while idle (log in `/private/tmp/sift-research-r2/poc-window/run.log`). GPU idle was not
+  7 s while idle (log in `poc-window/run.log`). GPU idle was not
   measured; R8 should use platform tools.
 - `iced_exwlshell` has its own redraw loop and policy. Its idle behavior must be measured separately
   (issue #78). Do not assume that `iced_winit`'s fixes apply to it.
@@ -419,7 +419,7 @@ multi-output), custom textured design, text quality, animation, idle cost, long-
 
 ### 2.9 Feasibility experiment (macOS)
 
-Location: `/private/tmp/sift-research-r2/poc-window` (`src/main.rs`, `Cargo.toml`, `run.log`).
+Location: throwaway crate `poc-window`, outside the repository (`src/main.rs`, `Cargo.toml`, `run.log`).
 
 - Dependencies: `iced = { version = "0.14", default-features = false, features = ["wgpu", "tokio",
   "advanced", "image", "svg", "canvas", "crisp", "thread-pool", "x11", "wayland"] }`,
@@ -455,7 +455,7 @@ Location: `/private/tmp/sift-research-r2/poc-window` (`src/main.rs`, `Cargo.toml
      iced 0.14 examples, not from newer wgpu docs, because master is on wgpu 30.
   4. `daemon` needs `.title(...)` per window, and `view` receives a `window::Id`.
 - An `iced_exwlshell` 0.21.4 manifest resolves against iced 0.14 on crates.io
-  (`/private/tmp/sift-research-r2/poc-exwl`). It was not compiled: building needs a Linux target and
+  (`poc-exwl`). It was not compiled: building needs a Linux target and
   Wayland headers, which this track was not allowed to install globally.
 
 ## 3. Recommendations
@@ -683,6 +683,6 @@ Reference repositories (read-only):
 
 Experiments:
 
-- `/private/tmp/sift-research-r2/poc-window/` (`Cargo.toml`, `Cargo.lock`, `src/main.rs`, `run.log`).
-- `/private/tmp/sift-research-r2/poc-exwl/` (manifest and resolution only).
-- Source clones: `/private/tmp/sift-research-r2/src-refs/{iced,exwlshelleventloop}`.
+- `poc-window/` (`Cargo.toml`, `Cargo.lock`, `src/main.rs`, `run.log`).
+- `poc-exwl/` (manifest and resolution only).
+- Local source clones of `iced` and `exwlshelleventloop`.

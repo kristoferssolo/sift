@@ -4,7 +4,7 @@ Research track R6 for Sift. Date: 2026-12-21. Author: R6 research subagent (Clau
 
 Evidence labels used below:
 
-- **Verified**: checked against a cited file, URL, crate version or a throwaway experiment under `/private/tmp/sift-research-r6/`.
+- **Verified**: checked against a cited file, URL, crate version or a throwaway experiment outside the repository.
 - **Inference**: my reasoning from verified facts. Treat as a proposal.
 - **Unverified**: plausible but not checked. Retire before relying on it.
 
@@ -58,7 +58,7 @@ Evidence labels used below:
 - Halloy (an iced IRC client) workspace manifests, read via the GitHub API, as an iced-ecosystem precedent.
 - crates.io API for current versions (table in section 8, Sources).
 - Finished sibling reports, read after the first draft: `02-iced-integration.md`, `03-wayland-layer-shell.md`, `07-poe-data-trade.md`, `08-performance.md`, `09-ui-design-system.md`, `10-testing-ci-packaging.md`. Section 2.8 and section 7 integrate them.
-- Throwaway experiments in `/private/tmp/sift-research-r6/ws` and `/private/tmp/sift-research-r6/probe`, on Apple M5 Pro (18 cores), macOS, Rust 1.100.0.
+- Throwaway experiments in `ws` and `probe`, on Apple M5 Pro (18 cores), macOS, Rust 1.100.0.
 
 ### 2.1 Crate graph
 
@@ -986,7 +986,7 @@ Local files (read-only references, nothing copied):
 - Scalpel (AGPL-3.0): `PLUGINS.md` (64-200, 201-231, 783-883, 885-891), `src/main/overlay.ts:470-482`, `src/main/plugins/protocol.ts`, `src/main/plugins/storage.ts:1-10`, `src/renderer/src/plugins/use-activate-plugin.ts:44`, `src/main/game-state.ts:1-23`, `src/main/game-switch.ts`, `src/shared/contracts/ipc.ts:1-80`, `src/shared/contracts/updates.ts`, `bricked-releases.json`, `packages/platform/src/types.ts:1-276`, `packages/platform/package.json`, `FORK.md`
 - electron-overlay-window (MIT, Copyright (c) 2020 Alexander Drozdov): `src/index.ts:36-112`, `src/wayland/tracker.ts:1-130`, `FORK.md`, `LICENSE`
 - Registry sources under `~/.cargo/registry/src/*/`: `iced-0.14.0/src/application.rs`, `iced_futures-0.14.0/src/{executor.rs,backend/native/tokio.rs,subscription.rs}`, `iced_runtime-0.14.0/src/task.rs`, `iced_layershell-0.19.1/src/build_pattern/{application.rs,daemon.rs}`, `layershellev-0.19.1/Cargo.toml`, `tracing-appender-0.2.6/src/rolling/builder.rs`, `mlua-0.12.3/src/state.rs`, `minidumper-0.11.0/README.md`, `extism-1.42.0/Cargo.toml`, `wasmtime-52.0.0/Cargo.toml`
-- Experiments: `/private/tmp/sift-research-r6/ws` (workspace, deny.toml, xtask, platform-api sketch, build timings), `/private/tmp/sift-research-r6/probe` (dependency counts)
+- Experiments: `ws` (workspace, deny.toml, xtask, platform-api sketch, build timings), `probe` (dependency counts)
 
 Upstream issues (read via `gh`): [scalpel#697](https://github.com/scalpelpoe/scalpel/issues/697), [scalpel#717](https://github.com/scalpelpoe/scalpel/issues/717), [scalpel#536](https://github.com/scalpelpoe/scalpel/issues/536), [scalpel#614](https://github.com/scalpelpoe/scalpel/issues/614), [scalpel#687](https://github.com/scalpelpoe/scalpel/issues/687)
 

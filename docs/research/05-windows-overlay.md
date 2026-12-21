@@ -520,7 +520,7 @@ input regions, and access to sent messages. The subclass plus the two-file patch
 | `winresource` / `tauri-winres` | 0.1.34 / 0.3.7 | Icon and version resources. |
 | `cargo-xwin` | 0.25.0 (2026-12-13) | Cross-builds MSVC targets from macOS and Linux. |
 
-Dependency reality check: a throwaway crate in `/private/tmp/sift-research-r5/depcheck` with iced
+Dependency reality check: a throwaway crate in `depcheck` with iced
 0.14 (`wgpu`, `tokio`), global-hotkey, arboard, clipboard-win, tray-icon and `windows 0.101`
 resolves for `x86_64-pc-windows-msvc` (`cargo tree --target x86_64-pc-windows-msvc -d`). It already
 contains `windows` 0.58 and 0.101 and `windows-sys` 0.52, 0.59 and 0.61. Duplicates are
@@ -747,7 +747,7 @@ Local reference code (read-only):
   `src/main/evaluation.ts`, `src/main/clipboard-preserve.ts`, `src/main/wheel-click{,-worker}.ts`,
   `src/main/client-log/path-resolver.ts`, `src/shared/contracts/game-variant.ts` (AGPL-3.0, behavior only).
 
-Crate sources inspected (downloaded to `/private/tmp/sift-research-r5/crates`):
+Crate sources inspected (downloaded locally):
 
 - iced 0.14.0, iced_wgpu 0.14.0, iced_winit 0.14.1, iced_core 0.14.0, iced_runtime 0.14.0
 - wgpu 27.0.1, wgpu-core 27.0.3, wgpu-hal 27.0.4, wgpu-types 27.0.1, wgpu-hal 31.0.1, wgpu-types 31.0.1

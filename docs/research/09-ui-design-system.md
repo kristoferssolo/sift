@@ -3,7 +3,7 @@
 **Track:** R9 (UI design system)
 **Date:** 2026-12-21
 **Baseline:** Rust `1.100.0`, `iced 0.14.0` (`iced_widget 0.14.2`, `iced_wgpu 0.14.0`, `iced_tiny_skia 0.14.1`, `iced_winit 0.14.1`), `cosmic-text 0.15.0` (via iced), `wgpu 27.0.1`
-**Prototype:** `/private/tmp/sift-research-r9/ninepatch` (compiled, snapshot-tested on wgpu and tiny-skia, launched on macOS)
+**Prototype:** `ninepatch` (compiled, snapshot-tested on wgpu and tiny-skia, launched on macOS)
 
 ---
 
@@ -271,7 +271,7 @@ crates/sift-feature-price-check/src/
 
 ### 2.9 Feasibility prototype results
 
-**Location:** `/private/tmp/sift-research-r9/ninepatch` (throwaway, outside the repo).
+**Location:** `ninepatch` (throwaway, outside the repo).
 
 | File | LOC | Purpose |
 | --- | --- | --- |
@@ -438,6 +438,6 @@ Rules: features compose components and patterns; components compose primitives; 
 
 ### Throwaway experiment artifacts (outside the repo)
 
-- `/private/tmp/sift-research-r9/ninepatch/` (prototype source, `Cargo.lock`, `snapshots/*.png`, `snapshots/tokens.css`)
-- `/private/tmp/sift-research-r9/fonts/` (downloaded OFL fonts and `OFL.txt`)
-- `/private/tmp/sift-research-r9/iced-CHANGELOG.md`, `master-component.rs`, `exl-eula.html`
+- `ninepatch/` (prototype source, `Cargo.lock`, `snapshots/*.png`, `snapshots/tokens.css`)
+- `fonts/` (downloaded OFL fonts and `OFL.txt`)
+- `iced-CHANGELOG.md`, `master-component.rs`, `exl-eula.html`

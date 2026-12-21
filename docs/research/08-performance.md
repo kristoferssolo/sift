@@ -120,7 +120,7 @@ Inspecting `iced_winit-0.14.1/src/lib.rs:1395-1417,1556-1563` shows an exact arc
 
 ### 2.3 Empirical Measurements (macOS)
 
-All experiments were built and executed under `/private/tmp/sift-research-r8/` without modifying the Sift repository.
+All experiments were built and executed in a throwaway directory outside the Sift repository.
 
 #### Test Environment
 
@@ -131,7 +131,7 @@ All experiments were built and executed under `/private/tmp/sift-research-r8/` w
 #### Experiment 1: Minimal `iced 0.14.0` Overlay App (`iced-bench`)
 
 - **App:** `iced 0.14.0` (`wgpu 27.0.1`, `canvas`, `image`), `420x320` dark overlay card containing a header row, 8 mod text lines, and a custom `Canvas` border/bar (`src/main.rs`).
-- **Command:** `python3 /private/tmp/sift-research-r8/measure_iced.py /private/tmp/sift-research-r8/iced-bench/target/release/iced-bench all`
+- **Command:** `python3 measure_iced.py iced-bench/target/release/iced-bench all`
 - **Measurement method:** External Python harness invokes Darwin `proc_pid_rusage(pid, RUSAGE_INFO_V4)` (Mach timebase `41.667 ns/tick`, cross-verified to within `10 ms` against `ps -o cputime`). Sustained modes wait `3.0 s` after launch for AppKit/Metal settling before sampling a fixed window (`30 s` idle, `10 s` animate, `15 s` daemon-idle).
 
 | Workload | Iterations (n) | Metric | Min | p50 | Mean | Stddev | p95 | Max |
@@ -159,7 +159,7 @@ Key observations from Experiment 1:
 
 #### Experiment 2: Hot-Path Data Processing Microbenchmarks (`hotpath-bench`)
 
-- **Command:** `cd /private/tmp/sift-research-r8/hotpath-bench && cargo run --release --quiet`
+- **Command:** `cd hotpath-bench && cargo run --release --quiet`
 - **Inputs:** (a) synthetic NeverSink-scale loot filter (`1,935,451 bytes`, `63,646 lines`, `4,500` Show/Hide blocks with comments, conditions, actions, `Continue`), (b) 509 B PoE1 6-link rare Shaper Vaal Regalia clipboard text, (c) 12,000 trade API stat templates matched against 7 item mods, (d) 12,000 `StatRecord` entries (`1,464,114 bytes` JSON).
 
 | Benchmark | Iterations (n) | Size / Scale | Mean | Stddev | p50 | p95 | p99 |
@@ -357,7 +357,7 @@ See Section 2.1 ("Proposed Performance Budgets Table") for the full 16-row budge
 
 #### B. Cross-Platform Overlay Measurement Harness Design
 
-Build a reusable workspace crate `xtask/perf-harness` (or standalone binary `sift-perf-harness`) plus a cross-platform Python/Rust driver modeling `/private/tmp/sift-research-r8/measure_iced.py`:
+Build a reusable workspace crate `xtask/perf-harness` (or standalone binary `sift-perf-harness`) plus a cross-platform Python/Rust driver modeling `measure_iced.py`:
 
 1. **Built-in instrumentation flags in `sift` (compiled in or behind `--features perf-harness`):**
    - `--perf-mode startup`: emits flushed timestamped markers (`main_start`, `daemon_ready`, `first_view`, `first_draw`, `first_frame_presented`) and exits.
@@ -445,7 +445,7 @@ Use this checklist in code reviews for every Sift feature PR:
 
 | PoC | Scope | Success Criteria | Platform |
 | --- | --- | --- | --- |
-| **PoC-1: Cross-OS `sift-perf-harness` baseline** | Port `/private/tmp/sift-research-r8/iced-bench` + `measure_iced.py` into a minimal workspace smoke binary with `/proc` + `drm fdinfo` (Linux) and `GetProcessTimes`/`GetProcessMemoryInfo` (Windows). | Repeatable JSON reports with `idle CPU < 0.1%`, `0` idle redraws over 30 s, and measured `daemon-reopen` + `startup` p50/p95/variance on real GPUs. | macOS (done), Linux (`ghost`), Windows |
+| **PoC-1: Cross-OS `sift-perf-harness` baseline** | Port `iced-bench` + `measure_iced.py` into a minimal workspace smoke binary with `/proc` + `drm fdinfo` (Linux) and `GetProcessTimes`/`GetProcessMemoryInfo` (Windows). | Repeatable JSON reports with `idle CPU < 0.1%`, `0` idle redraws over 30 s, and measured `daemon-reopen` + `startup` p50/p95/variance on real GPUs. | macOS (done), Linux (`ghost`), Windows |
 | **PoC-2: Texture atlas & `canvas::Cache` stress test** | Load a realistic R9 textured price-check mock (ornamental border PNG/WebP, 60 item/currency icons, 20 stat lines) and compare `Handle::from_bytes` vs packed `Handle::from_rgba` + `canvas::Cache` during 60/120 Hz reveal animations. | Peak VRAM `<= 48 MiB`, atlas layers `<= 2`, animation CPU `< 5%` of 1 core (down from `15.8%`), p99 frame time `<= 16.67 ms`. | macOS now; re-verify Linux & Windows |
 | **PoC-3: Real-catalog stat matcher + `gungraun` + `dhat` CI prototype** | Build normalized-skeleton `FxHashMap` + `aho-corasick` matcher against a full PoE1/PoE2 trade API stats JSON snapshot, wired into `divan`, `gungraun`, and a `dhat` release test. | Cold 8-mod match `< 25 us` p95, `0` steady-state heap allocations per match, CI `gungraun` run variance `< 0.5%`, clean under Sift's strict Clippy lints. | macOS (`divan`/`dhat`) + Linux CI (`gungraun`) |
 | **PoC-4: Wayland `iced_layershell` hidden vs unmapped idle check** | Measure `iced_layershell 0.19.1` on `ghost` comparing (a) mapped surface with empty input region vs (b) NULL-buffer unmapped surface vs (c) closed layer surface (`compositor = None`). | Quantify CPU%, wakeups/s, RSS, VRAM, and re-show latency for each mode on KWin/Sway/niri. | Linux (`ghost`) |
@@ -512,7 +512,7 @@ Use this checklist in code reviews for every Sift feature PR:
 - External documentation: Gungraun docs (`docs.rs/gungraun`), `dhat` heap testing (`docs.rs/dhat`), `samply` (`github.com/mstange/samply`), `tracing-tracy` version matrix (`crates.io/crates/tracing-tracy`), CodSpeed (`codspeed.io`), Bencher (`bencher.dev`), `github-action-benchmark` (`github.com/benchmark-action/github-action-benchmark`), `wgpu` pipeline cache tracking (`gfx-rs/wgpu#8526`), Rust Cargo profiles & `split-debuginfo` (`doc.rust-lang.org/cargo/reference/profiles.html`).
 
 ### Throwaway Experiment Artifacts (Outside Repo)
-- `/private/tmp/sift-research-r8/iced-bench/` (`iced 0.14.0` benchmark app)
-- `/private/tmp/sift-research-r8/iced-trimmed/` (trimmed feature-flag profile comparison)
-- `/private/tmp/sift-research-r8/measure_iced.py` and `/private/tmp/sift-research-r8/iced_results.json`
-- `/private/tmp/sift-research-r8/hotpath-bench/` (filter, item parse, stat match, JSON/`postcard`/`rkyv` microbenchmarks)
+- `iced-bench/` (`iced 0.14.0` benchmark app)
+- `iced-trimmed/` (trimmed feature-flag profile comparison)
+- `measure_iced.py` and `iced_results.json`
+- `hotpath-bench/` (filter, item parse, stat match, JSON/`postcard`/`rkyv` microbenchmarks)
