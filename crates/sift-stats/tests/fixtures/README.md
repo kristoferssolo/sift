@@ -28,5 +28,6 @@ and by hand against the bundle where that labeller cannot decide
 lists several ids for one text, the label follows Exiled Exchange 2 (PoE2)
 or Awakened PoE Trade (PoE1); see `../../data/README.md`.
 
-PoE2 local weapon and armour stats carry the trade ids the bundle joins to
-them, which are the global ids; see the A3 notes in the pull request.
+Local weapon and armour stats carry the local trade ids (`… (Local)` on the
+trade site) when the item class rolls them as local, and the global ids
+otherwise. `tests/locality.rs` checks both for a few lines per game.

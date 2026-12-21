@@ -58,7 +58,11 @@ id pairs taken from `renderer/public/data/en/stats.ndjson` in
 `crates/sift-stats/data/poe1-trade-ids.tsv` lists pairs derived from the same
 file in [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) at
 commit `038ff623408d164779df060ea067bf66323ef439`.
-`crates/sift-stats/data/README.md` describes the derivation. Both projects use
+`crates/sift-stats/data/README.md` describes the derivation. `cargo xtask data`
+also reads that Exiled Exchange 2 file to restore the PoE2 local trade stat ids
+that the repoe-fork export lacks, so the PoE2 bundle under
+`crates/sift-data/bundles` carries nine local trade ids taken from it. Both
+projects use
 the MIT license above, with the copyright line
 "Copyright (c) 2020 Alexander Drozdov". The ids themselves name Grinding Gear
 Games stats and trade filters.
