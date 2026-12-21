@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "schedule": ["before 5am on monday"],
+  "automerge": false,
+  "semanticCommits": "enabled",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 5am on monday"]
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["cargo", "rust-toolchain"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rust updates"
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["/^(iced|wgpu|winit|layershellev)([-_].*)?$/"],
+      "groupName": "Rust graphics stack"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "GitHub Actions"
+    }
+  ]
+}

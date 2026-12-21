@@ -3,50 +3,157 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: '1'
+  INSTA_UPDATE: 'no'
+  NEXTEST_PROFILE: ci
+
 jobs:
-  check:
-    name: ${{ matrix.recipe }}
-    # template.yml checks a generated project instead
-    if: ${{ !github.event.repository.is_template }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        recipe: [fmt-check, clippy, test, doc, layers]
+  lint-fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-      - name: Install just and nextest
-        uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.14
-          install_args: --locked just cargo-nextest
-      - name: Populate target directory from cache
-        uses: Swatinem/rust-cache@v2
-      - name: Verify Cargo.lock is up to date
-        run: cargo fetch --locked
-      - name: Run just ${{ matrix.recipe }}
-        run: just ${{ matrix.recipe }}
+          install_args: --locked just typos actionlint
+      - run: just fmt-check typos actionlint
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: just commit-subjects
+      - name: Demonstrate mandatory failure propagation
+        run: exit 1
+
   deny:
-    name: Dependency policy
-    if: ${{ !github.event.repository.is_template }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.14
           install_args: --locked just cargo-deny
       - run: just deny
+
+  check-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - &tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.11.14
+          install_args: --locked just cargo-nextest
+      - run: just linux-deps
+      - &cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ${{ runner.os }}-${{ github.job }}-${{ env.CANARY_KIND }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: just clippy test
+      - run: just test-doc doc layers
+
+  check-windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - *tools
+      - *cache
+      - run: just clippy test
+
+  check-macos:
+    if: github.event_name == 'schedule' || github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'macos')
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - *tools
+      - *cache
+      - run: just clippy test
+
+  ci-ok:
+    if: always()
+    needs: [lint-fast, deny, check-linux, check-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all mandatory jobs to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" == "success success success success" ]]
+
+  canary:
+    name: canary-${{ matrix.kind }}
+    env:
+      CANARY_KIND: ${{ matrix.kind }}
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [fresh, beta]
+    steps:
+      - *checkout
+      - if: matrix.kind == 'beta'
+        run: |
+          rustup toolchain install beta --profile minimal --component clippy
+          echo "RUSTUP_TOOLCHAIN=beta" >> "$GITHUB_ENV"
+      - if: matrix.kind == 'fresh'
+        run: rustup toolchain install
+      - *tools
+      - run: just linux-deps
+      - *cache
+      - if: matrix.kind == 'fresh'
+        run: just update
+      - run: just clippy test
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Weekly canary-${{ matrix.kind }} failed
+        run: |
+          body="Failed run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          issue=$(gh issue list --state open --author 'app/github-actions' --search "in:title \"$TITLE\"" \
+            --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [[ -n "$issue" ]]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
