@@ -48,4 +48,4 @@ external = ["clap", "color-eyre", "tokio"]
 # Development tooling sits above all runtime layers
 [xtask]
 layer = 7
-external = ["cargo_metadata", "serde", "toml"]
+external = ["cargo_metadata", "color-eyre", "serde", "toml"]

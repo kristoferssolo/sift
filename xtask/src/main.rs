@@ -1,7 +1,8 @@
 //! Development layer tooling for validating direct workspace dependencies
 use cargo_metadata::MetadataCommand;
+use color_eyre::eyre::{WrapErr, bail};
 use serde::Deserialize;
-use std::{collections::BTreeMap, env, error::Error};
+use std::{cmp::Ordering, collections::BTreeMap, env, fmt};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -15,48 +16,82 @@ struct Rule {
 
 type Rules = BTreeMap<String, Rule>;
 
+#[derive(Clone, Copy)]
 struct Edge<'a> {
     name: &'a str,
     internal: bool,
 }
 
-fn check<'a>(rules: &Rules, name: &str, edges: impl Iterator<Item = Edge<'a>>) -> Vec<String> {
-    let Some(rule) = rules.get(name) else {
-        return vec![format!("{name}: unclassified workspace crate")];
-    };
-    let mut errors = Vec::new();
-    for edge in edges {
-        let dep = edge.name;
-        let reason = if edge.internal {
-            let Some(target) = rules.get(dep) else {
-                continue;
-            }; // Reported when visiting the unclassified member
-            if target.layer > rule.layer {
-                "higher layer"
-            } else if target.layer == rule.layer && !rule.peers.iter().any(|peer| peer == dep) {
-                "unlisted same-layer edge"
-            } else {
-                continue;
-            }
-        } else if rule.external.iter().any(|allowed| allowed == dep) {
-            continue;
-        } else {
-            "external dependency not allowed"
-        };
-        errors.push(format!("{name} -> {dep}: {reason}"));
+impl Rule {
+    fn allows_peer(&self, name: &str) -> bool {
+        self.peers.iter().any(|peer| peer == name)
     }
-    errors
+    fn allows_external(&self, name: &str) -> bool {
+        self.external.iter().any(|dep| dep == name)
+    }
+}
+#[derive(Debug, PartialEq, Eq)]
+enum Violation<'a> {
+    Unclassified(&'a str),
+    HigherLayer(&'a str, &'a str),
+    UnlistedPeer(&'a str, &'a str),
+    ExternalNotAllowed(&'a str, &'a str),
+}
+impl fmt::Display for Violation<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unclassified(name) => write!(f, "{name}: unclassified workspace crate"),
+            Self::HigherLayer(from, to) => write!(f, "{from} -> {to}: higher layer"),
+            Self::UnlistedPeer(from, to) => write!(f, "{from} -> {to}: unlisted same-layer edge"),
+            Self::ExternalNotAllowed(from, to) => {
+                write!(f, "{from} -> {to}: external dependency not allowed")
+            }
+        }
+    }
+}
+fn violation<'a>(
+    rules: &Rules,
+    rule: &Rule,
+    from: &'a str,
+    edge: Edge<'a>,
+) -> Option<Violation<'a>> {
+    let to = edge.name;
+    if !edge.internal {
+        return (!rule.allows_external(to)).then_some(Violation::ExternalNotAllowed(from, to));
+    }
+    // Unclassified members are reported when visiting their own declarations.
+    let target = rules.get(to)?;
+    match target.layer.cmp(&rule.layer) {
+        Ordering::Greater => Some(Violation::HigherLayer(from, to)),
+        Ordering::Equal if !rule.allows_peer(to) => Some(Violation::UnlistedPeer(from, to)),
+        _ => None,
+    }
+}
+fn check<'a>(
+    rules: &Rules,
+    name: &'a str,
+    edges: impl Iterator<Item = Edge<'a>>,
+) -> Vec<Violation<'a>> {
+    let Some(rule) = rules.get(name) else {
+        return vec![Violation::Unclassified(name)];
+    };
+    edges
+        .filter_map(|edge| violation(rules, rule, name, edge))
+        .collect()
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> color_eyre::Result<()> {
+    color_eyre::install()?;
     if !env::args().skip(1).eq(["layers"]) {
-        return Err("usage: cargo xtask layers".into());
+        bail!("usage: cargo xtask layers");
     }
-    let rules: Rules = toml::from_str(include_str!("../layers.toml"))?;
+    let rules: Rules =
+        toml::from_str(include_str!("../layers.toml")).wrap_err("loading layers.toml")?;
     let metadata = MetadataCommand::new()
         .no_deps()
         .other_options(vec!["--locked".into()])
-        .exec()?;
+        .exec()
+        .wrap_err("running cargo metadata")?;
     let members = metadata.workspace_packages();
     let mut errors = Vec::new();
     for member in &members {
@@ -71,11 +106,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         });
         errors.extend(check(&rules, &member.name, edges));
     }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("\n").into())
+    for error in &errors {
+        eprintln!("{error}");
     }
+    if !errors.is_empty() {
+        bail!("{} layer violations", errors.len());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -109,14 +146,14 @@ mod tests {
         assert_eq!(
             check(&rules, "view", edges),
             [
-                "view -> theme: unlisted same-layer edge",
-                "view -> host: higher layer",
-                "view -> windows: external dependency not allowed"
+                Violation::UnlistedPeer("view", "theme"),
+                Violation::HigherLayer("view", "host"),
+                Violation::ExternalNotAllowed("view", "windows")
             ]
         );
         assert_eq!(
             check(&rules, "missing", std::iter::empty()),
-            ["missing: unclassified workspace crate"]
+            [Violation::Unclassified("missing")]
         );
     }
 }
