@@ -38,6 +38,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Fonts
+
+`sift-widgets` embeds these fonts unmodified. Each is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/); the full licence and copyright lines ship next to the files. See [`assets/fonts/README.md`](assets/fonts/README.md) for the exact upstream sources.
+
+| Font | Copyright | Sift paths |
+| --- | --- | --- |
+| Marcellus SC | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Marcellus" | `assets/fonts/marcellus-sc/` |
+| EB Garamond | Copyright 2017 The EB Garamond Project Authors; copyright 2025 Deborah Khodanovich (RCS citation glyphs) | `assets/fonts/eb-garamond/` |
+
 ## Derived game data
 
 Grinding Gear Games owns the game data in the English bundles under
