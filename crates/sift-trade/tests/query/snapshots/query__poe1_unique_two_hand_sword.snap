@@ -1,0 +1,102 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] name Starforge
+[x] type Infernal Sword
+[x] rarity unique
+[x] links 6.._
+[ ] sockets 6.._
+[x] Corrupted(false)
+[ ] implicit.stat_387439868 27.._ Implicit <- 30% increased Elemental Damage with Attack Skills
+[ ] explicit.stat_1940865751 72.._ Explicit <- Adds 70 to 90 Physical Damage
+[ ] explicit.stat_1509134228 465.._ Explicit <- 517% increased Physical Damage
+[ ] explicit.stat_3299347043 82.._ Explicit <- +92 to maximum Life
+[ ] explicit.stat_1840985759 18.._ Explicit <- 20% increased Area of Effect for Attacks
+[ ] explicit.stat_2998305364 _.._ Explicit <- Deal no Elemental Damage
+[ ] explicit.stat_3848047105 _.._ Explicit <- Your Physical Damage can Shock
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
+      "socket_filters": {
+        "filters": {
+          "links": {
+            "min": 6
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "unique"
+          }
+        }
+      }
+    },
+    "name": "Starforge",
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "implicit.stat_387439868",
+            "value": {
+              "min": 27
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1940865751",
+            "value": {
+              "min": 72
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1509134228",
+            "value": {
+              "min": 465
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3299347043",
+            "value": {
+              "min": 82
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1840985759",
+            "value": {
+              "min": 18
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_2998305364"
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3848047105"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Infernal Sword"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

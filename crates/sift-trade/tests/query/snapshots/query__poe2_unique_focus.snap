@@ -1,0 +1,83 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] name The Eternal Spark
+[x] type Crystal Focus
+[x] rarity unique
+[x] Corrupted(false)
+[ ] explicit.stat_4015621042 50.._ Explicit <- 56(50-70)% increased Energy Shield
+[ ] explicit.stat_3308030688 36.._ Explicit <- 40% increased Mana Regeneration Rate while stationary
+[ ] explicit.stat_1671376347 23.._ Explicit <- +26(20-30)% to Lightning Resistance
+[ ] explicit.stat_1011760251 4.._ Explicit <- +5% to Maximum Lightning Resistance
+[ ] explicit.stat_789117908 36.._ Explicit <- 40% increased Mana Regeneration Rate
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "unique"
+          }
+        }
+      }
+    },
+    "name": "The Eternal Spark",
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "explicit.stat_4015621042",
+            "value": {
+              "min": 50
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3308030688",
+            "value": {
+              "min": 36
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1671376347",
+            "value": {
+              "min": 23
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1011760251",
+            "value": {
+              "min": 4
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_789117908",
+            "value": {
+              "min": 36
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Crystal Focus"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

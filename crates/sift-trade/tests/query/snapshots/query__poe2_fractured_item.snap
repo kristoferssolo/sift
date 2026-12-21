@@ -1,0 +1,113 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Obliterator Bow
+[ ] category weapon.bow
+[x] rarity nonunique
+[ ] item level 81.._
+[ ] quality 25.._
+[ ] sockets 2.._
+[x] Corrupted(false)
+[x] Fractured(true)
+[ ] rune.stat_1509134228 32.._ Rune <- 36% increased Physical Damage
+[x] implicit.stat_3398402065 -55.._ Implicit <- 50% reduced Projectile Range
+[x] fractured.stat_1940865751 40.._ Fractured <- Adds 32(26-39) to 59(44-66) Physical Damage
+[x] explicit.stat_1509134228 169.._ Explicit <- 134(110-134)% increased Physical Damage / 54(45-54)% increased Physical Damage
+[x] explicit.stat_691932474 101.._ Explicit <- +113(98-123) to Accuracy Rating
+[x] explicit.stat_1881230714 18.._ Explicit <- 20(20-25)% chance to gain Onslaught on Killing Hits with this Weapon
+[x] explicit.stat_3035140377 2.._ Explicit <- +3 to Level of all Attack Skills
+[x] explicit.stat_518292764 3.96.._ Explicit <- +4.4(3.81-4.4)% to Critical Hit Chance
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "fractured_item": {
+            "option": "true"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "rune.stat_1509134228",
+            "value": {
+              "min": 32
+            }
+          },
+          {
+            "disabled": false,
+            "id": "implicit.stat_3398402065",
+            "value": {
+              "min": -55
+            }
+          },
+          {
+            "disabled": false,
+            "id": "fractured.stat_1940865751",
+            "value": {
+              "min": 40
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1509134228",
+            "value": {
+              "min": 169
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_691932474",
+            "value": {
+              "min": 101
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1881230714",
+            "value": {
+              "min": 18
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_3035140377",
+            "value": {
+              "min": 2
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_518292764",
+            "value": {
+              "min": 3.96
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Obliterator Bow"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

@@ -14,6 +14,8 @@ publish = false
 [workspace.dependencies]
 sift-data = { path = "crates/sift-data" }
 sift-item = { path = "crates/sift-item" }
+sift-stats = { path = "crates/sift-stats" }
+sift-trade = { path = "crates/sift-trade" }
 sha2 = "0.11"
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 zstd = { version = "0.14", default-features = false }

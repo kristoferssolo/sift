@@ -1,0 +1,48 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Hubris Circlet
+[ ] category armour.helmet
+[x] rarity nonunique
+[ ] item level 85.._
+[ ] links 2.._
+[ ] sockets 3.._
+[x] Corrupted(false)
+[x] Identified(false)
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "identified": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Hubris Circlet"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

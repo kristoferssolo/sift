@@ -1,0 +1,23 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Chaos Orb
+{
+  "query": {
+    "filters": {},
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Chaos Orb"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

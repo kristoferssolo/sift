@@ -1,0 +1,36 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade2/search/Standard"
+      },
+      "response": {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"error\": {\"code\": 2, \"message\": \"Unknown stat provided: explicit.stat_1\"}}"
+      }
+    }
+  ]
+}

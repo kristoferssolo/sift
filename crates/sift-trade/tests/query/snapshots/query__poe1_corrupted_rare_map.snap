@@ -1,0 +1,80 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Strand Map
+[x] map tier 16..16
+[ ] quality 20.._
+[x] Corrupted(true)
+[ ] explicit.stat_95249895 41.._ Explicit <- 46(40-49)% more Monster Life
+[ ] explicit.stat_1890519597 23.._ Explicit <- 26(22-25)% increased Monster Damage
+[ ] explicit.stat_133340941 _.._ Explicit <- Area has patches of Burning Ground
+[ ] explicit.stat_3376488707 -14.._ Explicit <- Players have -12(-12--9)% to all maximum Resistances
+[ ] explicit.stat_337935900 36.._ Explicit <- Monsters take 40% reduced Extra Damage from Critical Strikes
+{
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_tier": {
+            "max": 16,
+            "min": 16
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "explicit.stat_95249895",
+            "value": {
+              "min": 41
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1890519597",
+            "value": {
+              "min": 23
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_133340941"
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3376488707",
+            "value": {
+              "min": -14
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_337935900",
+            "value": {
+              "min": 36
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Strand Map"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

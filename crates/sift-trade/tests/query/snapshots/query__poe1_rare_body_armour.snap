@@ -1,0 +1,99 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Vaal Regalia
+[ ] category armour.chest
+[x] rarity nonunique
+[ ] item level 86.._
+[ ] quality 20.._
+[x] links 6.._
+[ ] sockets 6.._
+[x] Corrupted(false)
+[x] explicit.stat_4015621042 36.._ Explicit <- 41(39-42)% increased Energy Shield
+[x] explicit.stat_4052037485 27.._ Explicit <- +31(29-33) to maximum Energy Shield
+[x] explicit.stat_3299347043 19.._ Explicit <- +22(20-25) to maximum Life
+[x] explicit.stat_2901986750 12.._ Explicit <- +14(12-14)% to all Elemental Resistances
+[ ] crafted.stat_328541901 17.._ Crafted <- +19(16-20) to Intelligence
+[x] pseudo.pseudo_has_shaper_influence _.._ Explicit <- Has Shaper Influence
+unmatched: +15(14-15)% to Stun and Block Recovery
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
+      "socket_filters": {
+        "filters": {
+          "links": {
+            "min": 6
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "explicit.stat_4015621042",
+            "value": {
+              "min": 36
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_4052037485",
+            "value": {
+              "min": 27
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_3299347043",
+            "value": {
+              "min": 19
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_2901986750",
+            "value": {
+              "min": 12
+            }
+          },
+          {
+            "disabled": true,
+            "id": "crafted.stat_328541901",
+            "value": {
+              "min": 17
+            }
+          },
+          {
+            "disabled": false,
+            "id": "pseudo.pseudo_has_shaper_influence"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Vaal Regalia"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

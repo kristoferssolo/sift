@@ -38,6 +38,22 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### Trade API cassettes and filter ids
+
+The recorded trade responses in `crates/sift-net/tests/fixtures/trade/` follow
+the response shapes of `renderer/specs/docs/fetchResponses.json` in
+[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) at commit
+`a025aebee21c7cda8076186806df482bba791204` (`PoE2`) and of `FetchResult` in
+`renderer/src/web/price-check/trade/pathofexile-trade.ts` in
+[Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) at commit
+`038ff623408d164779df060ea067bf66323ef439` (`PoE1`). Every value, id and
+account name in them was written for Sift; no upstream response is copied.
+The `PoE1` trade category ids in `crates/sift-trade/src/query/category.rs` and
+the `PoE1` filter keys in `crates/sift-trade/src/query/body.rs` are the ones
+that Awakened PoE Trade file sends. Both projects use the MIT license above,
+with the copyright line "Copyright (c) 2020 Alexander Drozdov". The ids name
+Grinding Gear Games trade filters.
+
 ## Fonts
 
 `sift-widgets` embeds these fonts unmodified. Each is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/); the full licence and copyright lines ship next to the files. See [`assets/fonts/README.md`](assets/fonts/README.md) for the exact upstream sources.

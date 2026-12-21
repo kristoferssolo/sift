@@ -25,7 +25,8 @@ external = ["divan", "proptest", "thiserror"]
 
 [sift-trade]
 layer = 1
-external = ["proptest", "serde", "serde_json", "thiserror"]
+peers = ["sift-item", "sift-stats"]
+external = ["insta", "proptest", "serde", "serde_json", "thiserror"]
 
 [sift-net]
 layer = 2

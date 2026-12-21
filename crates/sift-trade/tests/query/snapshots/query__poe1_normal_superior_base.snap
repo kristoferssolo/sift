@@ -1,0 +1,57 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Titanium Spirit Shield
+[ ] category armour.shield
+[x] rarity nonunique
+[x] item level 74.._
+[ ] quality 12.._
+[ ] links 2.._
+[ ] sockets 3.._
+[x] Corrupted(false)
+[x] implicit.stat_2901986750 9.._ Implicit <- +10% to all Elemental Resistances
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "ilvl": {
+            "min": 74
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "implicit.stat_2901986750",
+            "value": {
+              "min": 9
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Titanium Spirit Shield"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}
