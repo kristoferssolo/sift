@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recipe: [fmt-check, clippy, test, doc]
+        recipe: [fmt-check, clippy, test, doc, layers]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -37,15 +37,16 @@ jobs:
         run: cargo fetch --locked
       - name: Run just ${{ matrix.recipe }}
         run: just ${{ matrix.recipe }}
-  audit:
-    name: Audit
+  deny:
+    name: Dependency policy
     if: ${{ !github.event.repository.is_template }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/audit@v1
+      - run: rustup toolchain install
+      - uses: jdx/mise-action@v5
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          # The job summary reports findings; the token cannot write issues
-          createIssues: false
+          version: 2026.11.14
+          install_args: --locked just cargo-deny
+      - run: just deny
