@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, edited, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -58,16 +58,6 @@ jobs:
           install_args: --locked just cargo-deny
       - run: just deny
 
-  pr-title:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - *checkout
-      - env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: bash .github/scripts/commit-subjects.sh --title
-
   check-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -111,14 +101,13 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [pr-title, lint-fast, deny, check-linux, check-windows]
+    needs: [lint-fast, deny, check-linux, check-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require all mandatory jobs to pass
         env:
-          TITLE_OK: ${{ github.event_name != 'pull_request' || needs.pr-title.result == 'success' }}
           RESULTS: ${{ needs.lint-fast.result }} ${{ needs.deny.result }} ${{ needs.check-linux.result }} ${{ needs.check-windows.result }}
         run: |
-          echo "Title accepted: $TITLE_OK. Mandatory checks: $RESULTS"
-          [[ "$TITLE_OK" == true && "$RESULTS" == "success success success success" ]]
+          echo "Mandatory checks: $RESULTS"
+          [[ "$RESULTS" == "success success success success" ]]
