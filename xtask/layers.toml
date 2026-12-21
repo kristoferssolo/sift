@@ -31,6 +31,11 @@ external = ["proptest", "serde", "serde_json", "thiserror"]
 layer = 2
 external = ["reqwest", "rustls", "serde", "serde_json", "thiserror", "tokio"]
 
+[sift-filter]
+layer = 1
+peers = ["sift-data", "sift-item"]
+external = ["divan", "proptest", "thiserror"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]

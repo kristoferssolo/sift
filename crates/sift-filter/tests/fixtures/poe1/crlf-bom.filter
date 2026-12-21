@@ -1,0 +1,15 @@
+﻿# Sift PoE1 CRLF filter with a byte order mark
+# Written by hand for sift-filter tests.
+
+Show # 6-link
+	LinkedSockets >= 6
+	SetFontSize 45
+
+Show # quality flasks
+	Class "Flasks"
+	Quality >= 20
+	SetBorderColor 200 200 200
+
+Hide
+	Rarity Normal Magic
+	ItemLevel < 70
