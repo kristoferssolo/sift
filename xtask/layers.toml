@@ -4,6 +4,10 @@ layer = 0
 [sift-platform-api]
 layer = 0
 
+[sift-store]
+layer = 2
+external = ["etcetera", "serde", "serde_json", "sqlx", "tempfile", "thiserror", "tokio", "toml"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]

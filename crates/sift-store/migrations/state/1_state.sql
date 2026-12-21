@@ -1,0 +1,4 @@
+CREATE TABLE state (
+    key TEXT PRIMARY KEY NOT NULL,
+    value BLOB NOT NULL
+);
