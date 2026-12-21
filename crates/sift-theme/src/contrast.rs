@@ -1,4 +1,4 @@
-//! WCAG contrast against the worst-case surface text sits on
+//! WCAG contrast of text against the surfaces it sits on
 use crate::{Color, Tokens};
 
 /// An opaque sRGB colour with channels from 0 to 1, for compositing
@@ -70,14 +70,11 @@ impl Srgb {
 }
 
 impl Tokens {
-    /// The lightest surface text can sit on: `color.surface` at
-    /// `surface.alpha` over `backdrop.peak`, lightened by `surface.sheen-peak`
+    /// The panel as text sees it at its lightest: `color.surface` at
+    /// `surface.alpha` over `backdrop.peak`
     #[must_use]
     pub fn worst_case_surface(&self) -> Srgb {
-        let sheen = self.surface.sheen_peak;
-        Srgb::from(self.backdrop.peak)
-            .overlay(self.color.surface, self.surface.alpha)
-            .overlay(sheen, sheen.alpha())
+        Srgb::from(self.backdrop.peak).overlay(self.color.surface, self.surface.alpha)
     }
 }
 
@@ -89,19 +86,29 @@ mod tests {
     /// WCAG AA for body text
     const AA: f32 = 4.5;
 
-    fn text_colors(tokens: &Tokens) -> Vec<(String, Color)> {
+    /// Colours that may sit on the hover background, `color.frame`
+    fn hover_text_colors(tokens: &Tokens) -> Vec<(String, Color)> {
         let c = &tokens.color;
-        let mut colors = vec![
+        vec![
             ("color.text".to_owned(), c.text),
             ("color.text-dim".to_owned(), c.text_dim),
             ("color.accent".to_owned(), c.accent),
             ("color.accent-strong".to_owned(), c.accent_strong),
+            ("color.focus".to_owned(), c.focus),
+        ]
+    }
+
+    /// Every colour drawn as text on a panel surface
+    fn text_colors(tokens: &Tokens) -> Vec<(String, Color)> {
+        let c = &tokens.color;
+        let mut colors = hover_text_colors(tokens);
+        colors.extend([
+            ("color.text-disabled".to_owned(), c.text_disabled),
             ("color.frame-highlight".to_owned(), c.frame_highlight),
             ("color.positive".to_owned(), c.positive),
             ("color.negative".to_owned(), c.negative),
             ("color.warning".to_owned(), c.warning),
-            ("color.focus".to_owned(), c.focus),
-        ];
+        ]);
         colors.extend(
             Rarity::ALL
                 .map(|r| (format!("rarity {r:?}"), tokens.rarity.get(r)))
@@ -111,14 +118,48 @@ mod tests {
         colors
     }
 
+    /// The panel and the opaque surfaces laid on it
+    fn surfaces(tokens: &Tokens) -> [(&'static str, Srgb); 3] {
+        let c = &tokens.color;
+        [
+            ("panel", tokens.worst_case_surface()),
+            ("color.surface-raised", Srgb::from(c.surface_raised)),
+            ("color.surface-sunken", Srgb::from(c.surface_sunken)),
+        ]
+    }
+
+    fn assert_aa(game: &str, background: &str, surface: Srgb, colors: &[(String, Color)]) {
+        for (name, color) in colors {
+            let color = *color;
+            let ratio = surface.text_contrast(color);
+            assert!(ratio >= AA, "{game} {name} on {background}: {ratio:.2}:1");
+        }
+    }
+
     #[test]
-    fn text_colors_reach_aa_on_the_worst_case_surface() {
+    fn text_colors_reach_aa_on_every_surface() {
         for (game, tokens) in [("PoE1", &POE1), ("PoE2", &POE2)] {
-            let surface = tokens.worst_case_surface();
-            for (name, color) in text_colors(tokens) {
-                let ratio = surface.text_contrast(color);
-                assert!(ratio >= AA, "{game} {name}: {ratio:.2}:1");
+            for (background, surface) in surfaces(tokens) {
+                assert_aa(game, background, surface, &text_colors(tokens));
             }
+        }
+    }
+
+    #[test]
+    fn hover_text_reaches_aa_on_the_hover_background() {
+        for (game, tokens) in [("PoE1", &POE1), ("PoE2", &POE2)] {
+            let hover = Srgb::from(tokens.color.frame);
+            assert_aa(game, "color.frame", hover, &hover_text_colors(tokens));
+        }
+    }
+
+    #[test]
+    fn on_accent_reaches_aa_on_the_accent() {
+        for (game, tokens) in [("PoE1", &POE1), ("PoE2", &POE2)] {
+            let c = &tokens.color;
+            let accent = Srgb::from(c.accent);
+            let colors = [("color.on-accent".to_owned(), c.on_accent)];
+            assert_aa(game, "color.accent", accent, &colors);
         }
     }
 

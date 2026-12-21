@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use crate::{Color, CubicBezier, Em, FontStack, FontWeight, Percent, Px, Shadow};
+use crate::{Color, CubicBezier, Em, FontStack, FontWeight, Px, Shadow};
 
 /// `--space-*` tokens
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -171,15 +171,11 @@ pub struct FocusTokens {
     pub offset: Px,
 }
 
-/// `--separator-*` tokens
+/// `--listing-*` tokens
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SeparatorTokens {
-    /// `--separator-ornament`
-    pub ornament: Px,
-    /// `--separator-fade`
-    pub fade: Percent,
-    /// `--separator-gap`
-    pub gap: Px,
+pub struct ListingTokens {
+    /// `--listing-row-height`
+    pub row_height: Px,
 }
 
 /// `--color-*` tokens
@@ -224,14 +220,6 @@ pub struct ColorTokens {
 pub struct SurfaceTokens {
     /// `--surface-alpha`
     pub alpha: f32,
-    /// `--surface-sheen-peak`
-    pub sheen_peak: Color,
-    /// `--surface-sheen-stop`
-    pub sheen_stop: Percent,
-    /// `--surface-shade-stop`
-    pub shade_stop: Percent,
-    /// `--surface-shade`
-    pub shade: Color,
 }
 
 /// `--backdrop-*` tokens
@@ -241,28 +229,6 @@ pub struct BackdropTokens {
     pub base: Color,
     /// `--backdrop-peak`
     pub peak: Color,
-}
-
-/// `--frame-*` tokens
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FrameTokens {
-    /// `--frame-inset`
-    pub inset: Px,
-    /// `--frame-corner`
-    pub corner: Px,
-    /// `--frame-corner-overhang`
-    pub corner_overhang: Px,
-    /// `--frame-dot`
-    pub dot: Px,
-    /// `--frame-dot-gap`
-    pub dot_gap: Px,
-}
-
-/// `--medallion-*` tokens
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MedallionTokens {
-    /// `--medallion-size`
-    pub size: Px,
 }
 
 /// `--density-*` tokens
@@ -303,13 +269,6 @@ pub struct ElevationTokens {
     pub overlay: Shadow,
 }
 
-/// `--glow-*` tokens
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GlowTokens {
-    /// `--glow-accent`
-    pub accent: Shadow,
-}
-
 /// Every token for one game
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tokens {
@@ -335,18 +294,14 @@ pub struct Tokens {
     pub icon: IconTokens,
     /// `--focus-*` tokens
     pub focus: FocusTokens,
-    /// `--separator-*` tokens
-    pub separator: SeparatorTokens,
+    /// `--listing-*` tokens
+    pub listing: ListingTokens,
     /// `--color-*` tokens
     pub color: ColorTokens,
     /// `--surface-*` tokens
     pub surface: SurfaceTokens,
     /// `--backdrop-*` tokens
     pub backdrop: BackdropTokens,
-    /// `--frame-*` tokens
-    pub frame: FrameTokens,
-    /// `--medallion-*` tokens
-    pub medallion: MedallionTokens,
     /// `--density-*` tokens
     pub density: DensityTokens,
     /// `--control-*` tokens
@@ -355,6 +310,4 @@ pub struct Tokens {
     pub toggle: ToggleTokens,
     /// `--elevation-*` tokens
     pub elevation: ElevationTokens,
-    /// `--glow-*` tokens
-    pub glow: GlowTokens,
 }
