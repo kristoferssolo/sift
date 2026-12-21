@@ -22,3 +22,4 @@ sift-core.workspace = true
 sift-game.workspace = true
 sift-shell.workspace = true
 sift-shell-winit.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "signal", "time"] }

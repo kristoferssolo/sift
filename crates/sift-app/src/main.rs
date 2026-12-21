@@ -1,35 +1,215 @@
 //! Layer 6 composition root for the native overlay for Path of Exile and Path of Exile 2
 
-use clap::Parser;
-use color_eyre::eyre::Result;
+use std::{future::Future, time::Duration};
 
+use clap::Parser;
+use color_eyre::eyre::{Result, eyre};
+use sift_core::CoreHandle;
 use sift_game::Game;
 use sift_shell::{Shell, ShellKind};
 use sift_shell_winit::RegularWindow;
+use tokio::{
+    runtime::{Builder, Handle, Runtime},
+    sync::watch,
+};
+
+const RUNTIME_WORKER_THREADS: usize = 2;
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Native overlay for Path of Exile and Path of Exile 2
 #[derive(Debug, Parser)]
 #[command(name = "sift", version, about)]
-struct Cli;
+struct Cli {
+    /// Start without opening an initial window
+    #[arg(long)]
+    daemon: bool,
+}
+
+fn build_runtime() -> Result<Runtime> {
+    Builder::new_multi_thread()
+        .worker_threads(RUNTIME_WORKER_THREADS)
+        .thread_name("sift-rt")
+        .enable_all()
+        .build()
+        .map_err(Into::into)
+}
+
+fn run_with_shell<S, F, Sig>(build_shell: F, shutdown_signal: Sig) -> Result<()>
+where
+    S: Shell,
+    S::Error: std::error::Error + Send + Sync + 'static,
+    F: FnOnce(CoreHandle, Handle, watch::Receiver<bool>) -> S,
+    Sig: Future<Output = ()> + Send + 'static,
+{
+    let runtime = build_runtime()?;
+    let (core_handle, core_channels) = sift_core::channels(Game::Poe1);
+    let core_task = runtime.spawn(sift_core::run(core_channels));
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let signal_task = runtime.spawn(async move {
+        shutdown_signal.await;
+        let _ = shutdown_tx.send(true);
+    });
+
+    let shell = build_shell(core_handle, runtime.handle().clone(), shutdown_rx);
+    let shell_result = shell.run();
+
+    signal_task.abort();
+    let shutdown_result =
+        runtime.block_on(async { tokio::time::timeout(SHUTDOWN_TIMEOUT, core_task).await });
+    runtime.shutdown_timeout(SHUTDOWN_TIMEOUT);
+
+    shell_result?;
+    match shutdown_result {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(join_err)) => Err(join_err.into()),
+        Err(_elapsed) => Err(eyre!(
+            "sift-core task did not exit within {SHUTDOWN_TIMEOUT:?}"
+        )),
+    }
+}
 
 fn main() -> Result<()> {
     color_eyre::install()?;
-    Cli::parse();
-    let (handle, _channels) = sift_core::channels(Game::Poe1);
-    let initial = *handle.snapshot.borrow();
-    match sift_shell::select() {
-        ShellKind::RegularWindow => RegularWindow(initial).run()?,
-    }
-    Ok(())
+    let cli = Cli::parse();
+
+    run_with_shell(
+        |core_handle, runtime_handle, shutdown_rx| match sift_shell::select() {
+            ShellKind::RegularWindow => {
+                if cli.daemon {
+                    RegularWindow::daemon(core_handle, runtime_handle, shutdown_rx)
+                } else {
+                    RegularWindow::new(core_handle, runtime_handle, shutdown_rx)
+                }
+            }
+        },
+        async {
+            let _ = tokio::signal::ctrl_c().await;
+        },
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::{convert::Infallible, future::pending, io, sync::mpsc};
+
     use clap::CommandFactory;
+    use sift_core::{AppSnapshot, Command};
+    use tokio::sync::oneshot;
+
+    use super::*;
+
+    struct WindowCloseShell {
+        core: CoreHandle,
+        runtime: Handle,
+        shutdown: watch::Receiver<bool>,
+        observed: mpsc::Sender<(AppSnapshot, bool)>,
+    }
+
+    impl Shell for WindowCloseShell {
+        type Error = Infallible;
+
+        fn run(mut self) -> std::result::Result<(), Self::Error> {
+            let outcome = self.runtime.block_on(async {
+                let _ = self
+                    .core
+                    .commands
+                    .send(Command::SelectGame(Game::Poe2))
+                    .await;
+                let _ = self.core.snapshot.changed().await;
+                (*self.core.snapshot.borrow(), *self.shutdown.borrow())
+            });
+            let _ = self.observed.send(outcome);
+            Ok(())
+        }
+    }
+
+    struct WaitForShutdownShell {
+        _core: CoreHandle,
+        runtime: Handle,
+        shutdown: watch::Receiver<bool>,
+        observed_shutdown: mpsc::Sender<bool>,
+    }
+
+    impl Shell for WaitForShutdownShell {
+        type Error = Infallible;
+
+        fn run(mut self) -> std::result::Result<(), Self::Error> {
+            let saw_shutdown = self.runtime.block_on(async {
+                tokio::time::timeout(
+                    Duration::from_secs(1),
+                    self.shutdown.wait_for(|&shutdown| shutdown),
+                )
+                .await
+                .is_ok_and(|res| res.is_ok())
+            });
+            let _ = self.observed_shutdown.send(saw_shutdown);
+            Ok(())
+        }
+    }
+
+    struct FailingShell {
+        _core: CoreHandle,
+    }
+
+    impl Shell for FailingShell {
+        type Error = io::Error;
+
+        fn run(self) -> std::result::Result<(), Self::Error> {
+            Err(io::Error::other("simulated shell failure"))
+        }
+    }
 
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn window_close_shuts_down_core_and_shared_runtime_cleanly() {
+        let (tx, rx) = mpsc::channel();
+        let result = run_with_shell(
+            |core, runtime, shutdown| WindowCloseShell {
+                core,
+                runtime,
+                shutdown,
+                observed: tx,
+            },
+            pending(),
+        );
+        assert!(result.is_ok());
+        assert_eq!(rx.recv(), Ok((AppSnapshot { game: Game::Poe2 }, false)));
+    }
+
+    #[test]
+    fn ctrl_c_signal_wakes_shell_and_shuts_down_cleanly() {
+        let (trigger_tx, trigger_rx) = oneshot::channel::<()>();
+        let (observed_tx, observed_rx) = mpsc::channel();
+
+        let result = run_with_shell(
+            |core, runtime, shutdown| {
+                let _ = trigger_tx.send(());
+                WaitForShutdownShell {
+                    _core: core,
+                    runtime,
+                    shutdown,
+                    observed_shutdown: observed_tx,
+                }
+            },
+            async move {
+                let _ = trigger_rx.await;
+            },
+        );
+        assert!(result.is_ok());
+        assert_eq!(observed_rx.recv(), Ok(true));
+    }
+
+    #[test]
+    fn shell_error_still_shuts_down_core_and_runtime_cleanly() {
+        let result = run_with_shell(
+            |core, _runtime, _shutdown| FailingShell { _core: core },
+            pending(),
+        );
+        assert!(result.is_err());
     }
 }
