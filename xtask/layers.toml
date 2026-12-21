@@ -1,0 +1,43 @@
+[sift-game]
+layer = 0
+
+[sift-platform-api]
+layer = 0
+
+[sift-core]
+layer = 3
+external = ["tokio"]
+
+[sift-theme]
+layer = 4
+
+[sift-widgets]
+layer = 4
+peers = ["sift-theme"]
+external = ["iced", "image"]
+
+[sift-ui]
+layer = 4
+peers = ["sift-theme", "sift-widgets"]
+external = ["iced"]
+
+[sift-platform]
+layer = 5
+
+[sift-shell]
+layer = 6
+
+[sift-shell-winit]
+layer = 6
+peers = ["sift-shell"]
+external = ["iced"]
+
+[sift-app]
+layer = 6
+peers = ["sift-shell", "sift-shell-winit"]
+external = ["clap", "color-eyre"]
+
+# Development tooling sits above all runtime layers
+[xtask]
+layer = 7
+external = ["cargo_metadata", "serde", "toml"]

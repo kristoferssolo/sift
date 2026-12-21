@@ -16,7 +16,7 @@ ci: fmt check
 
 # Run formatting, Clippy, test, and documentation checks
 [group("checks")]
-check: fmt-check clippy test doc
+check: fmt-check clippy test doc layers deny
 
 # Format the crate
 [group("checks")]
@@ -31,32 +31,32 @@ fmt-check:
 # Lint all targets
 [group("checks")]
 clippy:
-    cargo clippy --all-features --all-targets -- --deny warnings
+    cargo clippy --locked --workspace --all-features --all-targets -- --deny warnings
 
 # Run the test suite
 [group("checks")]
 test *ARGS:
-    cargo nextest run --all-features --no-tests=warn {{ ARGS }}
+    cargo nextest run --locked --workspace --all-features --no-tests=warn {{ ARGS }}
 
 # Build documentation, including private items
 [group("checks")]
 doc:
-    RUSTDOCFLAGS="-D warnings" cargo doc --all-features --document-private-items --no-deps
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --document-private-items --no-deps
 
 # Run the binary
 [group("run")]
 run *ARGS:
-    cargo run -- {{ ARGS }}
+    cargo run --locked --bin sift -- {{ ARGS }}
 
 # Build the binary
 [group("build")]
 build:
-    cargo build --all-features
+    cargo build --locked --workspace --all-features
 
 # Install the binary from this checkout
 [group("build")]
 install:
-    cargo install --path . --locked
+    cargo install --path crates/sift-app --locked
 
 # Watch the crate during development
 [group("development")]
@@ -76,7 +76,7 @@ update:
 # Audit dependencies for known advisories
 [group("dependencies")]
 audit:
-    cargo audit
+    cargo deny --locked check advisories
 
 # cliff.toml falls back to GITHUB_REPOSITORY for links when the branch has no upstream
 # Regenerate CHANGELOG.md; pass --tag vX.Y.Z to name unreleased changes
@@ -97,3 +97,19 @@ clean:
 setup:
     rustup toolchain install
     toolchain="$(rustup show active-toolchain)"; RUSTUP_TOOLCHAIN="${toolchain%% *}" mise install
+
+[group("checks")]
+layers:
+    cargo xtask layers
+
+[group("checks")]
+deny:
+    cargo deny --locked check
+
+[group("checks")]
+clippy-windows:
+    cargo clippy --locked --workspace --target x86_64-pc-windows-msvc --all-features --all-targets -- --deny warnings
+
+[group("checks")]
+clippy-linux:
+    cargo clippy --locked --workspace --target x86_64-unknown-linux-gnu --all-features --all-targets -- --deny warnings

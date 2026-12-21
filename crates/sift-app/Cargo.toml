@@ -1,0 +1,24 @@
+[package]
+name = "sift-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sift"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+color-eyre.workspace = true
+sift-core.workspace = true
+sift-game.workspace = true
+sift-shell.workspace = true
+sift-shell-winit.workspace = true

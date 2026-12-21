@@ -1,19 +1,42 @@
-[package]
-name = "sift"
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+rust-version = "1.100.1"
 version = "0.1.0"
 edition = "2024"
 authors = ["Kristofers Solo <dev@kristofers.xyz>"]
-description = "Native overlay for Path of Exile and Path of Exile 2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/kristoferssolo/sift"
 publish = false
-exclude = [".github/", ".gitignore", "justfile", "clippy.toml", "cliff.toml", "mise.toml", "mise.lock", "tests/"]
 
-[dependencies]
+[workspace.dependencies]
+sift-platform-api = { path = "crates/sift-platform-api" }
+sift-game = { path = "crates/sift-game" }
+sift-core = { path = "crates/sift-core" }
+sift-theme = { path = "crates/sift-theme" }
+sift-widgets = { path = "crates/sift-widgets" }
+sift-ui = { path = "crates/sift-ui" }
+sift-shell = { path = "crates/sift-shell" }
+sift-shell-winit = { path = "crates/sift-shell-winit" }
 clap = { version = "4.6", features = ["derive"] }
 color-eyre = "0.6"
+cargo_metadata = "0.23"
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"
+tokio = { version = "1", features = ["sync"] }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tokio", "advanced", "image-without-codecs", "svg", "canvas", "crisp"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 
-[lints.clippy]
+[workspace.lints.rust]
+unreachable_pub = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+
+[workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 unwrap_used = "deny"
