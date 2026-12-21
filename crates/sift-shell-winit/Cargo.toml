@@ -16,6 +16,11 @@ iced.workspace = true
 sift-core.workspace = true
 sift-shell.workspace = true
 sift-ui.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+sift-game.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 iced = { workspace = true, features = ["x11", "wayland"] }

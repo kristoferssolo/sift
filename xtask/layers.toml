@@ -30,12 +30,12 @@ layer = 6
 [sift-shell-winit]
 layer = 6
 peers = ["sift-shell"]
-external = ["iced"]
+external = ["iced", "tokio"]
 
 [sift-app]
 layer = 6
 peers = ["sift-shell", "sift-shell-winit"]
-external = ["clap", "color-eyre"]
+external = ["clap", "color-eyre", "tokio"]
 
 # Development tooling sits above all runtime layers
 [xtask]
