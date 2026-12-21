@@ -1,0 +1,13 @@
+[files]
+extend-exclude = ["assets/"]
+
+[default]
+extend-ignore-re = ['\b120ths\b', '\bser \+ write \+ rename\b']
+
+[default.extend-words]
+implicits = "implicits"
+explicits = "explicits"
+eis = "eis" # Emulated Input Server
+
+[default.extend-identifiers]
+shw = "shw" # Mermaid node for sift-shell-winit

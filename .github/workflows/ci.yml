@@ -3,50 +3,122 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, edited, synchronize, reopened, labeled]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: '1'
+  INSTA_UPDATE: 'no'
+  NEXTEST_PROFILE: ci
+
 jobs:
-  check:
-    name: ${{ matrix.recipe }}
-    # template.yml checks a generated project instead
-    if: ${{ !github.event.repository.is_template }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        recipe: [fmt-check, clippy, test, doc, layers]
+  lint-fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-      - name: Install just and nextest
-        uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.14
-          install_args: --locked just cargo-nextest
-      - name: Populate target directory from cache
-        uses: Swatinem/rust-cache@v2
-      - name: Verify Cargo.lock is up to date
-        run: cargo fetch --locked
-      - name: Run just ${{ matrix.recipe }}
-        run: just ${{ matrix.recipe }}
+          install_args: --locked just typos actionlint
+      - run: just fmt-check typos actionlint
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: just commit-subjects
+
   deny:
-    name: Dependency policy
-    if: ${{ !github.event.repository.is_template }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.14
           install_args: --locked just cargo-deny
       - run: just deny
+
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/commit-subjects.sh --title
+
+  check-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - &tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.11.14
+          install_args: --locked just cargo-nextest
+      - run: just linux-deps
+      - &cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ${{ runner.os }}-${{ github.job }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: just clippy test
+      - run: just test-doc doc layers
+
+  check-windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - *tools
+      - *cache
+      - run: just clippy test
+
+  check-macos:
+    if: github.event_name == 'schedule' || github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'macos')
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - run: rustup toolchain install
+      - *tools
+      - *cache
+      - run: just clippy test
+
+  ci-ok:
+    if: always()
+    needs: [pr-title, lint-fast, deny, check-linux, check-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all mandatory jobs to pass
+        env:
+          TITLE_OK: ${{ github.event_name != 'pull_request' || needs.pr-title.result == 'success' }}
+          RESULTS: ${{ needs.lint-fast.result }} ${{ needs.deny.result }} ${{ needs.check-linux.result }} ${{ needs.check-windows.result }}
+        run: |
+          echo "Title accepted: $TITLE_OK. Mandatory checks: $RESULTS"
+          [[ "$TITLE_OK" == true && "$RESULTS" == "success success success success" ]]

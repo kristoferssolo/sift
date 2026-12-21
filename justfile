@@ -12,7 +12,7 @@ default:
 
 # Run the full pre-commit workflow
 [group("checks")]
-ci: fmt check
+ci: check typos actionlint test-doc
 
 # Run formatting, Clippy, test, and documentation checks
 [group("checks")]
@@ -36,7 +36,7 @@ clippy:
 # Run the test suite
 [group("checks")]
 test *ARGS:
-    cargo nextest run --locked --workspace --all-features --no-tests=warn {{ ARGS }}
+    cargo nextest run --locked --workspace --all-features --no-tests=fail {{ ARGS }}
 
 # Build documentation, including private items
 [group("checks")]
@@ -113,3 +113,24 @@ clippy-windows:
 [group("checks")]
 clippy-linux:
     cargo clippy --locked --workspace --target x86_64-unknown-linux-gnu --all-features --all-targets -- --deny warnings
+
+[group("checks")]
+test-doc:
+    cargo test --locked --workspace --all-features --doc
+
+[group("checks")]
+typos:
+    typos
+
+[group("checks")]
+actionlint:
+    actionlint
+
+[group("checks")]
+commit-subjects:
+    bash .github/scripts/commit-subjects.sh
+
+[group("checks")]
+linux-deps:
+    sudo apt-get update
+    sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libegl1-mesa-dev libudev-dev
