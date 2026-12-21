@@ -62,12 +62,14 @@ fn many_requests_never_exceed_any_advertised_bucket() {
         report.limiter.policy_of(&FETCH),
         Some("trade-fetch-request-limit")
     );
-    // The tightest shared bucket allows 15 searches per 61 s (period plus
-    // margin), so the run cannot be much faster than that, and a working
-    // limiter is not much slower
+    // The tightest shared bucket allows 15 searches per 60 s, so the run
+    // cannot be faster than that. Every hit the server reports is assumed
+    // fresh, because its count cannot tell our hits from a browser's, so the
+    // buckets drain in bursts; a working limiter still stays within 3 times
+    // the floor
     let floor = Duration::from_secs(u64::try_from(searches / 15).unwrap() * 60);
     assert!(report.elapsed >= floor, "{:?} < {floor:?}", report.elapsed);
-    assert!(report.elapsed <= floor * 2, "{:?}", report.elapsed);
+    assert!(report.elapsed <= floor * 3, "{:?}", report.elapsed);
 }
 
 #[test]

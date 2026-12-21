@@ -4,7 +4,10 @@
 use std::time::{Duration, SystemTime};
 
 use sift_game::Clock;
-use sift_trade::{Denied, HeaderError, WaitReason};
+use sift_trade::{
+    Denied, HeaderError, PenaltySnapshot, PolicySnapshot, RuleSnapshot, SNAPSHOT_VERSION,
+    WaitReason, WindowSnapshot,
+};
 
 use crate::{HeaderList, POLICY, SEARCH, headers, learn, limiter, policy_headers, wait_reason};
 
@@ -173,5 +176,64 @@ fn requests_in_flight_never_explain_hits_the_server_reports() {
     // is still travelling, so one of the server's two hits is not ours
     limiter.complete(first, 200, &bucket("3:10:60", Some("2:10:0")));
 
+    assert_eq!(wait_reason(limiter.acquire(&SEARCH)), WaitReason::Bucket);
+}
+
+#[test]
+fn older_local_hits_never_mask_newer_server_hits() {
+    let (clock, mut limiter) = limiter();
+    let discovery = limiter.acquire(&SEARCH).unwrap();
+    limiter.complete(discovery, 200, &bucket("2:10:60", Some("1:10:0")));
+
+    // A browser on the same address sends at 9 s and ours completes at
+    // 10 s; the server has expired our 0 s hit and still holds two
+    clock.advance(Duration::from_secs(10));
+    let permit = limiter.acquire(&SEARCH).unwrap();
+    limiter.complete(permit, 200, &bucket("2:10:60", Some("2:10:0")));
+
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(wait_reason(limiter.acquire(&SEARCH)), WaitReason::Bucket);
+}
+
+#[test]
+fn syncing_never_moves_restored_future_hits_earlier() {
+    // Wall time ran backwards between export and restore, so the restored
+    // hits lie 30 to 60 s in the future
+    let now = SystemTime::UNIX_EPOCH + Duration::from_hours(500_000);
+    let millis = |ahead: u64| {
+        let at = now + Duration::from_secs(ahead);
+        u64::try_from(
+            at.duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap()
+    };
+    let snapshot = PenaltySnapshot {
+        version: SNAPSHOT_VERSION,
+        host_locked_until: None,
+        endpoints: vec![("search".to_owned(), POLICY.to_owned())],
+        policies: vec![PolicySnapshot {
+            name: POLICY.to_owned(),
+            locked_until: None,
+            rules: vec![RuleSnapshot {
+                name: "Ip".to_owned(),
+                windows: vec![WindowSnapshot {
+                    max: 5,
+                    period_secs: 10,
+                    restriction_secs: 60,
+                    hits: [30, 40, 50, 60].map(millis).to_vec(),
+                }],
+            }],
+        }],
+    };
+    let (clock, mut limiter) = limiter();
+    limiter.restore(&snapshot, now).unwrap();
+
+    // The response shrinks the bucket to 2 and reports 2 hits
+    let permit = limiter.acquire(&SEARCH).unwrap();
+    limiter.complete(permit, 200, &bucket("2:10:60", Some("2:10:0")));
+
+    clock.advance(Duration::from_secs(11));
     assert_eq!(wait_reason(limiter.acquire(&SEARCH)), WaitReason::Bucket);
 }

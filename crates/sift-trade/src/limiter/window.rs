@@ -108,13 +108,17 @@ impl Window {
         self.log.insert(index, at);
     }
 
-    /// Raise our completed count to the server's by logging hits at `now`
+    /// Make the newest `server_hits` logged hits count from `now`
     ///
-    /// The server is ahead when something else on the same address or
-    /// account sends requests, such as the trade site in a browser. Requests
-    /// still in flight are not subtracted: one may not have reached the
-    /// server yet, so it cannot explain a hit the server reports. They keep
-    /// their own slot on top, which may overcount but never undercounts.
+    /// The server's count says how many hits it still holds, not which. Some
+    /// may come from something else on the same address or account, such as
+    /// the trade site in a browser, and be newer than our oldest entries, so
+    /// matching counts prove nothing about when they expire. The newest hits
+    /// are moved to `now` unless they are later already, and missing ones are
+    /// added there; the log stays sorted. Requests still
+    /// in flight are not subtracted: one may not have reached the server yet,
+    /// so it cannot explain a reported hit. Both rules may overcount but never
+    /// undercount.
     pub(super) fn sync(&mut self, server_hits: u32, now: Instant) {
         // One past the bucket's size already blocks it for a full lifetime;
         // the cap keeps a hostile header from making us allocate without limit
@@ -122,9 +126,14 @@ impl Window {
             .unwrap_or(usize::MAX)
             .saturating_add(1);
         let target = usize::try_from(server_hits).unwrap_or(usize::MAX).min(cap);
-        let missing = target.saturating_sub(self.count());
-        for _ in 0..missing {
-            self.record(now);
+        let newest: Vec<Instant> = self
+            .log
+            .drain(self.count().saturating_sub(target)..)
+            .map(|hit| hit.max(now))
+            .collect();
+        let missing = target.saturating_sub(newest.len());
+        for hit in newest.into_iter().chain(std::iter::repeat_n(now, missing)) {
+            self.record(hit);
         }
     }
 }
@@ -183,6 +192,19 @@ mod tests {
         assert_eq!(window.count(), 3);
         window.sync(u32::MAX, now);
         assert_eq!(window.count(), 4);
+    }
+
+    #[test]
+    fn syncing_moves_the_newest_hits_to_now() {
+        let start = Instant::now();
+        let now = start + Duration::from_secs(10);
+        let mut window = window(3, 10);
+        for at in [start, start + Duration::from_secs(4), now] {
+            window.record(at);
+        }
+        window.sync(2, now);
+        let hits: Vec<_> = window.hits().collect();
+        assert_eq!(hits, [start, now, now]);
     }
 
     #[test]
