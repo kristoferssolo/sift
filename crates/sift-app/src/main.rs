@@ -1,17 +1,21 @@
 //! Layer 6 composition root for the native overlay for Path of Exile and Path of Exile 2
 
-use std::{future::Future, time::Duration};
+pub mod diagnose;
 
-use clap::Parser;
+use std::{future::Future, path::PathBuf, time::Duration};
+
 #[cfg(feature = "perf-probe")]
 use clap::ValueEnum;
+use clap::{Parser, Subcommand};
 use color_eyre::eyre::{Result, eyre};
 use sift_core::CoreHandle;
+use sift_diag::Config;
 use sift_game::Game;
 use sift_shell::{Shell, ShellKind};
 #[cfg(feature = "perf-probe")]
 use sift_shell_winit::PerfProbe;
 use sift_shell_winit::RegularWindow;
+use sift_store::AppDirs;
 use tokio::{
     runtime::{Builder, Handle, Runtime},
     sync::watch,
@@ -31,6 +35,9 @@ enum PerfProbeMode {
 #[derive(Debug, Parser)]
 #[command(name = "sift", version, about)]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+
     /// Start without opening an initial window
     #[arg(long)]
     daemon: bool,
@@ -44,6 +51,16 @@ struct Cli {
     #[cfg(feature = "perf-probe")]
     #[arg(long, hide = true, default_value_t = 120)]
     perf_frames: usize,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Write a redacted diagnostics bundle for bug reports and live gate evidence
+    Diagnose {
+        /// Bundle path [default: sift-diagnose-UNIXTIME.json in the current directory]
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+    },
 }
 
 enum AppShell {
@@ -139,7 +156,18 @@ const fn build_app_shell(
 fn main() -> Result<()> {
     color_eyre::install()?;
     let cli = Cli::parse();
+    let dirs = AppDirs::discover();
 
+    if let Some(Command::Diagnose { output }) = &cli.command {
+        let path = diagnose::run(dirs.as_ref(), output.as_deref())?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+
+    let _diagnostics = sift_diag::install(Config::new(
+        dirs.map(|dirs| dirs.logs),
+        env!("CARGO_PKG_VERSION"),
+    ))?;
     run_with_shell(
         |core_handle, runtime_handle, shutdown_rx| {
             build_app_shell(&cli, core_handle, runtime_handle, shutdown_rx)

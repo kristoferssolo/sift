@@ -3829,10 +3829,14 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "color-eyre",
+ "serde_json",
  "sift-core",
+ "sift-diag",
  "sift-game",
  "sift-shell",
  "sift-shell-winit",
+ "sift-store",
+ "tempfile",
  "tokio",
 ]
 
