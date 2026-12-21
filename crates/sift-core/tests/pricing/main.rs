@@ -3,13 +3,14 @@
 #![cfg(test)]
 
 mod cache;
+mod refresh;
 mod sources;
 
 use std::{
     future::Future,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -24,7 +25,10 @@ use sift_pricing::ItemNames;
 use sift_store::Cache;
 use sift_trade::LimiterConfig;
 use tempfile::TempDir;
-use tokio::runtime::{Builder, Runtime};
+use tokio::{
+    runtime::{Builder, Runtime},
+    sync::watch,
+};
 
 /// 2026-12-21 16:20 UTC: the newest complete Currency Exchange hour is 15:00
 const NOW: u64 = 1_797_870_000;
@@ -33,6 +37,12 @@ const NINJA_POE1: &str =
 /// The `Cache-Control` poe.ninja sent with the recorded overviews
 const NINJA_CACHE_CONTROL: &str =
     "public, max-age=600, stale-while-revalidate=300, stale-if-error=86400";
+const LEAGUES_POE1: &str = "https://www.pathofexile.com/api/trade/data/leagues";
+const LEAGUES_POE2: &str = "https://www.pathofexile.com/api/trade2/data/leagues";
+const EXCHANGE_POE1_15: &str = "https://web.poecdn.com/api/currency-exchange/1797865200";
+const EXCHANGE_POE1_16: &str = "https://web.poecdn.com/api/currency-exchange/1797868800";
+/// How long a test waits for the service before failing
+const PATIENCE: Duration = Duration::from_secs(10);
 
 fn runtime() -> Runtime {
     Builder::new_current_thread().enable_all().build().unwrap()
@@ -65,19 +75,64 @@ fn respond(url: &str, status: u16, body: &str) -> Interaction {
     }
 }
 
-/// A clock the test moves by hand
+/// A clock the test moves by hand, which records every sleep the refresher
+/// starts
 #[derive(Clone, Debug)]
-struct TestClock(Arc<AtomicU64>);
+struct TestClock {
+    now: watch::Sender<u64>,
+    sleeps: watch::Sender<Vec<u64>>,
+}
 
 impl TestClock {
+    fn new(now: u64) -> Self {
+        Self {
+            now: watch::Sender::new(now),
+            sleeps: watch::Sender::new(Vec::new()),
+        }
+    }
+
+    fn now(&self) -> u64 {
+        *self.now.borrow()
+    }
+
     fn advance(&self, seconds: u64) {
-        self.0.fetch_add(seconds, Ordering::SeqCst);
+        self.now
+            .send_modify(|now| *now = now.saturating_add(seconds));
+    }
+
+    fn advance_to(&self, unix: u64) {
+        self.now.send_modify(|now| *now = unix.max(*now));
+    }
+
+    /// Every wake-up time the refresher asked for so far
+    fn sleeps(&self) -> Vec<u64> {
+        self.sleeps.borrow().clone()
+    }
+
+    /// Wait until the refresher has gone to sleep `count` times; the time
+    /// it last asked to wake up at
+    async fn sleeping(&self, count: usize) -> u64 {
+        let mut sleeps = self.sleeps.subscribe();
+        let sleeps =
+            tokio::time::timeout(PATIENCE, sleeps.wait_for(|sleeps| sleeps.len() >= count))
+                .await
+                .expect("the refresher went to sleep in time")
+                .unwrap();
+        sleeps[count.saturating_sub(1)]
     }
 }
 
 impl WallClock for TestClock {
     fn unix_now(&self) -> u64 {
-        self.0.load(Ordering::SeqCst)
+        self.now()
+    }
+
+    fn sleep_until(&self, unix: u64) -> impl Future<Output = ()> + Send {
+        self.sleeps.send_modify(|sleeps| sleeps.push(unix));
+        let mut now = self.now.subscribe();
+        async move {
+            let _ = now.wait_for(|now| *now >= unix).await;
+        }
     }
 }
 
@@ -113,6 +168,8 @@ impl HttpTransport for Replay {
 struct Hang {
     replay: Replay,
     hung: Arc<AtomicBool>,
+    /// Set once the hung request is dropped
+    abandoned: Arc<AtomicBool>,
 }
 
 impl Hang {
@@ -120,7 +177,25 @@ impl Hang {
         Self {
             replay,
             hung: Arc::default(),
+            abandoned: Arc::default(),
         }
+    }
+
+    fn is_hung(&self) -> bool {
+        self.hung.load(Ordering::SeqCst)
+    }
+
+    fn was_abandoned(&self) -> bool {
+        self.abandoned.load(Ordering::SeqCst)
+    }
+}
+
+/// Sets its flag when dropped
+struct OnDrop(Arc<AtomicBool>);
+
+impl Drop for OnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
     }
 }
 
@@ -129,9 +204,21 @@ impl HttpTransport for Hang {
         if self.hung.swap(true, Ordering::SeqCst) {
             self.replay.send(request).await
         } else {
+            let _abandoned = OnDrop(Arc::clone(&self.abandoned));
             std::future::pending().await
         }
     }
+}
+
+/// Wait, yielding to the service's tasks, until `done` holds
+async fn until(mut done: impl FnMut() -> bool) {
+    tokio::time::timeout(PATIENCE, async {
+        while !done() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("the condition held in time");
 }
 
 /// A service over a temporary cache directory
@@ -144,7 +231,7 @@ impl Harness {
     fn new() -> Self {
         Self {
             dir: tempfile::tempdir().unwrap(),
-            clock: TestClock(Arc::new(AtomicU64::new(NOW))),
+            clock: TestClock::new(NOW),
         }
     }
 

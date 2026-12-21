@@ -4,10 +4,12 @@
 //! Every write prunes what can no longer matter, so a long-running service
 //! holds only live keys: values past their cache lifetime, cooldowns in the
 //! past and refresh locks nobody holds. Currency Exchange keys name an hour,
-//! so without pruning each hour would stay in memory for good.
+//! so without pruning each hour would stay in memory for good. Holds stay
+//! until a refresh of their key succeeds or the user retries, so they are
+//! bounded by the 4xx responses since then.
 use std::{
     any::Any,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -18,8 +20,6 @@ struct Memo {
     fetched_at: u64,
     expires_at: u64,
     value: Arc<dyn Any + Send + Sync>,
-    /// A refresh answered 4xx: no background refresh until released
-    held: bool,
 }
 
 #[derive(Default)]
@@ -27,6 +27,9 @@ pub(super) struct Keys {
     memo: Mutex<HashMap<String, Memo>>,
     flights: Mutex<HashMap<String, Flight>>,
     cooldowns: Mutex<HashMap<String, u64>>,
+    /// Keys whose last refresh answered 4xx: no background refresh until
+    /// released
+    held: Mutex<HashSet<String>>,
 }
 
 impl Keys {
@@ -37,7 +40,8 @@ impl Keys {
             .map(|memo| (memo.fetched_at, Arc::clone(&memo.value)))
     }
 
-    /// Keep `value` until `expires_at`, dropping expired values
+    /// Keep `value` until `expires_at`, dropping expired values and
+    /// releasing a hold on `key`
     pub(super) fn remember(
         &self,
         key: &str,
@@ -54,27 +58,24 @@ impl Keys {
                 fetched_at,
                 expires_at,
                 value,
-                held: false,
             },
         );
+        drop(memo);
+        lock(&self.held).remove(key);
     }
 
-    /// Stop background refreshes of `key` after a 4xx
+    /// Stop background and scheduled refreshes of `key` after a 4xx
     pub(super) fn hold(&self, key: &str) {
-        if let Some(memo) = lock(&self.memo).get_mut(key) {
-            memo.held = true;
-        }
+        lock(&self.held).insert(key.to_owned());
     }
 
     pub(super) fn is_held(&self, key: &str) -> bool {
-        lock(&self.memo).get(key).is_some_and(|memo| memo.held)
+        lock(&self.held).contains(key)
     }
 
-    /// Allow background refreshes of every held key again
+    /// Allow background and scheduled refreshes of every held key again
     pub(super) fn release_all(&self) {
-        for memo in lock(&self.memo).values_mut() {
-            memo.held = false;
-        }
+        lock(&self.held).clear();
     }
 
     /// The refresh lock of `key`, dropping idle locks of other keys
@@ -163,11 +164,14 @@ mod tests {
         let keys = Keys::default();
         keys.remember("a", 0, 10, Arc::new(1), 0);
         keys.hold("a");
+        // A key without a value can be held too, so a 4xx on the first
+        // request stops scheduled refreshes as well
         keys.hold("missing");
         assert!(keys.is_held("a"));
-        assert!(!keys.is_held("missing"));
+        assert!(keys.is_held("missing"));
         keys.release_all();
         assert!(!keys.is_held("a"));
+        assert!(!keys.is_held("missing"));
         keys.hold("a");
         keys.remember("a", 5, 15, Arc::new(2), 5);
         assert!(!keys.is_held("a"));

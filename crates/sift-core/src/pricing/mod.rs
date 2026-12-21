@@ -7,6 +7,10 @@
 //! down before the next attempt. Every call takes an
 //! explicit [`Game`] and, where prices are per league, a [`LeagueId`].
 //!
+//! [`PricingService::start`] runs a [`Refresher`] on the app's runtime that
+//! keeps the watched leagues' feeds fresh on a timer, so reads such as
+//! [`PricingService::item_price`] are served from memory.
+//!
 //! Sources and their freshness:
 //!
 //! | Data | Source | Fresh | Served stale up to |
@@ -18,6 +22,7 @@ mod error;
 mod fetch;
 mod keys;
 mod limit;
+mod refresh;
 
 use std::{
     collections::HashMap,
@@ -27,17 +32,18 @@ use std::{
 use sift_game::{Game, LeagueId};
 use sift_net::HttpTransport;
 use sift_pricing::{
-    CHAOS_ORB, CurrencyName, EXALTED_ORB, ExchangeFeed, ItemNames, League, LeagueSelection,
-    LeaguesFeed, NinjaFeed, PriceBook, Rates, Resolved,
+    CHAOS_ORB, CurrencyName, EXALTED_ORB, ExchangeFeed, Feed, HOUR, ItemNames, League,
+    LeagueSelection, LeaguesFeed, NinjaFeed, Price, PriceBook, Rates, Resolved,
 };
 use sift_store::Cache;
 
-use crate::pricing::fetch::Fetcher;
 pub use crate::pricing::{
     error::PricingError,
     fetch::{Age, Fetched, SystemWallClock, WallClock},
     limit::{Limiters, SharedLimiter},
+    refresh::Refresher,
 };
+use crate::pricing::{fetch::Fetcher, refresh::earliest};
 
 /// Fetches and caches pricing data for both games
 pub struct PricingService<T, W = SystemWallClock> {
@@ -140,6 +146,29 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
         merged.ok_or_else(|| first_error.unwrap_or_else(|| PricingError::NoRates(league.0.clone())))
     }
 
+    /// The poe.ninja estimate for an item of `league`, in the price book's
+    /// base currency, or `None` when the book does not list it
+    ///
+    /// See [`PriceBook::estimate`] for how `variant` is matched. Show the
+    /// result's [`Fetched::source`] credit next to the price.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Self::price_book`] error when no prices load.
+    pub async fn item_price(
+        &self,
+        game: Game,
+        league: &LeagueId,
+        name: &str,
+        variant: Option<&str>,
+    ) -> Result<Option<Fetched<Price>>, PricingError> {
+        let book = self.price_book(game, league).await?;
+        Ok(book
+            .value
+            .estimate(name, variant)
+            .map(|price| book.map(|_| price)))
+    }
+
     /// Currency values from GGG's Currency Exchange, in chaos for `PoE1` and
     /// exalted orbs for `PoE2`
     ///
@@ -203,6 +232,37 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
         }
         let book = self.price_book(game, league).await?;
         Ok(book.map(|book| book.rates().clone()))
+    }
+
+    /// Renew every feed of `game` and `league` that is due; the earliest
+    /// time one of them is due again
+    async fn renew(&self, game: Game, league: &LeagueId) -> Option<u64> {
+        let mut due = self.fetcher.renew(&LeaguesFeed::new(game)).await;
+        for feed in NinjaFeed::for_league(game, league) {
+            due = earliest(due, self.fetcher.renew(&feed).await);
+        }
+        if self.names.contains_key(&game) {
+            due = earliest(due, self.renew_exchange(game).await);
+        }
+        due
+    }
+
+    /// Renew the newest complete Currency Exchange hour, and the hour before
+    /// it while the newest has no cached digest yet; due again at the next
+    /// hour boundary at the latest, when a newer hour completes
+    async fn renew_exchange(&self, game: Game) -> Option<u64> {
+        let now = self.fetcher.now();
+        let next_hour = now
+            .saturating_sub(now.rem_euclid(HOUR))
+            .saturating_add(HOUR);
+        let latest = ExchangeFeed::latest(game, now);
+        let mut due = earliest(Some(next_hour), self.fetcher.renew(&latest).await);
+        if !self.fetcher.has_value(&latest.cache_key())
+            && let Some(previous) = latest.previous()
+        {
+            due = earliest(due, self.fetcher.renew(&previous).await);
+        }
+        due
     }
 
     fn selections(&self) -> MutexGuard<'_, HashMap<Game, LeagueSelection>> {

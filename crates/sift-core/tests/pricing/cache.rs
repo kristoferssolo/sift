@@ -71,10 +71,7 @@ fn stale_responses_are_served_while_one_refresh_runs() {
             }
             tokio::task::yield_now().await;
         };
-        assert_eq!(
-            refreshed.fetched_at,
-            harness.clock.0.load(std::sync::atomic::Ordering::SeqCst)
-        );
+        assert_eq!(refreshed.fetched_at, harness.clock.now());
         assert_eq!(replay.urls(), [NINJA_POE1, NINJA_POE1]);
     });
 }

@@ -16,24 +16,43 @@
 //! [`CachePolicy::retry`], and after a response that may not be cached until
 //! [`Feed::retry_at`]. A 4xx also stops background refreshes of the key
 //! until [`Fetcher::release_holds`], because GGG counts 4xx responses as
-//! invalid requests. Every request takes a slot from its host's limiter.
-//! Parsed values are kept in memory so repeated reads do not parse again.
+//! invalid requests. Every request takes a slot from its host's limiter; a
+//! limiter that would hold the request back for longer than it may wait
+//! cools the key down until the limiter opens again. Parsed values are kept
+//! in memory so repeated reads do not parse again.
+//!
+//! [`Fetcher::renew`] is the scheduled counterpart of [`Fetcher::get`]: it
+//! waits for the refresh instead of serving stale data, and reports when the
+//! key next needs one.
 use std::{
     any::Any,
+    future::Future,
     sync::Arc,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use sift_net::{HttpRequest, HttpTransport};
+use sift_game::Clock;
+use sift_net::{HttpRequest, HttpTransport, TokioClock};
 use sift_pricing::{CachePolicy, Feed, Source};
 use sift_store::Cache;
-use sift_trade::Endpoint;
+use sift_trade::{Denied, Endpoint};
+use tokio::sync::watch;
 
 use crate::pricing::{PricingError, keys::Keys, limit::Limiters};
 
-/// Unix seconds; injectable so tests can age the cache
+/// Unix seconds; injectable so tests can age the cache and drive the
+/// refresh schedule
 pub trait WallClock: Send + Sync + 'static {
     fn unix_now(&self) -> u64;
+
+    /// Resolve once the clock reads `unix` seconds or later
+    ///
+    /// The default sleeps on Tokio's timer for the difference measured now,
+    /// so it needs a running Tokio runtime with time enabled.
+    fn sleep_until(&self, unix: u64) -> impl Future<Output = ()> + Send {
+        let delay = Duration::from_secs(unix.saturating_sub(self.unix_now()));
+        tokio::time::sleep(delay)
+    }
 }
 
 /// The operating system's clock
@@ -97,6 +116,8 @@ pub(super) struct Fetcher<T, W> {
     clock: W,
     limiters: Limiters,
     keys: Keys,
+    /// Set once the service shuts down; background refreshes stop
+    closed: watch::Sender<bool>,
 }
 
 impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
@@ -107,6 +128,7 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             clock,
             limiters,
             keys: Keys::default(),
+            closed: watch::Sender::new(false),
         }
     }
 
@@ -117,6 +139,67 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
     /// Allow background refreshes of sources that answered 4xx again
     pub(super) fn release_holds(&self) {
         self.keys.release_all();
+    }
+
+    /// Whether the value of `key` is in memory
+    pub(super) fn has_value(&self, key: &str) -> bool {
+        self.keys.value(key).is_some()
+    }
+
+    pub(super) const fn clock(&self) -> &W {
+        &self.clock
+    }
+
+    /// The switch that stops background refreshes in flight and starts no
+    /// new ones while set
+    pub(super) fn closer(&self) -> watch::Sender<bool> {
+        self.closed.clone()
+    }
+
+    /// Bring the feed's value up to date for a scheduled refresh
+    ///
+    /// Returns the Unix time the key next needs a refresh: when its value
+    /// leaves the fresh window, or when its cooldown ends after a failure.
+    /// Returns `None` while a 4xx holds the key, since only the user may
+    /// repeat such a request.
+    pub(super) async fn renew<F>(&self, feed: &F) -> Option<u64>
+    where
+        F: Feed + Sync,
+        F::Output: Send + Sync + 'static,
+    {
+        let key = feed.cache_key();
+        let policy = feed.policy();
+        if let Some(found) = self.lookup(feed, &key).await
+            && found.age == Age::Fresh
+        {
+            return Some(self.fresh_until(found.fetched_at, policy));
+        }
+        if self.keys.is_held(&key) {
+            return None;
+        }
+        let flight = self.keys.flight(&key);
+        let _only = flight.lock().await;
+        let result = self.refresh(feed, &key).await;
+        if self.keys.is_held(&key) {
+            return None;
+        }
+        let now = self.now();
+        // A failure or an uncacheable response cooled the key down
+        let due = self
+            .keys
+            .cooling(&key, now)
+            .unwrap_or_else(|| match result {
+                Ok(found) => self.fresh_until(found.fetched_at, policy),
+                Err(_) => now.saturating_add(policy.retry.as_secs()),
+            });
+        Some(due)
+    }
+
+    /// When a value fetched at `fetched_at` leaves the fresh window, at most
+    /// one fresh window from now in case the clock was set back
+    fn fresh_until(&self, fetched_at: u64, policy: CachePolicy) -> u64 {
+        let fresh = policy.fresh.as_secs();
+        fetched_at.min(self.now()).saturating_add(fresh)
     }
 
     /// The feed's value: fresh from the cache, stale while it revalidates,
@@ -151,7 +234,10 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         F: Feed + Send + Sync + 'static,
         F::Output: Send + Sync + 'static,
     {
-        if self.keys.cooling(&key, self.now()).is_some() || self.keys.is_held(&key) {
+        if *self.closed.borrow()
+            || self.keys.cooling(&key, self.now()).is_some()
+            || self.keys.is_held(&key)
+        {
             return;
         }
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
@@ -161,12 +247,16 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             return;
         };
         let this = Arc::clone(self);
+        let mut closed = self.closed.subscribe();
         // The result lands in the cache; a failure already started the
-        // cooldown and the stale value keeps being served
+        // cooldown and the stale value keeps being served. Closing the
+        // service drops the refresh, which abandons its request.
         runtime.spawn(async move {
-            let result = this.refresh(&feed, &key).await.map(|_| ());
+            tokio::select! {
+                _ = closed.wait_for(|closed| *closed) => {}
+                _ = this.refresh(&feed, &key) => {}
+            }
             drop(only);
-            result
         });
     }
 
@@ -189,13 +279,20 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         }
         let result = self.fetch(feed, key).await;
         if let Err(error) = &result {
-            // GGG counts 4xx as invalid requests: never repeat one unasked
-            if let PricingError::Status { completion, .. } = error
-                && !completion.allows_automatic_retry()
-            {
-                self.keys.hold(key);
+            let mut until = now.saturating_add(feed.policy().retry.as_secs());
+            match error {
+                // GGG counts 4xx as invalid requests: never repeat one unasked
+                PricingError::Status { completion, .. } if !completion.allows_automatic_retry() => {
+                    self.keys.hold(key);
+                }
+                // Waiting never passes a challenge; the user must
+                PricingError::RateLimited(Denied::Challenged) => self.keys.hold(key),
+                // Try again once the limiter opens, not before
+                PricingError::RateLimited(Denied::Wait { until: opens, .. }) => {
+                    until = until.max(unix_at(now, *opens));
+                }
+                _ => {}
             }
-            let until = now.saturating_add(feed.policy().retry.as_secs());
             self.keys.cool(key, until, now);
         }
         result
@@ -304,4 +401,13 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         self.keys
             .remember(key, fetched_at, expires_at, value, self.now());
     }
+}
+
+/// The Unix time, at `now`, of a limiter instant, rounded up
+fn unix_at(now: u64, at: Instant) -> u64 {
+    let wait = at.saturating_duration_since(TokioClock.now());
+    let seconds = wait
+        .as_secs()
+        .saturating_add(u64::from(wait.subsec_nanos() > 0));
+    now.saturating_add(seconds)
 }

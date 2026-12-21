@@ -4,13 +4,12 @@ use sift_core::pricing::{Age, PricingError};
 use sift_game::{Game, LeagueId};
 use sift_pricing::{CHAOS_ORB, DIVINE_ORB, EXALTED_ORB, LeagueChoice, LeagueSelection, Source};
 
-use crate::{Harness, NINJA_POE1, Replay, names, ok, runtime};
+use crate::{
+    EXCHANGE_POE1_15, EXCHANGE_POE1_16, Harness, LEAGUES_POE1, LEAGUES_POE2, NINJA_POE1, Replay,
+    names, ok, runtime,
+};
 
-const EXCHANGE_POE1_15: &str = "https://web.poecdn.com/api/currency-exchange/1797865200";
-const EXCHANGE_POE1_16: &str = "https://web.poecdn.com/api/currency-exchange/1797868800";
 const EXCHANGE_POE2_15: &str = "https://web.poecdn.com/api/currency-exchange/poe2/1797865200";
-const LEAGUES_POE1: &str = "https://www.pathofexile.com/api/trade/data/leagues";
-const LEAGUES_POE2: &str = "https://www.pathofexile.com/api/trade2/data/leagues";
 
 fn ninja_poe2(category: &str) -> String {
     format!(
