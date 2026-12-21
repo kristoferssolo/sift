@@ -16,7 +16,7 @@ sift-data = { path = "crates/sift-data" }
 sift-item = { path = "crates/sift-item" }
 sha2 = "0.11"
 postcard = { version = "1.1", default-features = false, features = ["use-std"] }
-zstd = { version = "0.13", default-features = false }
+zstd = { version = "0.14", default-features = false }
 sift-platform-api = { path = "crates/sift-platform-api" }
 sift-game = { path = "crates/sift-game" }
 sift-core = { path = "crates/sift-core" }
