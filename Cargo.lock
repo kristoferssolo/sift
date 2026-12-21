@@ -3608,6 +3608,7 @@ dependencies = [
 name = "sift-widgets"
 version = "0.1.0"
 dependencies = [
+ "divan",
  "iced",
  "image",
  "sift-game",

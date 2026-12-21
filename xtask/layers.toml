@@ -29,7 +29,7 @@ external = ["divan", "gungraun"]
 [sift-widgets]
 layer = 4
 peers = ["sift-theme"]
-external = ["iced", "image"]
+external = ["divan", "iced", "image"]
 
 [sift-ui]
 layer = 4
