@@ -1,0 +1,26 @@
+# Sift PoE2 filter with mixed line endings and malformed lines
+# Written by hand for sift-filter tests; every line must survive a round trip.
+
+Show #	trailing tab comment
+  	Class   "Two Hand Maces"   # aligned	
+	Rarity Magic
+	ItemLevel>=30
+	SetFontSize 38
+
+show # lowercase keyword
+	basetype "Divine Crown"
+	FutureCondition 3 "Something" # unknown keyword
+	SetTextColor 255 255 255
+
+Show
+	BaseType "Unterminated # inside a quote
+	Class =< "Rings"
+	SetFontSize huge
+  
+Hide
+	Rarity Normal
+	Continue
+
+Show
+	Rarity <= Rare   
+	SetFontSize 32

@@ -1,0 +1,151 @@
+#===============================================================================
+# Sift PoE1 showcase filter
+# Written by hand for sift-filter tests; exercises the documented syntax.
+#===============================================================================
+
+#------------------------------------
+#   [0100] Leveling
+#------------------------------------
+
+Hide # $type->leveling $tier->drop
+	DropLevel < 10
+	ItemLevel >= 30
+	Rarity Normal
+	Class "Body Armours" "Boots" "Gloves" "Helmets"
+	Continue
+
+Show # $type->leveling $tier->area
+	AreaLevel <= 45
+	Rarity Magic
+	Class == "Life Flasks" "Mana Flasks"
+	SetFontSize 36
+
+#------------------------------------
+#   [0200] Exotic
+#------------------------------------
+
+Show # $type->exotic $tier->mirrored
+	Mirrored True
+	SetFontSize 45
+	SetTextColor 255 0 0 255
+	SetBorderColor 255 0 0
+	SetBackgroundColor 255 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # $type->exotic $tier->sixlink
+	LinkedSockets 6
+	SetFontSize 45
+	PlayEffect Brown Temp
+
+Show # $type->exotic $tier->influence
+	HasInfluence Crusader Hunter Redeemer Warlord
+	Rarity <= Rare
+	SetBorderColor 0 255 255
+	CustomAlertSound "sounds/influence.mp3" 200
+	MinimapIcon 1 Cyan Diamond
+
+Show # $type->exotic $tier->fractured
+    FracturedItem True
+    HasExplicitMod >=1 "Cheetah's" "Hellion's"
+    SetFontSize 40
+    PlayAlertSoundPositional 2 100
+
+#------------------------------------
+#   [0300] Socket rules
+#------------------------------------
+
+Show
+  Sockets >= 5GGG
+  SetTextColor 0 255 0
+
+Show
+  SocketGroup "RGB"
+  Width <= 2
+  Height <= 4
+  SetBorderColor 255 255 255
+
+#------------------------------------
+#   [0400] Rares
+#------------------------------------
+
+Show # $type->rare $tier->corrupted-jewellery
+	Rarity Rare
+	Corrupted True
+	Class "Rings" "Amulets"
+	ItemLevel >= 75
+	SetFontSize 38
+	DisableDropSound
+
+Show # $type->rare $tier->unid
+	Identified False
+	Rarity = Rare
+	ElderItem False
+	ShaperItem False
+	EnableDropSoundIfAlertSound
+
+#------------------------------------
+#   [0500] Uniques, maps and gems
+#------------------------------------
+
+Show # $type->unique $tier->replica
+	Rarity Unique
+	Replica True
+	SetFontSize 45
+
+Show
+	Class "Maps"
+	MapTier >= 16
+	Quality > 0
+	BlightedMap False
+	SetFontSize 42
+	MinimapIcon 2 White Square
+
+Show
+	Class "Gems"
+	GemLevel >= 20
+	Quality >= 20
+	TransfiguredGem False
+	SetFontSize 40
+
+#------------------------------------
+#   [0600] Currency
+#------------------------------------
+
+Show # $type->currency $tier->t1
+	Class "Currency"
+	BaseType == "Divine Orb" "Mirror of Kalandra"
+	SetFontSize 45
+	CustomAlertSoundOptional "sounds/t1.mp3"
+
+Show # $type->currency $tier->stack
+	Class "Currency"
+	BaseType "Chaos Orb"
+	StackSize >= 5
+	SetFontSize 42 # big stacks
+	DisableDropSoundIfAlertSound
+
+Show # $type->currency $tier->rest
+	Class "Currency"
+	BaseType "Orb"
+	SetFontSize 36
+	EnableDropSound
+
+Show # $type->divination
+	Class "Divination Cards"
+	BaseType "The Doctor" "House of Mirrors"
+	SetFontSize 45
+
+#------------------------------------
+#   [0700] Unknown keywords and catch-all
+#------------------------------------
+
+Show
+	ArchnemesisMod "Toxic"
+	HasCruciblePassiveTree True
+	ZanaMemory False
+	SetFontSize 30
+
+Hide
+	SetFontSize 18

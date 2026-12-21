@@ -1,0 +1,86 @@
+# Sift PoE2 showcase filter
+# Written by hand for sift-filter tests; exercises the documented syntax,
+# PoE2-only conditions and the Minimal block.
+
+#--- Waystones -----------------------------------------------------------------
+
+Show # %H5 $type->waystones $tier->t15
+    Class "Waystones"
+    WaystoneTier >= 14
+    Rarity Rare
+    SetFontSize 42
+    SetTextColor 255 207 132
+    MinimapIcon 1 White Square
+    PlayEffect White
+
+Show # $type->waystones $tier->low
+    Class "Waystones"
+    WaystoneTier < 14
+    SetFontSize 36
+
+#--- Unidentified tiers --------------------------------------------------------
+
+Show # $type->jewellery $tier->unid
+	Class == "Rings" "Amulets"
+	Identified False
+	UnidentifiedItemTier >= 4
+	Rarity Magic Rare
+	SetFontSize 40
+	SetBorderColor 100 100 255 255
+
+#--- Currency ------------------------------------------------------------------
+
+Show # $type->currency $tier->exalted
+	BaseType == "Exalted Orb" "Divine Orb"
+	StackSize >= 10
+	SetFontSize 45
+	PlayAlertSound 1 300
+	MinimapIcon 0 Yellow Circle
+
+Show # $type->currency $tier->exalted-small
+	BaseType == "Exalted Orb"
+	SetFontSize 42
+
+Show # $type->runes
+	Class "Socketable"
+	BaseType "Rune"
+	SetTextColor 0 200 200
+
+Show # $type->gems
+	Class "Uncut Skill Gems" "Uncut Support Gems" "Uncut Spirit Gems"
+	ItemLevel >= 19
+	SetFontSize 40
+
+#--- Exotic --------------------------------------------------------------------
+
+Show # $type->exotic $tier->sanctified-mirrored
+	Mirrored True
+	Corrupted False
+	AlwaysShow True
+	SetFontSize 45
+
+Show # $type->exotic $tier->vaal
+	Rarity Unique
+	IsVaalUnique True
+	HasVaalUniqueMod True
+	SetFontSize 45
+
+#--- Rares ---------------------------------------------------------------------
+
+Show
+	Rarity Rare
+	Sockets >= 2
+	Quality >= 10
+	SetBorderColor 255 255 0
+
+Minimal # $type->rares $tier->rest
+	Rarity Rare
+	ItemLevel >= 60
+	SetFontSize 30
+
+#--- Shared rules and catch-all ------------------------------------------------
+
+Import "poe2-shared.filter"
+
+Hide
+	SetFontSize 18

@@ -3829,6 +3829,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sift-filter"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sift-game",
+ "sift-item",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sift-game"
 version = "0.1.0"
 dependencies = [
