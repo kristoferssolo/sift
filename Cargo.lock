@@ -3958,6 +3958,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sift-game",
+ "sift-item",
  "thiserror 2.0.21",
 ]
 

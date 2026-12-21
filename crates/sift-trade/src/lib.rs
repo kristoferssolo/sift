@@ -1,7 +1,8 @@
 //! Sans-IO trade client building blocks
 //!
 //! This crate is pure and synchronous: it never touches the network or a
-//! runtime. So far it holds the trade API's rate limiter, which follows
+//! runtime. It parses trade API responses ([`SearchResult`],
+//! [`FetchResult`]). Its rate limiter follows
 //! [ADR 0008](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0008-trade-and-external-services.md):
 //! state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped
 //! to that policy; one discovery request in flight until a policy is known;
@@ -33,9 +34,10 @@
 mod error;
 mod headers;
 mod limiter;
+mod response;
 
 pub use crate::{
-    error::{HeaderError, RestoreError},
+    error::{HeaderError, ResponseError, RestoreError},
     headers::{
         Headers, Limit, LimitState, POLICY_HEADER, RETRY_AFTER_HEADER, RULES_HEADER,
         RateLimitHeaders, Rule, retry_after,
@@ -44,5 +46,9 @@ pub use crate::{
         Completion, Denied, Endpoint, LimiterConfig, Outcome, PenaltySnapshot, Permit,
         PolicySnapshot, RateLimiter, RuleSnapshot, SNAPSHOT_VERSION, Throttle, WaitReason,
         WindowSnapshot,
+    },
+    response::{
+        ApiErrorCode, FetchResult, ItemSummary, ListedAt, Listing, ListingError, ListingId,
+        Presence, Price, PriceKind, QueryId, SearchResult, Seller, check,
     },
 };
