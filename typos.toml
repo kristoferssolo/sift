@@ -8,6 +8,7 @@ extend-ignore-re = ['\b120ths\b', '\bser \+ write \+ rename\b']
 implicits = "implicits"
 explicits = "explicits"
 eis = "eis" # Emulated Input Server
+numer = "numer" # mach_timebase_info field on macOS
 
 [default.extend-identifiers]
 shw = "shw" # Mermaid node for sift-shell-winit
