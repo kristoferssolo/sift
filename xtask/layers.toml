@@ -23,6 +23,10 @@ layer = 1
 peers = ["sift-data", "sift-item"]
 external = ["divan", "proptest", "thiserror"]
 
+[sift-trade]
+layer = 1
+external = ["proptest", "serde", "serde_json", "thiserror"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]
