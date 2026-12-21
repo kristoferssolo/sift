@@ -16,5 +16,10 @@ sift-game.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+divan.workspace = true
 insta.workspace = true
 proptest.workspace = true
+
+[[bench]]
+name = "divan_parse"
+harness = false

@@ -3521,6 +3521,7 @@ dependencies = [
 name = "sift-item"
 version = "0.1.0"
 dependencies = [
+ "divan",
  "insta",
  "proptest",
  "sift-game",
