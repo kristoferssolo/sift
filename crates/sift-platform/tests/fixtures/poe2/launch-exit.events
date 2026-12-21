@@ -1,0 +1,10 @@
+# PoE2 on a laptop panel at 125%, tracked by output only (foreign-toplevel),
+# minimised and restored, then closed
+0     outputs 1@0,0+1536x864=0,0+1920x1080
+2500  attach 1 output 1 unknown Path of Exile 2
+2500  focus 1 on
+30000 minimize 1 on
+30000 focus 1 off
+45000 minimize 1 off
+45000 focus 1 on
+90000 detach 1

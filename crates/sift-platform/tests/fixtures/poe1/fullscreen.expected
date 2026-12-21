@@ -1,0 +1,9 @@
+0    outputs 1@0,0+2560x1440=0,0+2560x1440
+0    attach 1 exact 1 320,180+1920x1080 windowed Path of Exile
+0    focus 1 on
+3000 fullscreen 1 on
+3000 move 1 exact 1 0,0+2560x1440
+6000 fullscreen 1 off
+6000 move 1 exact 1 320,180+1920x1080
+6500 focus 1 off
+6500 detach 1

@@ -18,6 +18,7 @@ thiserror.workspace = true
 [dev-dependencies]
 divan.workspace = true
 proptest.workspace = true
+sift-game.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gungraun.workspace = true

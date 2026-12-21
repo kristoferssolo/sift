@@ -3898,6 +3898,7 @@ dependencies = [
  "divan",
  "gungraun",
  "proptest",
+ "sift-game",
  "sift-platform-api",
  "thiserror 2.0.21",
 ]

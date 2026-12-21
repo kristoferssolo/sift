@@ -1,0 +1,14 @@
+# PoE2 windowed on a 4K monitor at 150% goes fullscreen; switching the
+# renderer then recreates the window, which is found before the old one
+# reports closing
+0     outputs 1@0,0+2560x1440=0,0+3840x2160
+0     attach 1 exact 1 213,120+2133x1200 windowed Path of Exile 2
+0     focus 1 on
+5000  fullscreen 1 on
+5000  move 1 exact 1 0,0+2560x1440
+8000  attach 2 exact 1 0,0+2560x1440 fullscreen Path of Exile 2
+8000  focus 2 on
+8010  detach 1        # late, about a window no longer tracked
+11000 fullscreen 2 off
+11000 move 2 exact 1 213,120+2133x1200
+14000 detach 2
