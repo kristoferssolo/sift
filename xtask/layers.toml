@@ -44,7 +44,7 @@ external = ["divan", "proptest", "thiserror"]
 
 [sift-core]
 layer = 3
-external = ["tokio"]
+external = ["tempfile", "thiserror", "tokio"]
 
 [sift-theme]
 layer = 4

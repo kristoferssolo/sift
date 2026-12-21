@@ -3813,7 +3813,14 @@ dependencies = [
 name = "sift-core"
 version = "0.1.0"
 dependencies = [
+ "sift-data",
  "sift-game",
+ "sift-net",
+ "sift-pricing",
+ "sift-store",
+ "sift-trade",
+ "tempfile",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
