@@ -27,6 +27,10 @@ external = ["divan", "proptest", "thiserror"]
 layer = 1
 external = ["proptest", "serde", "serde_json", "thiserror"]
 
+[sift-net]
+layer = 2
+external = ["reqwest", "serde", "serde_json", "thiserror", "tokio"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]
