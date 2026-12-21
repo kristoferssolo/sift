@@ -20,7 +20,7 @@ Status legend: `done`, `review` (PR open), `active` (thread running), `ready` (d
 | Milestone | Outcome | Exit criterion |
 | --- | --- | --- |
 | M0 Foundation | Workspace, CI, supply chain, Linux test container, visual direction chosen | F1, F2, F3 merged; D1 selected |
-| M1 Building blocks | Domain crates, platform contracts, shell seam, design system foundation, storage, diagnostics, benchmarks, all on macOS | A1 to A7, P1, P2, D2, D3, S1, Q1 to Q3, I1 merged |
+| M1 Building blocks | Domain crates, platform contracts, shell seam, design system foundation, storage, diagnostics, benchmarks, all on macOS | A1 to A8, P1, P2, D2, D3, S1, Q1 to Q3, I1 merged |
 | M2 Overlays | X11, Wayland and Windows overlay backends behind the shared shell | P3 to P6 merged; G1 passed on Linux |
 | M3 Core loop | Hotkey to priced item card with filter verdict on PoE1 and PoE2 | U1, U2, I2 merged; G2 passed on Linux |
 | M4 Parity and depth | Filter editor, settings, trade login, regex, audit, client log, plugins, packaging | Per backlog item |
@@ -37,7 +37,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | F1 | Workspace scaffold | F0 | macOS + CI | done | [#2](https://github.com/kristoferssolo/sift/pull/2) | Virtual workspace per [ADR 0005](adr/0005-workspace-layering.md) with `sift-game`, `sift-platform-api`, `sift-platform`, `sift-core`, `sift-theme`, `sift-widgets`, `sift-ui`, `sift-shell`, `sift-shell-winit`, `sift-app`, `xtask`; workspace lints; `deny.toml` with license policy and wrappers; `xtask layers`; toolchain 1.100.1 with Linux and Windows targets; `--locked` everywhere; `sift` opens a regular iced window on macOS; `just check` and cross-target Clippy pass |
 | F2 | CI and supply chain | F1 | CI | done | [#3](https://github.com/kristoferssolo/sift/pull/3) | One `check` job based on the starter-rs workflow runs `fmt-check`, `clippy`, `test`, `doc` and `layers` on Ubuntu, with `clippy` and `test` also on Windows; a `deny` job runs cargo-deny; `Cargo.lock` is verified with `--locked`; nextest config; Renovate config. D2's token drift check runs in `just check`, and a freshness test fails the `test` job on drift. |
 | F3 | Linux test container | F1 | ghost (Podman) + CI | planned | | `ci/Containerfile` with -dev packages, headless Sway, Xvfb with a window manager, lavapipe; `just container-build`, `container-test`, `container-shell`; proven on ghost and in CI |
-| D1 | Visual direction mocks | F0 | macOS | done | [#11](https://github.com/kristoferssolo/sift/pull/11) | Three distinct static HTML directions, each with PoE1 and PoE2 variants, showing a price card, a panel frame, buttons, toggles and typography with OFL fonts; each direction carries a provisional token sheet (CSS custom properties per game, using the planned token names) per [ADR 0011](adr/0011-design-system.md); published for the user; user selects one |
+| D1 | Visual direction mocks | F0 | macOS | done | [#11](https://github.com/kristoferssolo/sift/pull/11), redone in [#33](https://github.com/kristoferssolo/sift/pull/33) | Redone: the user rejected Reliquary, the #11 selection, and selected the List direction ([mock](design/mocks/core-loop-list/index.html)), which replaces it ([ADR 0011](adr/0011-design-system.md)); D6 adopts it. Original acceptance: three distinct static HTML directions, each with PoE1 and PoE2 variants, showing a price card, a panel frame, buttons, toggles and typography with OFL fonts; each direction carries a provisional token sheet (CSS custom properties per game, using the planned token names) per [ADR 0011](adr/0011-design-system.md); published for the user; user selects one |
 
 ### M1 Building blocks (macOS first)
 
@@ -57,7 +57,8 @@ Repository visibility: the user chose to make the repository public after M0's w
 | A5 | Trade query builder | A3, A4 | macOS | done | [#27](https://github.com/kristoferssolo/sift/pull/27) | Query model from parsed items for both games and the `pathofexile2.com` host; result parsing; cancellation; tests against recorded cassettes |
 | A6 | Pricing sources | A4, S1 | macOS | done | [#28](https://github.com/kristoferssolo/sift/pull/28) | Currency Exchange feed and poe.ninja clients with responses cached in `cache.db` and credit; league handling; recorded fixtures |
 | A7 | Filter document and verdict | F1, A2 | macOS | done | [#26](https://github.com/kristoferssolo/sift/pull/26) | `sift-filter` lossless CST round-trips representative PoE1 and PoE2 filters byte for byte; malformed input reported with line numbers; read-only matcher returns the matching block for a parsed item; 2 MB filter loads under 10 ms |
-| Q1 | Benchmarks and perf harness | F1 | macOS, later all | blocked | [#5](https://github.com/kristoferssolo/sift/pull/5) | Done in #5: divan and gungraun benches, `just bench` and `just bench-ci`, dhat budget test, `sift-perf-harness`. Remaining: a Linux CI job that runs `just bench-ci` against a saved `main` baseline (coordinator-owned workflow). Full acceptance: divan and gungraun benches wired into `just bench` and a CI job; dhat allocation budget tests; `sift-perf-harness` measuring idle CPU, wakeups, RSS and frame times with documented method per OS. Owner: Gemini Neon |
+| A8 | Pricing fetch service | A6, S1 | macOS | ready | | `sift-core` service on the app's Tokio runtime that refreshes and caches the A6 feeds (poe.ninja, Currency Exchange digest, leagues) through `sift-net` and `sift-store`; honours each feed's cache freshness and the rate limiter; cancellable; tests with the fixture transport and a temp `cache.db` |
+| Q1 | Benchmarks and perf harness | F1 | macOS, later all | blocked | [#5](https://github.com/kristoferssolo/sift/pull/5) | Done in #5: divan and gungraun benches, `just bench` and `just bench-ci`, dhat budget test, `sift-perf-harness`. Blocked on the only remaining piece: the coordinator-owned Linux CI job that runs `just bench-ci` against a saved `main` baseline. Full acceptance: divan and gungraun benches wired into `just bench` and a CI job; dhat allocation budget tests; `sift-perf-harness` measuring idle CPU, wakeups, RSS and frame times with documented method per OS. Owner: Gemini Neon |
 | Q2 | Diagnostics | F1 | macOS | planned | | `sift-diag` subscriber, rolling logs, ring buffer, panic crash files; `sift diagnose` redacted bundle; gate evidence template in `.github/ISSUE_TEMPLATE/` |
 | S1 | Storage foundation | F1 | macOS | done | [#9](https://github.com/kristoferssolo/sift/pull/9) | `sift-store`: app directories per OS, versioned TOML settings with migrations and atomic writes, `state.db` and `cache.db` with separate SQLx pools and embedded SQLx migrations, a typed key-value API in `state.db` for small state such as limiter penalties, a TTL cache API in `cache.db`; corruption and migration tests on temp directories per [ADR 0009](adr/0009-runtime-and-persistence.md) and [ADR 0014](adr/0014-sqlx-for-sqlite.md) |
 
@@ -75,10 +76,11 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | ID | Task | Deps | Where | Status | Thread / PR | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| D4 | Core loop mocks | D1, D2, A2 | macOS | planned | | Distinct static mocks of the price card with filter verdict and the mod filter panel, using real parsed items for both games; user selects one |
-| U1 | Price check overlay UI | D3, D4, A5, A6, A7 | macOS, then all | planned | | Chosen mock implemented in `sift-ui`; item card renders immediately; prices stream in; filter verdict shown; no focus loss |
+| D4 | Core loop mocks | D1, D2, A2 | macOS | done | [#33](https://github.com/kristoferssolo/sift/pull/33) | Done: the user selected List as the core-loop layout ([mock](design/mocks/core-loop-list/index.html)): a small filter verdict, mods inline with checkboxes and editable min and max bounds, then four listings with price, item level and age. Acceptance: distinct static mocks of the price card with filter verdict and the mod filter panel, using real parsed items for both games; user selects one |
+| D6 | Adopt the List direction | D4 | macOS | ready | | `tokens.toml` values taken from the List mock's token sheet for both games, with codegen and the freshness check updated; Source Sans 3 bundled under OFL in place of Marcellus SC and EB Garamond, with `assets/fonts`, `THIRD-PARTY-NOTICES.md` and `docs/DATA-SOURCES.md` updated; ornament primitives the List look does not use removed or made optional, and the gallery updated; WCAG AA contrast tests kept |
+| U1 | Price check overlay UI | D3, D4, D6, A5, A6, A7 | macOS, then all | planned | | Chosen mock implemented in `sift-ui`; item card renders immediately; prices stream in; filter verdict shown; no focus loss |
 | U2 | Mod filter controls | U1 | macOS, then all | planned | | Toggle mods, edit roll ranges, re-query with live result counts, keyboard navigation |
-| I2 | Core loop integration | U1, I1, G1, P5, P6, S1 | all backends | planned | | Hotkey to priced card end to end on X11, Wayland and Windows backends, Windows on the host strategy chosen in P6; limiter penalties persist across restarts; latency spans recorded against [ADR 0013](adr/0013-performance-budgets.md) budgets |
+| I2 | Core loop integration | U1, I1, A8, G1, P5, P6, S1 | all backends | planned | | Hotkey to priced card end to end on X11, Wayland and Windows backends, Windows on the host strategy chosen in P6; limiter penalties persist across restarts; latency spans recorded against [ADR 0013](adr/0013-performance-budgets.md) budgets |
 | G2 | Gate 2: live core loop | I2, U2 | ghost seat (user) | planned | | User confirms copy, parse, filter verdict, price check and refiltering over live PoE1 and PoE2. Windows portion pending hardware |
 
 ### M4 Parity and depth (ordered backlog)
@@ -108,7 +110,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | Now on macOS | Needs Linux (ghost containers or seat) | Needs Windows |
 | --- | --- | --- |
-| F1, F2 (CI), D1 to D4, P1, P2, S1, Q1 to Q3, I1, A1 to A7, U1, U2, most of M4 | F3, P3, P4, G1, G2, Linux idle measurements | P5 integration tests (CI runners), Windows live gate (hardware, pending) |
+| F1, F2 (CI), D1 to D6, P1, P2, S1, Q1 to Q3, I1, A1 to A8, U1, U2, most of M4 | F3, P3, P4, G1, G2, Linux idle measurements | P5 integration tests (CI runners), Windows live gate (hardware, pending) |
 
 ## Proofs of concept
 
@@ -149,7 +151,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | Decision | Owner | Needed by |
 | --- | --- | --- |
-| Visual direction and fonts: resolved 2026-12-21, Reliquary with Marcellus SC and EB Garamond ([design record](design/README.md)) | user | D2 |
+| Visual direction and fonts: resolved 2026-12-21, List with Source Sans 3, replacing Reliquary with Marcellus SC and EB Garamond ([design record](design/README.md)) | user | D6 |
 | Trade login mechanism (webview window or pasted session id) | coordinator, with user review | B4 |
 | Windows code signing route (Azure eligibility depends on country; SignPath needs a public repo) | user | B13 |
 | Confirm making the repository public after F1 and F2 | user | after F2 |
@@ -187,3 +189,4 @@ Repository visibility: the user chose to make the repository public after M0's w
 - 2026-12-21: Feature PRs switch to squash merges with Conventional Commit PR titles; rebase merges stay allowed for coordinator PRs.
 - 2026-12-21: D1 resolved: the user selected the Reliquary visual direction; its token sheet is the D2 input.
 - 2026-12-21: Implementation moves to Opus 5.5 at high effort, reviews stay on Sol and Gemini Neon is limited to short prose. Feature threads are top-level, live in one T3 group and squash-merge their own PRs. D5 assets landed in #6; the window icon remains. Thread ledger refreshed from PR states.
+- 2026-12-21: The user rejected Reliquary and selected the List direction as both the visual direction and the core-loop layout: D1 redone, D4 done, ADR 0011 amended. New D6 (D5 already names the brand assets) adopts List in tokens, fonts and widgets before U1. New A8 fetches and caches the A6 feeds in `sift-core` for I2. Q1 waits only on the coordinator-owned bench CI job.
