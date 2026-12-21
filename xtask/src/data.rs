@@ -58,10 +58,15 @@ impl Pin {
             .rposition(|b| *b == b'\n')
             .ok_or_else(|| color_eyre::eyre::eyre!("missing ETag for {url}"))?;
         let (bytes, etag) = output.stdout.split_at(pos);
-        ensure!(
-            etag == format!("\n\"{}\"", self.etag).as_bytes() && digest(bytes) == self.sha256,
-            "source changed: {url}"
-        );
+        ensure!(digest(bytes) == self.sha256, "source changed: {url}");
+        // GitHub Pages CDN nodes report different ETags for identical bytes,
+        // so the SHA-256 pins the content and the ETag only hints at a new export
+        if etag != format!("\n\"{}\"", self.etag).as_bytes() {
+            eprintln!(
+                "warning: {url} ETag {} differs from the pin; SHA-256 matches",
+                String::from_utf8_lossy(etag).trim()
+            );
+        }
         serde_json::from_slice(bytes).wrap_err_with(|| format!("reading {url}"))
     }
 }
