@@ -16,6 +16,7 @@ allow = [
 [bans]
 multiple-versions = "warn"
 deny = [
+    { name = "sqlx", wrappers = ["sift-store"] },
     { name = "hyprland" },
     { name = "niri-ipc" },
     { name = "dssim-core" },

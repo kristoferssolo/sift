@@ -108,11 +108,13 @@ deny:
 
 [group("checks")]
 clippy-windows:
-    cargo clippy --locked --workspace --target x86_64-pc-windows-msvc --all-features --all-targets -- --deny warnings
+    # cc-rs otherwise wraps zig in sccache. CFLAGS puts Zig’s target after the Rust triple.
+    RUSTC_WRAPPER="" CC_x86_64_pc_windows_gnu="zig cc" CFLAGS_x86_64_pc_windows_gnu="-target x86_64-windows-gnu" AR_x86_64_pc_windows_gnu="zig ar" cargo clippy --locked --workspace --target x86_64-pc-windows-gnu --all-features --all-targets -- --deny warnings
 
 [group("checks")]
 clippy-linux:
-    cargo clippy --locked --workspace --target x86_64-unknown-linux-gnu --all-features --all-targets -- --deny warnings
+    # cc-rs otherwise wraps zig in sccache. CFLAGS puts Zig’s target after the Rust triple.
+    RUSTC_WRAPPER="" CC_x86_64_unknown_linux_gnu="zig cc" CFLAGS_x86_64_unknown_linux_gnu="-target x86_64-linux-gnu" AR_x86_64_unknown_linux_gnu="zig ar" cargo clippy --locked --workspace --target x86_64-unknown-linux-gnu --all-features --all-targets -- --deny warnings
 
 [group("checks")]
 test-doc:

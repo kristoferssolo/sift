@@ -20,6 +20,11 @@ sift-widgets = { path = "crates/sift-widgets" }
 sift-ui = { path = "crates/sift-ui" }
 sift-shell = { path = "crates/sift-shell" }
 sift-shell-winit = { path = "crates/sift-shell-winit" }
+etcetera = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "migrate", "macros"] }
+serde_json = "1"
+tempfile = "3.27"
+thiserror = "2"
 clap = { version = "4.6", features = ["derive"] }
 color-eyre = "0.6"
 cargo_metadata = "0.23"
