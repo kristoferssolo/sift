@@ -1,0 +1,38 @@
+# Sift design
+
+Approved static mocks and the visual decisions behind them. See [ADR 0011](../adr/0011-design-system.md) for the design system and the mock-first workflow.
+
+| Path | What it is |
+| --- | --- |
+| [`mocks/d1/reliquary/index.html`](mocks/d1/reliquary/index.html) | Selected visual direction (D1), PoE1 and PoE2 variants |
+| [`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) | Provisional token sheet for the selected direction |
+| [`mocks/glacier.html`](mocks/glacier.html) | Approved app icon rendering (D5) |
+
+## D1 visual direction
+
+**Selected: Reliquary**, chosen by the user on 2026-12-21 with no requested changes.
+
+Gilt hairlines on carved stone: a double rule with a tiled dot chain, filigree corners that overhang the frame, and a round medallion on the top edge for the item art. The layout is open and centred. The name sits between tapering gilt rules under a small-caps rarity label, listings use dotted leaders, and the filter verdict closes the card as a quiet line. PoE1 is cold stone and brass; PoE2 is warm stone, pale gold leaf and more space.
+
+Fonts: [Marcellus SC](https://fonts.google.com/specimen/Marcellus+SC) for names, headers and labels, [EB Garamond](https://fonts.google.com/specimen/EB+Garamond) for text and numerals, italics included. Both are SIL Open Font License families. Only the mock loads them, from Google Fonts; D3 vendors the chosen faces with their licence files. Fontin is never used, and the mock contains no Grinding Gear Games assets.
+
+Open the mock in a browser and use the PoE 1 / PoE 2 toggle, or append `#poe2` to the address. All item, price and filter data in it is mock data.
+
+### Alternatives considered
+
+They remain in the history of the D1 pull request branch.
+
+- **Ironbound:** forged iron plates with rivet-studded bands, bracket corners and swallowtail header plates; Cinzel with Alegreya.
+- **Facet:** cut-corner shard frames with a violet-to-cobalt rim from the app icon, in a left-aligned layout; Alegreya Sans SC with Alegreya Sans.
+
+### Provisional token sheet
+
+[`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) is the provisional token sheet that D2 formalizes into `tokens.toml` ([ADR 0011](../adr/0011-design-system.md)). It uses the planned schema names (`--color-*`, `--rarity-*`, `--mod-*`, `--space-*`, `--radius-*`, `--type-*`, `--motion-*`, plus frame, density and control sizes), with shared values in `:root` and per-game palettes, type sizes and density in `[data-game="poe1"]` and `[data-game="poe2"]`. Component CSS in the mock takes every colour, length, font and duration from these properties. The only literals are zero, percentages for gradient stops and positioning, unitless shape factors, SVG viewBox geometry and media-query breakpoints.
+
+### Inputs for D2
+
+- **Worst-case surface.** Card and panel text sits on `--color-surface` at `--surface-opacity` over the backdrop, lightened at the top by `--stone-sheen`. The worst case composites the surface over the brightest backdrop tone (`--backdrop-peak`) and adds the sheen's top stop (`--stone-sheen-peak`); the mock's colour table computes the same value live. All ratios below are against that surface.
+- **Unique rarity colour.** The game value `#AF6025` (R09) reaches 3.7:1 on PoE1 and 3.0:1 on PoE2 (4.0 and 3.5:1 without the sheen). Both pass WCAG AA only for large text, so a unique name at 16 px falls short. The earlier candidate `#C0703A` is not enough either: 4.6:1 on PoE1, 3.8:1 on PoE2 (4.4:1 without the sheen). D2 must pick a unique colour that passes AA (4.5:1) on the worst-case surface of both games; this record does not pick it.
+- **Corrupted red.** The mock lifts it above the game's red: `#E85A50` on PoE1 (5.0:1) and `#F26A5F` on PoE2 (4.7:1), both AA on the worst-case surface.
+- **Narrow AA margins.** On PoE2, `--rarity-magic` and `--mod-explicit` (`#8888FF`) reach 4.7:1 and `--mod-fractured` (`#A29160`) 4.5:1. They pass, but D2 should keep them in its contrast check.
+- **iced gaps the direction relies on** (R09 section 2.5): iced 0.14 has no letter-spacing or font-feature control, so letter-spaced small caps need the planned `SpacedText` workaround and tabular numerals need a face whose default figures are tabular or cosmic-text features; the medallion overlapping the frame needs `stack` plus floating placement; the radial gradients (medallion, gem toggle, confidence dots) and per-rarity tints on separators and caps become pre-rendered images.

@@ -37,7 +37,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | F1 | Workspace scaffold | F0 | macOS + CI | done | [#2](https://github.com/kristoferssolo/sift/pull/2) | Virtual workspace per [ADR 0005](adr/0005-workspace-layering.md) with `sift-game`, `sift-platform-api`, `sift-platform`, `sift-core`, `sift-theme`, `sift-widgets`, `sift-ui`, `sift-shell`, `sift-shell-winit`, `sift-app`, `xtask`; workspace lints; `deny.toml` with license policy and wrappers; `xtask layers`; toolchain 1.100.1 with Linux and Windows targets; `--locked` everywhere; `sift` opens a regular iced window on macOS; `just check` and cross-target Clippy pass |
 | F2 | CI and supply chain | F1 | CI | done | [#3](https://github.com/kristoferssolo/sift/pull/3) | Single required `ci-ok` gate over `pr-title` on PRs, `lint-fast` (including non-merge PR commit subjects), `deny`, `check-linux` and `check-windows`; optional macOS on main, weekly and labelled PRs; SHA-pinned actions; nextest profiles; typos and actionlint; Renovate config; weekly fresh-resolve and beta canaries. D2 adds `codegen-check`. |
 | F3 | Linux test container | F1 | ghost (Podman) + CI | planned | | `ci/Containerfile` with -dev packages, headless Sway, Xvfb with a window manager, lavapipe; `just container-build`, `container-test`, `container-shell`; proven on ghost and in CI |
-| D1 | Visual direction mocks | F0 | macOS | planned | | Three distinct static HTML directions, each with PoE1 and PoE2 variants, showing a price card, a panel frame, buttons, toggles and typography with OFL fonts; each direction carries a provisional token sheet (CSS custom properties per game, using the planned token names) per [ADR 0011](adr/0011-design-system.md); published for the user; user selects one |
+| D1 | Visual direction mocks | F0 | macOS | done | [#11](https://github.com/kristoferssolo/sift/pull/11) | Three distinct static HTML directions, each with PoE1 and PoE2 variants, showing a price card, a panel frame, buttons, toggles and typography with OFL fonts; each direction carries a provisional token sheet (CSS custom properties per game, using the planned token names) per [ADR 0011](adr/0011-design-system.md); published for the user; user selects one |
 
 ### M1 Building blocks (macOS first)
 
@@ -149,7 +149,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | Decision | Owner | Needed by |
 | --- | --- | --- |
-| Visual direction and fonts | user | D2 |
+| Visual direction and fonts: resolved 2026-12-21, Reliquary with Marcellus SC and EB Garamond ([design record](design/README.md)) | user | D2 |
 | Trade login mechanism (webview window or pasted session id) | coordinator, with user review | B4 |
 | Windows code signing route (Azure eligibility depends on country; SignPath needs a public repo) | user | B13 |
 | Confirm making the repository public after F1 and F2 | user | after F2 |
@@ -184,3 +184,4 @@ Repository visibility: the user chose to make the repository public after M0's w
 - 2026-12-21: Review round 1 fixes: listed intra-layer edges, enforcement split between `xtask layers` and cargo-deny wrappers, per-policy rate limits, new S1 storage foundation task, I2 depends on P5 and P6, provisional D1 tokens and D4 after D2, overlay hidden rather than destroyed while the game runs.
 - 2026-12-21: F1 merged (#2). `main` protected by a ruleset with rebase merges only. Routine implementation moved to Astra. Started D1, F2, A1, S1, Q1 and Q3; reserved D5 for the brand assets and app icon.
 - 2026-12-21: Feature PRs switch to squash merges with Conventional Commit PR titles; rebase merges stay allowed for coordinator PRs.
+- 2026-12-21: D1 resolved: the user selected the Reliquary visual direction; its token sheet is the D2 input.
