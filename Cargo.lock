@@ -3928,6 +3928,9 @@ dependencies = [
 [[package]]
 name = "sift-shell"
 version = "0.1.0"
+dependencies = [
+ "sift-platform-api",
+]
 
 [[package]]
 name = "sift-shell-winit"
@@ -3936,6 +3939,7 @@ dependencies = [
  "iced",
  "sift-core",
  "sift-game",
+ "sift-platform-api",
  "sift-shell",
  "sift-ui",
  "tokio",
@@ -3996,6 +4000,8 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "sift-core",
+ "sift-game",
+ "sift-platform-api",
  "sift-theme",
  "sift-widgets",
 ]

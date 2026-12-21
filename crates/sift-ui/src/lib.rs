@@ -1,21 +1,10 @@
 //! Layer 4 views projected from core snapshots
-use iced::{
-    Center, Element, Fill,
-    widget::{container, row, text},
-};
-use sift_core::AppSnapshot;
-use sift_widgets::{Marker, theme::color};
+//!
+//! The UI is runner-agnostic: it declares its surfaces as `SurfaceSpec` data,
+//! renders one view per surface and marks interactive content for the
+//! [`regions::InteractiveRegions`] operation. It never imports `iced::window`
+//! or a shell ([ADR 0004](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0004-shell-architecture.md)).
+pub mod regions;
+mod surfaces;
 
-#[must_use]
-pub fn view(snapshot: &AppSnapshot) -> Element<'_, ()> {
-    let tokens = sift_theme::tokens(snapshot.game);
-    let accent = color(tokens.color.accent);
-    let marker: Element<'_, ()> = Element::new(Marker(accent));
-    container(
-        row![marker, text(snapshot.game.to_string()).color(accent)]
-            .spacing(tokens.space.lg.0)
-            .align_y(Center),
-    )
-    .center(Fill)
-    .into()
-}
+pub use crate::surfaces::{Message, OVERLAY, PANEL, Ui};

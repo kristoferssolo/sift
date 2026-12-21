@@ -1,4 +1,4 @@
-//! Layer 0 platform contracts: traits, events, capabilities and geometry
+//! Layer 0 platform contracts: traits, events, capabilities, geometry and surfaces
 //!
 //! See [ADR 0006](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0006-platform-abstraction.md).
 //! Adapters are synchronous and push [`PlatformEvent`]s into a non-blocking
@@ -12,6 +12,7 @@ mod event;
 mod focus;
 mod geometry;
 mod input;
+mod surface;
 mod window;
 
 pub use crate::{
@@ -26,6 +27,9 @@ pub use crate::{
     input::{
         Chord, HotkeyBinding, HotkeyId, HotkeyPress, HotkeyService, Injection, InputInjector, Key,
         KeyPress, Modifiers,
+    },
+    surface::{
+        InputMode, KeyboardMode, SurfaceId, SurfacePlacement, SurfaceRect, SurfaceRole, SurfaceSpec,
     },
     window::{GameWindowId, GameWindowTracker, WindowEvent},
 };

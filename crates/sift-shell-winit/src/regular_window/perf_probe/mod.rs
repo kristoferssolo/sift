@@ -17,20 +17,21 @@ use std::{
 };
 
 use iced::{Element, Subscription, Task, Theme, window};
-use sift_core::{AppSnapshot, CoreHandle};
-use tokio::sync::watch;
 
 use crate::{
-    Message, RegularWindow, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource,
     executor::{SharedTokioExecutor, install_runtime},
-    perf_probe::draw_counter::DrawCounter,
-    shutdown_stream, snapshot_stream,
+    regular_window::{
+        RegularWindow,
+        host::{Host, Message},
+        perf_probe::draw_counter::DrawCounter,
+        transparent_style,
+    },
 };
 
 /// Opt-in telemetry probe modes driven by `sift-perf-harness`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PerfProbe {
-    /// Runs the standard static window and passively logs draw and view counts
+    /// Runs the standard static surfaces and passively logs draw and view counts
     Idle,
     /// Subscribes to `window::frames()` for `sample_frames` intervals, logs them, and exits
     Frames { sample_frames: usize },
@@ -47,30 +48,25 @@ impl RegularWindow {
             core,
             runtime,
             shutdown,
-            open_window,
+            present,
         } = self;
 
         let _scope = install_runtime(runtime);
 
         iced::daemon(
             move || {
-                let mut core = core.clone();
-                let snapshot = *core.snapshot.borrow_and_update();
-                let state =
-                    ProbeDaemonState::new(core, snapshot, shutdown.clone(), open_window, probe);
-                let task = if open_window {
-                    let (_id, open) = window::open(window::Settings::default());
-                    open.discard()
-                } else {
-                    Task::none()
-                };
-                (state, task)
+                let (host, task) = Host::boot(core.clone(), shutdown.clone(), present);
+                (
+                    ProbeDaemonState::new(host, probe),
+                    task.map(ProbeMessage::Host),
+                )
             },
             ProbeDaemonState::update,
             ProbeDaemonState::view,
         )
         .title("Sift")
         .theme(Theme::Dark)
+        .style(transparent_style)
         .subscription(ProbeDaemonState::subscription)
         .executor::<SharedTokioExecutor>()
         .run()
@@ -100,29 +96,20 @@ enum ProbeKindState {
     },
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 enum ProbeMessage {
     Host(Message),
     Frame(Instant),
 }
 
 struct ProbeDaemonState {
-    core: CoreHandle,
-    snapshot: AppSnapshot,
-    shutdown: watch::Receiver<bool>,
-    exit_on_close: bool,
+    host: Host,
     start: Instant,
     kind: ProbeKindState,
 }
 
 impl ProbeDaemonState {
-    fn new(
-        core: CoreHandle,
-        snapshot: AppSnapshot,
-        shutdown: watch::Receiver<bool>,
-        exit_on_close: bool,
-        probe: PerfProbe,
-    ) -> Self {
+    fn new(host: Host, probe: PerfProbe) -> Self {
         let kind = match probe {
             PerfProbe::Idle => ProbeKindState::Idle {
                 view_calls: AtomicU64::new(0),
@@ -136,10 +123,7 @@ impl ProbeDaemonState {
             },
         };
         Self {
-            core,
-            snapshot,
-            shutdown,
-            exit_on_close,
+            host,
             start: Instant::now(),
             kind,
         }
@@ -147,13 +131,7 @@ impl ProbeDaemonState {
 
     fn update(&mut self, message: ProbeMessage) -> Task<ProbeMessage> {
         match message {
-            ProbeMessage::Host(Message::SnapshotChanged(snapshot)) => {
-                self.snapshot = snapshot;
-                Task::none()
-            }
-            ProbeMessage::Host(Message::WindowClosed) if self.exit_on_close => iced::exit(),
-            ProbeMessage::Host(Message::WindowClosed | Message::Ui) => Task::none(),
-            ProbeMessage::Host(Message::Shutdown) => iced::exit(),
+            ProbeMessage::Host(message) => self.host.update(message).map(ProbeMessage::Host),
             ProbeMessage::Frame(now) => self.record_frame(now),
         }
     }
@@ -195,8 +173,8 @@ impl ProbeDaemonState {
         Task::none()
     }
 
-    fn view(&self, _window: window::Id) -> Element<'_, ProbeMessage> {
-        let content = sift_ui::view(&self.snapshot).map(|()| ProbeMessage::Host(Message::Ui));
+    fn view(&self, window: window::Id) -> Element<'_, ProbeMessage> {
+        let content = self.host.view(window).map(ProbeMessage::Host);
         match &self.kind {
             ProbeKindState::Idle {
                 view_calls,
@@ -217,27 +195,7 @@ impl ProbeDaemonState {
     }
 
     fn subscription(&self) -> Subscription<ProbeMessage> {
-        let snapshots = Subscription::run_with(
-            WatchSource {
-                id: SNAPSHOT_SUBSCRIPTION_ID,
-                rx: self.core.snapshot.clone(),
-            },
-            snapshot_stream,
-        )
-        .map(ProbeMessage::Host);
-        let shutdown = Subscription::run_with(
-            WatchSource {
-                id: SHUTDOWN_SUBSCRIPTION_ID,
-                rx: self.shutdown.clone(),
-            },
-            shutdown_stream,
-        )
-        .map(ProbeMessage::Host);
-        let close = if self.exit_on_close {
-            window::close_events().map(|_| ProbeMessage::Host(Message::WindowClosed))
-        } else {
-            Subscription::none()
-        };
+        let host = self.host.subscription().map(ProbeMessage::Host);
         let frames = match self.kind {
             ProbeKindState::Frames {
                 finished: false, ..
@@ -247,6 +205,6 @@ impl ProbeDaemonState {
             }
         };
 
-        Subscription::batch([snapshots, shutdown, close, frames])
+        Subscription::batch([host, frames])
     }
 }
