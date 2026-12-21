@@ -257,7 +257,12 @@ fn check_restore(scenario: &Scenario, sim: &Sim) -> Result<(), TestCaseError> {
     };
     let (_, settled) = windows(scenario, injected);
     // Settling outlives any cancel, so only busy polls can miss a late copy
-    let detected = !scenario.sequenced || scenario.read_busy == 0;
+    // The restore needs a read showing the game's text
+    let detected = if scenario.sequenced {
+        scenario.read_busy == 0
+    } else {
+        scenario.read_busy < CaptureConfig::default().attempts
+    };
     if !scenario.restore || !detected || landed > settled {
         return Ok(());
     }

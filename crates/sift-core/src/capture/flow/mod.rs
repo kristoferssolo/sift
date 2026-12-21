@@ -335,13 +335,13 @@ impl CaptureFlow {
         now: Instant,
     ) -> State {
         let failure = match result {
-            Ok(Some(text)) if may_be_game(text.owner) && !reported => {
-                return self.accept(capture, text.text);
+            Ok(Some(text)) if may_be_game(text.owner) => {
+                return if reported {
+                    self.restore(capture.saved)
+                } else {
+                    self.accept(capture, text.text)
+                };
             }
-            Ok(Some(text)) if may_be_game(text.owner) => return self.restore(capture.saved),
-            // The clipboard is no longer the game's, so it is not Sift's to restore
-            Ok(Some(_)) => Failure::Overwritten,
-            Ok(None) => Failure::NotText,
             Err(PlatformError::Busy) if let Some(retry) = retry.next(&self.config, now) => {
                 return State::Reading {
                     capture,
@@ -349,15 +349,15 @@ impl CaptureFlow {
                     reported,
                 };
             }
+            Ok(Some(_)) => Failure::Overwritten,
+            Ok(None) => Failure::NotText,
             Err(error) => Failure::Read(error),
         };
-        let restore = !matches!(failure, Failure::Overwritten);
         if !reported {
             self.finish(capture.hotkey, CaptureOutcome::Failed(failure));
         }
-        if restore {
-            return self.restore(capture.saved);
-        }
+        // Without a read showing the game's text, the clipboard may be another
+        // application's, so it is left alone
         State::Idle
     }
 

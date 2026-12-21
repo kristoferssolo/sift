@@ -41,11 +41,12 @@ pub enum Failure {
     /// No fresh copy arrived before the deadline, such as when nothing was
     /// hovered
     Timeout,
-    /// The game's copy holds no text
+    /// The game's copy holds no text; the clipboard is left as it is
     NotText,
     /// Another application replaced the game's copy before Sift read it
     Overwritten,
-    /// The game's copy arrived but could not be read
+    /// The game's copy arrived but could not be read; the clipboard is left
+    /// as it is, since it may already be another application's
     Read(PlatformError),
 }
 

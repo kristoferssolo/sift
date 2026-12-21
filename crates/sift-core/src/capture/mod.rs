@@ -18,7 +18,8 @@
 //! application.
 //! When no fresh copy arrives in time the flow reports a timeout, then keeps
 //! watching a little longer so a late copy does not replace the user's
-//! clipboard for good.
+//! clipboard for good. The user's text only goes back over a clipboard that
+//! a read showed to hold the game's text, never over another application's.
 //!
 //! [`Clipboard`]: sift_platform_api::Clipboard
 //! [`InputInjector`]: sift_platform_api::InputInjector

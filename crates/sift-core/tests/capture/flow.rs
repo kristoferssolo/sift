@@ -219,43 +219,51 @@ fn a_copy_noticed_after_the_deadline_times_out_and_is_replaced() {
 
 #[test]
 fn a_late_game_notice_never_restores_over_a_newer_foreign_copy() {
-    let timeout = CaptureConfig::default().timeout;
-    for sequenced in [true, false] {
-        for settling in [true, false] {
-            let mut sim = sim(sequenced);
-            sim.flow.press(press(MAIN, 1), context(sequenced, true));
+    let config = CaptureConfig::default();
+    let timeout = config.timeout;
+    let flags = [true, false];
+    for (sequenced, settling, busy) in flags.into_iter().flat_map(|a| {
+        flags
+            .into_iter()
+            .flat_map(move |b| flags.map(|c| (a, b, c)))
+    }) {
+        let mut sim = sim(sequenced);
+        sim.flow.press(press(MAIN, 1), context(sequenced, true));
+        sim.drive();
+        if settling {
+            sim.now = sim.base + timeout;
+            sim.flow.handle(Input::Timer, sim.now);
             sim.drive();
-            if settling {
-                sim.now = sim.base + timeout;
-                sim.flow.handle(Input::Timer, sim.now);
-                sim.drive();
-            }
-            // Both copies land before either notification is handled
-            sim.backend.lock().game_copies(ITEM);
-            sim.backend.lock().foreign_copies(FOREIGN);
-            sim.now = sim.base + timeout + Duration::from_millis(100);
-            sim.drive();
-            while let Some(at) = sim.flow.wake_at() {
-                sim.now = sim.now.max(at);
-                sim.flow.handle(Input::Timer, sim.now);
-                sim.drive();
-            }
-            let case = format!("sequenced {sequenced}, settling {settling}");
-            assert!(
-                matches!(sim.outcome(), CaptureOutcome::Failed(Failure::Timeout)),
-                "{case}: {:?}",
-                sim.outcome()
-            );
-            let world = sim.backend.world();
-            assert_eq!(world.text.as_deref(), Some(FOREIGN), "{case}");
-            assert!(
-                !world
-                    .calls
-                    .iter()
-                    .any(|call| matches!(call, Call::Write(_)))
-            );
-            assert!(sim.flow.is_idle());
         }
+        // Both copies land before either notification is handled
+        sim.backend.lock().game_copies(ITEM);
+        sim.backend.lock().foreign_copies(FOREIGN);
+        if busy {
+            // Nor when the owner cannot be read at all
+            sim.backend.lock().busy_reads = config.attempts;
+        }
+        sim.now = sim.base + timeout + Duration::from_millis(100);
+        sim.drive();
+        while let Some(at) = sim.flow.wake_at() {
+            sim.now = sim.now.max(at);
+            sim.flow.handle(Input::Timer, sim.now);
+            sim.drive();
+        }
+        let case = format!("sequenced {sequenced}, settling {settling}, busy {busy}");
+        assert!(
+            matches!(sim.outcome(), CaptureOutcome::Failed(Failure::Timeout)),
+            "{case}: {:?}",
+            sim.outcome()
+        );
+        let world = sim.backend.world();
+        assert_eq!(world.text.as_deref(), Some(FOREIGN), "{case}");
+        assert!(
+            !world
+                .calls
+                .iter()
+                .any(|call| matches!(call, Call::Write(_)))
+        );
+        assert!(sim.flow.is_idle());
     }
 }
 
