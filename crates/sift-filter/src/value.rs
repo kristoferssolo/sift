@@ -50,4 +50,16 @@ impl Operator {
     pub const fn is_negation(self) -> bool {
         matches!(self, Self::Not | Self::NotEqual)
     }
+
+    /// Compare an item value (left) with a line value (right)
+    pub(super) fn compare<T: Ord>(self, item: &T, line: &T) -> bool {
+        match self {
+            Self::Equal | Self::Exact => item == line,
+            Self::Not | Self::NotEqual => item != line,
+            Self::Less => item < line,
+            Self::LessEqual => item <= line,
+            Self::Greater => item > line,
+            Self::GreaterEqual => item >= line,
+        }
+    }
 }
