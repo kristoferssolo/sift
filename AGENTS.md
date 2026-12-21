@@ -50,7 +50,7 @@ Sift is `MIT OR Apache-2.0`. See [ADR 0002](docs/adr/0002-clean-room-licensing.m
 
 - Prefer `just` recipes; inspect a recipe before running it. Run focused tests for the change, and `just check` before every commit you are authorized to make.
 - Use `cargo nextest run` for tests. Never use `cargo run` or a dev server as a substitute for checks.
-- Linux-only code must at least pass `cargo clippy --target x86_64-unknown-linux-gnu` (see the justfile) and the Linux CI job. Windows-only code must pass `cargo clippy --target x86_64-pc-windows-msvc` and the Windows CI job.
+- Linux-only code must at least pass `cargo clippy --target x86_64-unknown-linux-gnu` (see the justfile) and the Linux CI job. Windows-only code must pass `just clippy-windows` (Windows GNU cross-check from macOS) and the Windows CI job (MSVC).
 
 ## Commits and PRs
 
