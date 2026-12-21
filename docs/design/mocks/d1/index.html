@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sift D1 · Visual directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&amp;family=Marcellus+SC&amp;family=Alegreya+Sans+SC:wght@700&amp;family=Alegreya+Sans:ital,wght@0,400;0,700;1,400&amp;display=swap">
+<style>
+  /* Overview chrome only; each direction carries its own provisional token sheet. */
+  :root {
+    --bg: #0c0b0d;
+    --panel: #151317;
+    --rule: #2e2a31;
+    --text: #e6e0d6;
+    --dim: #a8a196;
+    --link: #e8c98a;
+    --focus: #fff3d6;
+    --gap: 24px;
+    --pad: 20px;
+    --width: 980px;
+    --size-body: 15px;
+    --size-small: 13px;
+    --size-title: 26px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: var(--size-body)/1.5 "Alegreya Sans", system-ui, sans-serif; }
+  main { max-width: var(--width); margin: 0 auto; padding: calc(var(--gap) * 2) var(--pad); display: grid; gap: var(--gap); }
+  h1 { margin: 0; font: 700 var(--size-title)/1.2 "Alegreya Sans", system-ui, sans-serif; }
+  .lede, .notes { color: var(--dim); max-width: 70ch; margin: 0; }
+  .directions { display: grid; gap: var(--gap); }
+  .direction { padding: var(--pad); background: var(--panel); border: 1px solid var(--rule); display: grid; gap: calc(var(--gap) / 2); }
+  .direction h2 { margin: 0; font-size: var(--size-title); font-weight: normal; }
+  .direction p { margin: 0; max-width: 75ch; }
+  .direction .meta { color: var(--dim); font-size: var(--size-small); }
+  .links { display: flex; flex-wrap: wrap; gap: var(--pad); }
+  a { color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ironbound h2 { font-family: "Cinzel", serif; font-weight: 700; }
+  .reliquary h2 { font-family: "Marcellus SC", serif; }
+  .facet h2 { font-family: "Alegreya Sans SC", sans-serif; font-weight: 700; }
+  .notes { font-size: var(--size-small); display: grid; gap: calc(var(--gap) / 3); }
+  .notes p { margin: 0; }
+  code { font-size: var(--size-small); color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sift D1 · Visual directions</h1>
+  </header>
+  <p class="lede">Three static directions for the overlay, each with a PoE1 and a PoE2 variant switched by <code>data-game</code> (use the toggle on each page, or open it with <code>#poe2</code>). Every page shows the same content at overlay scale: a rare-item price card with listings and a filter verdict, a panel frame at two sizes, button and toggle states, a type specimen and the rarity and mod colour table with live contrast ratios. All item, price and filter data is mock data.</p>
+
+  <section class="directions" aria-label="Directions">
+    <article class="direction ironbound">
+      <h2>Ironbound</h2>
+      <p>Forged iron plates held by rivet-studded bands, bracket corners with a gold spearhead, and a header plate with swallowtail ends and an engraved rarity tab hanging from its lower edge. The price section sits in a sunken well under a riveted bar, and the verdict is a raised strip with a slanted tier tag. Cinzel capitals carry names, headers and buttons; Alegreya carries mod text and numbers. PoE1 is blackened iron and hot gold with a heavy band; PoE2 thins the band, warms the metal to bronze over carved stone and loosens the spacing.</p>
+      <p class="meta">Fonts: Cinzel, Alegreya, Alegreya SC</p>
+      <div class="links"><a href="ironbound/index.html">Open (PoE1)</a><a href="ironbound/index.html#poe2">Open (PoE2)</a><a href="ironbound/tokens.css">Token sheet</a></div>
+    </article>
+
+    <article class="direction reliquary">
+      <h2>Reliquary</h2>
+      <p>Gilt hairlines on carved stone: a double rule with a tiled dot chain, filigree corners that overhang the frame, and a round medallion on the top edge that holds the item art. Nothing is filled that does not need to be. The name sits between tapering gilt rules under an epigraph-style rarity label, listings use dotted leaders, and the verdict closes the card as a quiet centred line. Marcellus SC sets names and labels; EB Garamond sets text, with italics for mod tags and counts. PoE1 is cold stone and brass; PoE2 is warm stone, pale gold leaf and noticeably more air.</p>
+      <p class="meta">Fonts: Marcellus SC, EB Garamond</p>
+      <div class="links"><a href="reliquary/index.html">Open (PoE1)</a><a href="reliquary/index.html#poe2">Open (PoE2)</a><a href="reliquary/tokens.css">Token sheet</a></div>
+    </article>
+
+    <article class="direction facet">
+      <h2>Facet</h2>
+      <p>Chamfered shard frames, cut large at top left and bottom right, with a faceted violet-to-cobalt rim, a hatched inner band and shard clusters at the cuts. The palette comes from the Glacier app icon, and the magpie's gold eye becomes the accent. This direction departs from the game's centred tooltip on purpose: everything is left-aligned, mod marks sit in a gutter and mod kinds are boxed tags on the right, so long mod lists and listings scan faster. Alegreya Sans SC and Alegreya Sans give a humanist sans with tabular numerals. PoE1 is blue-black slate with saturated facets; PoE2 moves to warm stone and dusk-muted facets.</p>
+      <p class="meta">Fonts: Alegreya Sans SC, Alegreya Sans</p>
+      <div class="links"><a href="facet/index.html">Open (PoE1)</a><a href="facet/index.html#poe2">Open (PoE2)</a><a href="facet/tokens.css">Token sheet</a></div>
+    </article>
+  </section>
+
+  <section class="notes" aria-label="Notes">
+    <p><strong>Tokens.</strong> Each direction's <code>tokens.css</code> is its provisional token sheet (ADR 0011), named after the planned <code>tokens.toml</code> schema, with <code>[data-game="poe1"]</code> and <code>[data-game="poe2"]</code> blocks. Component CSS takes every colour, length, font and duration from <code>var()</code>. The only literals left are zero, percentages for gradient stops and positioning, unitless shape factors (scale, rotation, chamfer ratios), SVG viewBox geometry, and media-query breakpoints, which CSS cannot read from custom properties.</p>
+    <p><strong>Fonts.</strong> All faces are SIL Open Font License families loaded from Google Fonts for these mocks only. D3 vendors the chosen faces with their licence files. Fontin is not used.</p>
+    <p><strong>Artwork.</strong> Frames, corners, plates, separators, glyphs, the item silhouette and the backdrop are original CSS and inline SVG made for Sift. No game art, screenshots, logos or icons are traced, sampled or embedded.</p>
+    <p><strong>Accessibility.</strong> Contrast ratios on each page are computed live against the panel surface composited over the brightest backdrop tone. Mod kinds carry a mark and a tag besides colour, toggles show On or Off in text, and every control has a visible focus ring.</p>
+  </section>
+</main>
+</body>
+</html>
