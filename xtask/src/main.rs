@@ -1,4 +1,5 @@
-//! Development layer tooling for validating direct workspace dependencies
+//! Development tooling: layer validation, data bundles and design token codegen
+pub mod codegen;
 pub mod data;
 use cargo_metadata::MetadataCommand;
 use color_eyre::eyre::{WrapErr, bail};
@@ -88,7 +89,9 @@ fn main() -> color_eyre::Result<()> {
         (Some("layers"), None, None) => {}
         (Some("data"), None, None) => return data::run(false),
         (Some("data"), Some("--check"), None) => return data::run(true),
-        _ => bail!("usage: cargo xtask layers | data [--check]"),
+        (Some("codegen"), None, None) => return codegen::run(false),
+        (Some("codegen"), Some("--check"), None) => return codegen::run(true),
+        _ => bail!("usage: cargo xtask layers | data [--check] | codegen [--check]"),
     }
     let rules: Rules =
         toml::from_str(include_str!("../layers.toml")).wrap_err("loading layers.toml")?;
