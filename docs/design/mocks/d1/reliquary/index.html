@@ -34,6 +34,7 @@ body {
   position: absolute; visibility: hidden;
   background-color: var(--color-surface);
   border-top: var(--border-hairline) solid var(--backdrop-peak);
+  color: var(--stone-sheen-peak);
   opacity: var(--surface-alpha);
 }
 [data-game="poe1"] [data-only="poe2"], [data-game="poe2"] [data-only="poe1"] { display: none; }
@@ -538,7 +539,7 @@ kbd { font-family: var(--type-smallcaps-family); font-size: var(--type-caption-s
   <section class="spec spec--colors" aria-labelledby="h-colors">
     <h2 class="spec__title" id="h-colors">Rarity and mod colours</h2>
     <table class="colors">
-      <caption class="visually-hidden">Contrast of each functional colour against the panel surface</caption>
+      <caption class="visually-hidden">Worst-case contrast of each functional colour against the card and panel surface</caption>
       <thead><tr><th scope="col">Token</th><th scope="col">Sample</th><th scope="col">Value</th><th scope="col">Contrast</th><th scope="col">Cue besides colour</th></tr></thead>
       <tbody>
         <tr style="--c: var(--rarity-normal)"><th scope="row">rarity-normal</th><td class="colors__sample">Normal</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label in plate</td></tr>
@@ -553,7 +554,7 @@ kbd { font-family: var(--type-smallcaps-family); font-size: var(--type-caption-s
         <tr style="--c: var(--mod-corrupted)"><th scope="row">mod-corrupted</th><td class="colors__sample"><svg class="mod__mark" aria-hidden="true"><use href="#mk-corrupted"/></svg>Corrupted</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Struck circle, word</td></tr>
       </tbody>
     </table>
-    <p class="spec__note">Ratios are computed live against <code>--color-surface</code> composited at <code>--surface-opacity</code> over the brightest backdrop tone, so they hold over the scene.</p>
+    <p class="spec__note">Ratios are the worst case, computed live: <code>--color-surface</code> composited at <code>--surface-opacity</code> over the brightest backdrop tone, then lightened by the top of <code>--stone-sheen</code>, as on the card and panel.</p>
   </section>
 
 </main>
@@ -591,7 +592,8 @@ kbd { font-family: var(--type-smallcaps-family); font-size: var(--type-caption-s
     const surface = rgba(probe.backgroundColor);
     const glow = rgba(probe.borderTopColor);
     const alpha = parseFloat(probe.opacity);
-    const worst = over(surface, alpha, glow);
+    const [sr, sg, sb, sheenAlpha = 0] = rgba(probe.color);
+    const worst = over([sr, sg, sb], sheenAlpha, over(surface, alpha, glow));
     document.querySelectorAll(".colors tbody tr").forEach((tr) => {
       const c = rgba(getComputedStyle(tr.querySelector(".colors__sample")).color);
       const r = Math.min(ratio(c, surface), ratio(c, worst));

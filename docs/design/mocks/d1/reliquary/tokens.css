@@ -117,7 +117,8 @@
 
   --elevation-overlay: 0 14px 40px #000000b3;
   --glow-accent: 0 0 14px #d4ad6240;
-  --stone-sheen: linear-gradient(180deg, #ffffff08, transparent 30%, transparent 70%, #00000040);
+  --stone-sheen-peak: #ffffff08;
+  --stone-sheen: linear-gradient(180deg, var(--stone-sheen-peak), transparent 30%, transparent 70%, #00000040);
 
   --backdrop-base: #08080b;
   --backdrop-peak: #3e3a46;
@@ -185,7 +186,8 @@
 
   --elevation-overlay: 0 16px 44px #00000099;
   --glow-accent: 0 0 16px #e8d09c40;
-  --stone-sheen: linear-gradient(180deg, #ffffff0d, transparent 35%, transparent 70%, #00000033);
+  --stone-sheen-peak: #ffffff0d;
+  --stone-sheen: linear-gradient(180deg, var(--stone-sheen-peak), transparent 35%, transparent 70%, #00000033);
 
   --backdrop-base: #110e0c;
   --backdrop-peak: #5e4a36;
