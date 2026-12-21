@@ -1,6 +1,6 @@
 //! Custom iced executor backed by the application-owned Tokio runtime
 
-use std::{cell::RefCell, future::Future, io};
+use std::{cell::RefCell, future::Future, io, marker::PhantomData, rc::Rc};
 
 use iced::Executor;
 use tokio::runtime::Handle;
@@ -15,6 +15,7 @@ thread_local! {
 #[derive(Debug)]
 pub struct RuntimeScope {
     previous: Option<Handle>,
+    _not_send: PhantomData<Rc<()>>,
 }
 
 impl Drop for RuntimeScope {
@@ -33,7 +34,10 @@ impl Drop for RuntimeScope {
 #[must_use]
 pub fn install_runtime(handle: Handle) -> RuntimeScope {
     let previous = INSTALLED_HANDLE.with(|slot| slot.borrow_mut().replace(handle));
-    RuntimeScope { previous }
+    RuntimeScope {
+        previous,
+        _not_send: PhantomData,
+    }
 }
 
 /// Iced [`Executor`] that delegates `spawn`, `enter`, and `block_on` to an existing
