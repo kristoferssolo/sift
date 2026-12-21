@@ -1,0 +1,114 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Obliterator Bow
+[ ] category weapon.bow
+[x] rarity nonunique
+[ ] item level 80.._
+[ ] quality 20.._
+[ ] sockets 3.._
+[x] Corrupted(true)
+[ ] rune.stat_1509134228 34.._ Rune <- 38% increased Physical Damage
+[ ] rune.stat_3885405204 _.._ Rune <- Bow Attacks fire an additional Arrow
+[x] implicit.stat_3398402065 -55.._ Implicit <- 50% reduced Projectile Range
+[x] explicit.stat_1509134228 135.._ Explicit <- 151(135-154)% increased Physical Damage
+[x] desecrated.stat_1940865751 27.._ Desecrated <- Adds 21(16-24) to 39(28-42) Physical Damage
+[x] explicit.stat_709508406 62.._ Explicit <- Adds 47(47-59) to 92(74-97) Fire Damage
+[x] explicit.stat_210067635 13.._ Explicit <- 15(14-16)% increased Attack Speed
+[x] explicit.stat_55876295 8.64.._ Explicit <- Leeches 9.6(9-9.9)% of Physical Damage as Life
+[ ] crafted.stat_518292764 3.1.._ Crafted <- +3.45(3.11-3.8)% to Critical Hit Chance
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "true"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "rune.stat_1509134228",
+            "value": {
+              "min": 34
+            }
+          },
+          {
+            "disabled": true,
+            "id": "rune.stat_3885405204"
+          },
+          {
+            "disabled": false,
+            "id": "implicit.stat_3398402065",
+            "value": {
+              "min": -55
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1509134228",
+            "value": {
+              "min": 135
+            }
+          },
+          {
+            "disabled": false,
+            "id": "desecrated.stat_1940865751",
+            "value": {
+              "min": 27
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_709508406",
+            "value": {
+              "min": 62
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_210067635",
+            "value": {
+              "min": 13
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_55876295",
+            "value": {
+              "min": 8.64
+            }
+          },
+          {
+            "disabled": true,
+            "id": "crafted.stat_518292764",
+            "value": {
+              "min": 3.1
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Obliterator Bow"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

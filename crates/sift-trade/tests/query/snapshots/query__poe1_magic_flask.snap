@@ -1,0 +1,80 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] category flask
+[x] rarity nonunique
+[x] item level 84.._
+[ ] quality 20.._
+[x] Corrupted(false)
+[x] explicit.stat_700317374 -55.._ Explicit <- 50% reduced Amount Recovered
+[x] explicit.stat_173226756 121.._ Explicit <- 135% increased Recovery rate
+[x] explicit.stat_2503377690 45.._ Explicit <- 50% of Recovery applied Instantly
+[x] explicit.stat_182714578 11.._ Explicit <- Grants Immunity to Bleeding for 13(12-14) seconds if used while Bleeding / Grants Immunity to Corrupted Blood for 13(12-14) seconds if used while affected by Corrupted Blood
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "ilvl": {
+            "min": 84
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "flask"
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "explicit.stat_700317374",
+            "value": {
+              "min": -55
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_173226756",
+            "value": {
+              "min": 121
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_2503377690",
+            "value": {
+              "min": 45
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_182714578",
+            "value": {
+              "min": 11
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    }
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

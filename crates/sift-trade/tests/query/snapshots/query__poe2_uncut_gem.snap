@@ -1,0 +1,23 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Uncut Skill Gem (Level 19)
+{
+  "query": {
+    "filters": {},
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Uncut Skill Gem (Level 19)"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

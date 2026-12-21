@@ -1,0 +1,87 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Waystone (Tier 14)
+[x] map tier 14..14
+[x] Corrupted(false)
+[ ] explicit.stat_95249895 18.._ Explicit <- 20(20-25)% more Monster Life
+[ ] explicit.stat_3909654181 9.._ Explicit <- Monsters have 10(10-15)% increased Attack, Cast and Movement Speed
+[ ] explicit.stat_2200661314 15.._ Explicit <- Monsters deal 17(15-19)% of Damage as Extra Chaos
+[ ] explicit.stat_1054098949 27.._ Explicit <- +31(30-34)% Monster Elemental Resistances
+[ ] explicit.stat_554690751 _.._ Explicit <- Players are periodically Cursed with Elemental Weakness
+[ ] explicit.stat_3796523155 36.._ Explicit <- 40(50-40)% less effect of Curses on Monsters
+{
+  "query": {
+    "filters": {
+      "map_filters": {
+        "filters": {
+          "map_tier": {
+            "max": 14,
+            "min": 14
+          }
+        }
+      },
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": true,
+            "id": "explicit.stat_95249895",
+            "value": {
+              "min": 18
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3909654181",
+            "value": {
+              "min": 9
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_2200661314",
+            "value": {
+              "min": 15
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_1054098949",
+            "value": {
+              "min": 27
+            }
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_554690751"
+          },
+          {
+            "disabled": true,
+            "id": "explicit.stat_3796523155",
+            "value": {
+              "min": 36
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Waystone (Tier 14)"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

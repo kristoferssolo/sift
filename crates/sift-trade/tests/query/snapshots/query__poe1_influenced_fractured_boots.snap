@@ -1,0 +1,87 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Two-Toned Boots
+[ ] category armour.boots
+[x] rarity nonunique
+[ ] item level 86.._
+[ ] links 4.._
+[ ] sockets 4.._
+[x] Corrupted(false)
+[x] Fractured(true)
+[x] implicit.stat_3441501978 12.._ Implicit <- +14(8-12)% to Fire and Lightning Resistances
+[x] implicit.stat_4262448838 10.._ Implicit <- 12% chance to avoid being Stunned
+[x] fractured.stat_2250533757 31.._ Fractured <- 35% increased Movement Speed
+[x] explicit.stat_1671376347 34.._ Explicit <- +38(36-41)% to Lightning Resistance
+[x] pseudo.pseudo_has_crusader_influence _.._ Explicit <- Has Crusader Influence
+unmatched: Nearby Enemies have -9% to Fire Resistance
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "fractured_item": {
+            "option": "true"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "implicit.stat_3441501978",
+            "value": {
+              "min": 12
+            }
+          },
+          {
+            "disabled": false,
+            "id": "implicit.stat_4262448838",
+            "value": {
+              "min": 10
+            }
+          },
+          {
+            "disabled": false,
+            "id": "fractured.stat_2250533757",
+            "value": {
+              "min": 31
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1671376347",
+            "value": {
+              "min": 34
+            }
+          },
+          {
+            "disabled": false,
+            "id": "pseudo.pseudo_has_crusader_influence"
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Two-Toned Boots"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

@@ -1,0 +1,63 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] category weapon.twomace
+[x] rarity nonunique
+[x] item level 32.._
+[x] Corrupted(false)
+[x] explicit.stat_3336890334 22.._ Explicit <- Adds 1(1-4) to 50(46-66) Lightning Damage
+[x] explicit.stat_4080418644 7.._ Explicit <- +8(5-8) to Strength
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "category": {
+            "option": "weapon.twomace"
+          },
+          "ilvl": {
+            "min": 32
+          },
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "explicit.stat_3336890334",
+            "value": {
+              "min": 22
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_4080418644",
+            "value": {
+              "min": 7
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    }
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

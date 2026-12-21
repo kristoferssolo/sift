@@ -1,0 +1,40 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Multistrike Support
+[x] gem level 20.._
+[x] quality 20.._
+[x] Corrupted(false)
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          },
+          "gem_level": {
+            "min": 20
+          },
+          "quality": {
+            "min": 20
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Multistrike Support"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

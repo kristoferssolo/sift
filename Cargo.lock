@@ -3954,11 +3954,13 @@ dependencies = [
 name = "sift-trade"
 version = "0.1.0"
 dependencies = [
+ "insta",
  "proptest",
  "serde",
  "serde_json",
  "sift-game",
  "sift-item",
+ "sift-stats",
  "thiserror 2.0.21",
 ]
 

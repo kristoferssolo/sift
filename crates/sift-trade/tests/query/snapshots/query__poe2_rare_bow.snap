@@ -1,0 +1,83 @@
+---
+source: crates/sift-trade/tests/query/main.rs
+expression: describe(& query)
+---
+[x] type Rider Bow
+[ ] category weapon.bow
+[x] rarity nonunique
+[ ] item level 80.._
+[x] Corrupted(false)
+[x] explicit.stat_3336890334 39.._ Explicit <- Adds 5(1-5) to 82(62-89) Lightning Damage
+[x] explicit.stat_709508406 28.._ Explicit <- Adds 27(20-30) to 36(31-46) Fire Damage
+[x] explicit.stat_1037193709 9.._ Explicit <- Adds 9(6-9) to 13(10-15) Cold Damage
+[x] explicit.stat_691932474 51.._ Explicit <- +57(41-60) to Accuracy Rating
+[x] explicit.stat_1263695895 13.._ Explicit <- 15% increased Light Radius
+{
+  "query": {
+    "filters": {
+      "misc_filters": {
+        "filters": {
+          "corrupted": {
+            "option": "false"
+          }
+        }
+      },
+      "type_filters": {
+        "filters": {
+          "rarity": {
+            "option": "nonunique"
+          }
+        }
+      }
+    },
+    "stats": [
+      {
+        "filters": [
+          {
+            "disabled": false,
+            "id": "explicit.stat_3336890334",
+            "value": {
+              "min": 39
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_709508406",
+            "value": {
+              "min": 28
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1037193709",
+            "value": {
+              "min": 9
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_691932474",
+            "value": {
+              "min": 51
+            }
+          },
+          {
+            "disabled": false,
+            "id": "explicit.stat_1263695895",
+            "value": {
+              "min": 13
+            }
+          }
+        ],
+        "type": "and"
+      }
+    ],
+    "status": {
+      "option": "available"
+    },
+    "type": "Rider Bow"
+  },
+  "sort": {
+    "price": "asc"
+  }
+}

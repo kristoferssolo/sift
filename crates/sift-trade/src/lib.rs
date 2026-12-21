@@ -1,8 +1,10 @@
 //! Sans-IO trade client building blocks
 //!
 //! This crate is pure and synchronous: it never touches the network or a
-//! runtime. It parses trade API responses ([`SearchResult`],
-//! [`FetchResult`]). Its rate limiter follows
+//! runtime. It builds trade searches from parsed items ([`TradeQuery`]),
+//! turns them into requests for one game's trade API ([`TradeApi`]) and
+//! parses the responses ([`SearchResult`], [`FetchResult`]). Its rate
+//! limiter follows
 //! [ADR 0008](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0008-trade-and-external-services.md):
 //! state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped
 //! to that policy; one discovery request in flight until a policy is known;
@@ -13,9 +15,7 @@
 //! use std::time::Instant;
 //!
 //! use sift_game::SystemClock;
-//! use sift_trade::{Completion, Endpoint, RateLimiter};
-//!
-//! const SEARCH: Endpoint = Endpoint::new("search");
+//! use sift_trade::{Completion, RateLimiter, SEARCH};
 //!
 //! let mut limiter = RateLimiter::new(SystemClock);
 //! let permit = limiter.acquire(&SEARCH).expect("the first request may go");
@@ -34,10 +34,12 @@
 mod error;
 mod headers;
 mod limiter;
+mod query;
 mod response;
+mod site;
 
 pub use crate::{
-    error::{HeaderError, ResponseError, RestoreError},
+    error::{BuildError, HeaderError, QueryError, ResponseError, RestoreError},
     headers::{
         Headers, Limit, LimitState, POLICY_HEADER, RETRY_AFTER_HEADER, RULES_HEADER,
         RateLimitHeaders, Rule, retry_after,
@@ -47,8 +49,13 @@ pub use crate::{
         PolicySnapshot, RateLimiter, RuleSnapshot, SNAPSHOT_VERSION, Throttle, WaitReason,
         WindowSnapshot,
     },
+    query::{
+        BuildOptions, ItemFilter, ListingStatus, Range, RarityFilter, StatFilter, Toggle,
+        Tolerance, TradeQuery,
+    },
     response::{
         ApiErrorCode, FetchResult, ItemSummary, ListedAt, Listing, ListingError, ListingId,
         Presence, Price, PriceKind, QueryId, SearchResult, Seller, check,
     },
+    site::{ApiMethod, ApiRequest, FETCH, FETCH_LIMIT, SEARCH, TradeApi, TradeHost},
 };
