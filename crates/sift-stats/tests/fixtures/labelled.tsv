@@ -51,7 +51,7 @@ poe1	implicit	Two Hand Swords	unique	-	30% increased Elemental Damage with Attac
 poe2	corruption	Body Armours	unique	-	+10% to all Elemental Resistances	enchant.stat_2901986750
 poe2	crafted	Bows	rare	-	+3.45(3.11-3.8)% to Critical Hit Chance	crafted.stat_518292764
 poe2	desecrated	Amulets	rare	-	+17(13-17)% to Fire and Chaos Resistances	desecrated.stat_378817135
-poe2	desecrated	Body Armours	rare	-	+256(226-256) to Armour	desecrated.stat_809229260
+poe2	desecrated	Body Armours	rare	-	+256(226-256) to Armour	desecrated.stat_3484657501
 poe2	desecrated	Bows	rare	-	Adds 21(16-24) to 39(28-42) Physical Damage	desecrated.stat_1940865751
 poe2	desecrated	Crossbows	rare	-	Gain 21(21-27) Mana per enemy killed	desecrated.stat_1368271171
 poe2	desecrated	Rings	rare	-	+21% to Lightning Resistance	desecrated.stat_1671376347
@@ -66,17 +66,17 @@ poe2	explicit	Belts	rare	-	+33(31-33) to Strength	explicit.stat_4080418644
 poe2	explicit	Belts	rare	-	+94(73-97) to Stun Threshold	explicit.stat_915769802
 poe2	explicit	Belts	rare	-	11(10-15)% increased Charm Effect Duration	explicit.stat_1389754388
 poe2	explicit	Belts	unique	-	All Mage's Legacies have 39(25-50)% increased effect per duplicate Mage's Legacy you have	explicit.stat_3874491706
-poe2	explicit	Body Armours	rare	-	+70(70-86) to Armour	explicit.stat_809229260
-poe2	explicit	Body Armours	rare	-	103(101-110)% increased Armour	explicit.stat_2866361420
+poe2	explicit	Body Armours	rare	-	+70(70-86) to Armour	explicit.stat_3484657501
+poe2	explicit	Body Armours	rare	-	103(101-110)% increased Armour	explicit.stat_1062208444
 poe2	explicit	Body Armours	rare	-	48(50-46)% reduced Duration of Bleeding on You	explicit.stat_1692879867
 poe2	explicit	Body Armours	rare	-	Hits against you have 44(40-50)% reduced Critical Damage Bonus	explicit.stat_3855016469
 poe2	explicit	Body Armours	unique	-	124(100-150)% increased Evasion and Energy Shield	explicit.stat_1999113824
-poe2	explicit	Bows	rare	-	+113(98-123) to Accuracy Rating	explicit.stat_803737631
+poe2	explicit	Bows	rare	-	+113(98-123) to Accuracy Rating	explicit.stat_691932474
 poe2	explicit	Bows	rare	-	+3 to Level of all Attack Skills	explicit.stat_3035140377
 poe2	explicit	Bows	rare	-	+4.4(3.81-4.4)% to Critical Hit Chance	explicit.stat_518292764
 poe2	explicit	Bows	rare	-	134(110-134)% increased Physical Damage	explicit.stat_1509134228
 poe2	explicit	Bows	rare	-	15% increased Light Radius	explicit.stat_1263695895
-poe2	explicit	Bows	rare	-	15(14-16)% increased Attack Speed	explicit.stat_681332047
+poe2	explicit	Bows	rare	-	15(14-16)% increased Attack Speed	explicit.stat_210067635
 poe2	explicit	Bows	rare	-	20(20-25)% chance to gain Onslaught on Killing Hits with this Weapon	explicit.stat_1881230714
 poe2	explicit	Bows	rare	-	Adds 27(20-30) to 36(31-46) Fire Damage	explicit.stat_709508406
 poe2	explicit	Bows	rare	-	Adds 32(26-39) to 59(44-66) Physical Damage	explicit.stat_1940865751
@@ -93,9 +93,9 @@ poe2	explicit	Foci	unique	-	+5% to Maximum Lightning Resistance	explicit.stat_10
 poe2	explicit	Foci	unique	-	40% increased Mana Regeneration Rate	explicit.stat_789117908
 poe2	explicit	Foci	unique	-	40% increased Mana Regeneration Rate while stationary	explicit.stat_3308030688
 poe2	explicit	Foci	unique	-	56(50-70)% increased Energy Shield	explicit.stat_4015621042
-poe2	explicit	Helmets	unique	-	+11(10-15) to maximum Energy Shield	explicit.stat_3489782002
+poe2	explicit	Helmets	unique	-	+11(10-15) to maximum Energy Shield	explicit.stat_4052037485
 poe2	explicit	Helmets	unique	-	+17(10-20) to Intelligence	explicit.stat_328541901
-poe2	explicit	Helmets	unique	-	+21(20-25) to Evasion Rating	explicit.stat_2144192055
+poe2	explicit	Helmets	unique	-	+21(20-25) to Evasion Rating	explicit.stat_53045048
 poe2	explicit	Helmets	unique	-	21(20-40)% increased Critical Hit Chance for Spells	explicit.stat_737908626
 poe2	explicit	Helmets	unique	-	Blood Magic	explicit.stat_2801937280
 poe2	explicit	Life Flasks	magic	-	54% increased Amount Recovered	explicit.stat_700317374
@@ -166,16 +166,16 @@ poe1	enchant	Helmets	rare	-	32% increased Arc Damage	enchant.stat_2740567252
 poe1	explicit	Utility Flasks	magic	-	40% increased Duration	explicit.stat_1256719186
 poe2	explicit	Rings	rare	-	+82 to maximum Life	explicit.stat_3299347043
 poe2	explicit	Boots	rare	-	30% increased Movement Speed	explicit.stat_2250533757
-poe2	explicit	Body Armours	rare	-	+120 to Armour	explicit.stat_809229260
+poe2	explicit	Body Armours	rare	-	+120 to Armour	explicit.stat_3484657501
 poe2	explicit	Belts	rare	-	+90 to Armour	explicit.stat_809229260
-poe2	explicit	Helmets	rare	-	80% increased Evasion Rating	explicit.stat_2106365538
-poe2	explicit	Body Armours	rare	-	+55 to maximum Energy Shield	explicit.stat_3489782002
+poe2	explicit	Helmets	rare	-	80% increased Evasion Rating	explicit.stat_124859000
+poe2	explicit	Body Armours	rare	-	+55 to maximum Energy Shield	explicit.stat_4052037485
 poe2	explicit	Amulets	rare	-	+35 to maximum Energy Shield	explicit.stat_3489782002
 poe2	explicit	One Hand Maces	rare	-	130% increased Physical Damage	explicit.stat_1509134228
 poe2	explicit	Amulets	rare	-	22% increased Global Physical Damage	explicit.stat_1310194496
 poe2	explicit	Quarterstaves	rare	-	Adds 20 to 38 Physical Damage	explicit.stat_1940865751
 poe2	explicit	Rings	rare	-	Adds 7 to 12 Physical Damage to Attacks	explicit.stat_3032590688
-poe2	explicit	Crossbows	rare	-	22% increased Attack Speed	explicit.stat_681332047
+poe2	explicit	Crossbows	rare	-	22% increased Attack Speed	explicit.stat_210067635
 poe2	explicit	Gloves	rare	-	8% increased Attack Speed	explicit.stat_681332047
 poe2	explicit	Wands	rare	-	+3 to Level of all Spell Skills	explicit.stat_124131830
 poe2	explicit	Amulets	rare	-	+2 to Level of all Minion Skills	explicit.stat_2162097452
@@ -189,7 +189,7 @@ poe2	explicit	Sceptres	rare	-	38% increased Spirit	explicit.stat_3984865854
 poe2	explicit	Daggers	rare	-	30% increased Critical Hit Chance	explicit.stat_2375316951
 poe2	explicit	Amulets	rare	-	30% increased Critical Hit Chance	explicit.stat_587431675
 poe2	explicit	Rings	rare	-	+250 to Accuracy Rating	explicit.stat_803737631
-poe2	explicit	Bows	rare	-	+250 to Accuracy Rating	explicit.stat_803737631
+poe2	explicit	Bows	rare	-	+250 to Accuracy Rating	explicit.stat_691932474
 poe2	explicit	Focus	rare	-	60% increased Spell Damage	explicit.stat_2974417149
 poe2	implicit	Rings	rare	-	+12% to Cold Resistance	implicit.stat_4220027924
 poe2	implicit	Belts	rare	-	+40 to maximum Life	implicit.stat_3299347043

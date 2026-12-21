@@ -8,8 +8,10 @@ stats = { path = "stat_translations.min.json", etag = "6b28ad03-448e78", sha256 
 
 [poe2]
 patch = "1.0.0.5.3"
-bundle = "e89f13a5a851b973720424604f3cceb071d6d9db0c96dd7641ddc96d3335181c"
+bundle = "6a5f255720034ed3135fd4ed0ec703f4d3ac3cd0f42c82ac012316318e0832ed"
 bases = { path = "poe2/base_items.min.json", etag = "6b28a650-32f3c2", sha256 = "ce60b1216172fd108eb8ac4e975b42cd05c98d5ec47be7e79cc0da44c4a627df" }
 classes = { path = "poe2/item_classes.min.json", etag = "6b28a650-23be", sha256 = "3489e833f46601879ba22d51526e878ce26d1d11d414a9687456fe38dab2fdfb" }
 mods = { path = "poe2/mods.min.json", etag = "6b28a651-92deb1", sha256 = "4ca69f94f02ea5257cf91410ebbe124638d439abb66a80a6e2cd53346adb51dc" }
 stats = { path = "poe2/stat_translations/stat_descriptions.min.json", etag = "6b28a652-369834", sha256 = "4dae260c1248a6b6c8506857bbe233811c82938ceed9e5992d436910212eb1a5" }
+# Exiled Exchange 2 (MIT): PoE2 local trade stat ids that repoe-fork drops; see docs/DATA-SOURCES.md
+local_trades = { path = "https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/a025aebee21c7cda8076186806df482bba791204/renderer/public/data/en/stats.ndjson", etag = "ca15bd3cb9f6e2200d523c862cfbebd4e61fd1cde9b51d81a90c99e4bc25ac96", sha256 = "8235fab5262ae4776603af279c0eb688ba0826d4bfc4772a456b12d55201a542" }

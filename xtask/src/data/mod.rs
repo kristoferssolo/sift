@@ -6,6 +6,10 @@ use sift_data::{Base, Condition, Description, Modifier, Roll, Source, Tables, Te
 use sift_game::Game;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
+mod local;
+
+const REPOE: &str = "https://repoe-fork.github.io/";
+
 #[derive(Deserialize)]
 struct Manifest {
     poe1: Pins,
@@ -19,9 +23,13 @@ struct Pins {
     classes: Pin,
     mods: Pin,
     stats: Pin,
+    /// Exiled Exchange 2 stat records with the local trade ids repoe-fork
+    /// lacks; only `PoE2` needs them
+    local_trades: Option<Pin>,
 }
 #[derive(Deserialize)]
 struct Pin {
+    /// Path under the repoe-fork exports, or a full `https://` URL
     path: String,
     etag: String,
     sha256: String,
@@ -32,8 +40,20 @@ fn digest(bytes: &[u8]) -> String {
 }
 
 impl Pin {
+    fn url(&self) -> String {
+        if self.path.starts_with("https://") {
+            self.path.clone()
+        } else {
+            format!("{REPOE}{}", self.path)
+        }
+    }
+
     fn fetch<T: DeserializeOwned>(&self) -> Result<T> {
-        let url = format!("https://repoe-fork.github.io/{}", self.path);
+        let url = self.url();
+        serde_json::from_slice(&self.bytes(&url)?).wrap_err_with(|| format!("reading {url}"))
+    }
+
+    fn bytes(&self, url: &str) -> Result<Vec<u8>> {
         let output = Command::new("curl")
             .args([
                 "-q",
@@ -43,7 +63,7 @@ impl Pin {
                 "--write-out",
                 concat!("\n%header", "{", "etag", "}"),
                 "--url",
-                &url,
+                url,
             ])
             .output()
             .wrap_err("starting curl")?;
@@ -67,17 +87,19 @@ impl Pin {
                 String::from_utf8_lossy(etag).trim()
             );
         }
-        serde_json::from_slice(bytes).wrap_err_with(|| format!("reading {url}"))
+        Ok(bytes.to_vec())
     }
 }
 impl Pins {
     fn sources(&self) -> Vec<Source> {
         [&self.bases, &self.classes, &self.mods, &self.stats]
+            .into_iter()
+            .chain(&self.local_trades)
             .map(|p| Source {
-                name: format!("https://repoe-fork.github.io/{}", p.path),
+                name: p.url(),
                 revision: format!("{}:{}", p.etag, p.sha256),
             })
-            .into()
+            .collect()
     }
 }
 
@@ -184,7 +206,16 @@ fn build(pins: &Pins) -> Result<Tables> {
                 .collect::<Result<_>>()?,
         });
     }
-    let descriptions = translate(&mut pool, pins.stats.fetch()?)?;
+    let mut rows: Vec<Translation> = pins.stats.fetch()?;
+    if let Some(pin) = &pins.local_trades {
+        let url = pin.url();
+        let records =
+            local::records(&pin.bytes(&url)?).wrap_err_with(|| format!("reading {url}"))?;
+        let count = local::localize(&mut rows, &records)?;
+        ensure!(count > 0, "no local trade ids to restore from {url}");
+        println!("restored local trade ids on {count} translations");
+    }
+    let descriptions = translate(&mut pool, rows)?;
     Ok(Tables {
         patch: pins.patch.clone(),
         sources: pins.sources(),
@@ -201,7 +232,7 @@ fn build(pins: &Pins) -> Result<Tables> {
 /// # Errors
 /// Returns an error on I/O failure, invalid data, pin drift or oversize bundles.
 pub fn run(check: bool) -> Result<()> {
-    let manifest: Manifest = toml::from_str(include_str!("../data.toml"))?;
+    let manifest: Manifest = toml::from_str(include_str!("../../data.toml"))?;
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/sift-data/bundles");
     let mut pending = Vec::new();
     for (game, name, pins) in [
