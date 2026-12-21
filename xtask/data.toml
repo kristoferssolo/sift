@@ -1,0 +1,15 @@
+[poe1]
+patch = "3.30.0.9.2"
+bundle = "ca9c921583dffa35e1f2e7359147e7900a1e416110e6c4a30eb8200427c12222"
+bases = { path = "base_items.min.json", etag = "6b28ad05-2f6db1", sha256 = "7b3ce845052942470013b8816097f61c1ea44a569d899eb01394fc061ecbda96" }
+classes = { path = "item_classes.min.json", etag = "6b28ad01-2ad7", sha256 = "60faea726ebe37480b7d9bba670d3c73b1af3797b46afe36ac069436b4f85477" }
+mods = { path = "mods.min.json", etag = "6b28ad03-164dedf", sha256 = "4b3d82ae34848a1b661a3c4ee8ac041bbd9ced33254b29964264feb42314985c" }
+stats = { path = "stat_translations.min.json", etag = "6b28ad03-448e78", sha256 = "069257b730a570b047c9a40341506f023687233b12b80edd0e662fd9cd61f6a6" }
+
+[poe2]
+patch = "1.0.0.5.3"
+bundle = "e89f13a5a851b973720424604f3cceb071d6d9db0c96dd7641ddc96d3335181c"
+bases = { path = "poe2/base_items.min.json", etag = "6b28a650-32f3c2", sha256 = "ce60b1216172fd108eb8ac4e975b42cd05c98d5ec47be7e79cc0da44c4a627df" }
+classes = { path = "poe2/item_classes.min.json", etag = "6b28a650-23be", sha256 = "3489e833f46601879ba22d51526e878ce26d1d11d414a9687456fe38dab2fdfb" }
+mods = { path = "poe2/mods.min.json", etag = "6b28a651-92deb1", sha256 = "4ca69f94f02ea5257cf91410ebbe124638d439abb66a80a6e2cd53346adb51dc" }
+stats = { path = "poe2/stat_translations/stat_descriptions.min.json", etag = "6b28a652-369834", sha256 = "4dae260c1248a6b6c8506857bbe233811c82938ceed9e5992d436910212eb1a5" }

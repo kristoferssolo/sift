@@ -8,6 +8,10 @@ layer = 0
 layer = 2
 external = ["etcetera", "serde", "serde_json", "sqlx", "tempfile", "thiserror", "tokio", "toml"]
 
+[sift-data]
+layer = 1
+external = ["postcard", "serde", "thiserror", "zstd"]
+
 [sift-core]
 layer = 3
 external = ["tokio"]
@@ -44,4 +48,4 @@ external = ["clap", "color-eyre", "tokio"]
 # Development tooling sits above all runtime layers
 [xtask]
 layer = 7
-external = ["cargo_metadata", "serde", "toml"]
+external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "serde", "toml"]

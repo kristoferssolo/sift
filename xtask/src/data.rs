@@ -1,0 +1,310 @@
+//! Rebuild from pinned exports with curl. Verification stays offline.
+use color_eyre::eyre::{ContextCompat, Result, WrapErr, ensure};
+use serde::{Deserialize, de::DeserializeOwned};
+use sha2::{Digest, Sha256};
+use sift_data::{Base, Condition, Description, Modifier, Roll, Source, Tables, Text, Trade};
+use sift_game::Game;
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
+
+#[derive(Deserialize)]
+struct Manifest {
+    poe1: Pins,
+    poe2: Pins,
+}
+#[derive(Deserialize)]
+struct Pins {
+    patch: String,
+    bundle: String,
+    bases: Pin,
+    classes: Pin,
+    mods: Pin,
+    stats: Pin,
+}
+#[derive(Deserialize)]
+struct Pin {
+    path: String,
+    etag: String,
+    sha256: String,
+}
+
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+impl Pin {
+    fn fetch<T: DeserializeOwned>(&self) -> Result<T> {
+        let url = format!("https://repoe-fork.github.io/{}", self.path);
+        let output = Command::new("curl")
+            .args([
+                "-q",
+                "-fsS",
+                "--max-time",
+                "120",
+                "--write-out",
+                concat!("\n%header", "{", "etag", "}"),
+                "--url",
+                &url,
+            ])
+            .output()
+            .wrap_err("starting curl")?;
+        ensure!(
+            output.status.success(),
+            "fetching {url}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let pos = output
+            .stdout
+            .iter()
+            .rposition(|b| *b == b'\n')
+            .ok_or_else(|| color_eyre::eyre::eyre!("missing ETag for {url}"))?;
+        let (bytes, etag) = output.stdout.split_at(pos);
+        ensure!(
+            etag == format!("\n\"{}\"", self.etag).as_bytes() && digest(bytes) == self.sha256,
+            "source changed: {url}"
+        );
+        serde_json::from_slice(bytes).wrap_err_with(|| format!("reading {url}"))
+    }
+}
+impl Pins {
+    fn sources(&self) -> Vec<Source> {
+        [&self.bases, &self.classes, &self.mods, &self.stats]
+            .map(|p| Source {
+                name: format!("https://repoe-fork.github.io/{}", p.path),
+                revision: format!("{}:{}", p.etag, p.sha256),
+            })
+            .into()
+    }
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+}
+#[derive(Deserialize)]
+struct Item {
+    name: String,
+    item_class: String,
+}
+#[derive(Deserialize)]
+struct Mod {
+    name: String,
+    generation_type: String,
+    required_level: u32,
+    stats: Vec<Stat>,
+}
+#[derive(Deserialize)]
+struct Stat {
+    id: String,
+}
+#[derive(Deserialize)]
+struct Translation {
+    ids: Vec<String>,
+    #[serde(rename = "English", default)]
+    english: Vec<Line>,
+    #[serde(default)]
+    trade_stats: Vec<TradeStat>,
+}
+#[derive(Deserialize)]
+struct Line {
+    string: String,
+    condition: Vec<Condition>,
+    format: Vec<String>,
+    index_handlers: Vec<Vec<String>>,
+}
+#[derive(Deserialize)]
+struct TradeStat {
+    id: String,
+    text: String,
+}
+
+#[derive(Default)]
+struct Pool {
+    strings: Vec<String>,
+    ids: BTreeMap<String, Text>,
+}
+impl Pool {
+    fn intern(&mut self, value: &str) -> Result<Text> {
+        if let Some(id) = self.ids.get(value) {
+            return Ok(*id);
+        }
+        let id = Text(u32::try_from(self.strings.len())?);
+        self.strings.push(value.into());
+        self.ids.insert(value.into(), id);
+        Ok(id)
+    }
+}
+
+fn build(pins: &Pins) -> Result<Tables> {
+    let mut pool = Pool::default();
+    let mut classes = Vec::new();
+    let mut indices = BTreeMap::new();
+    for (id, class) in pins.classes.fetch::<BTreeMap<String, Named>>()? {
+        // Some released classes, including PoE2 Meta Skill Gem, have no display name.
+        let name = if class.name.trim().is_empty() {
+            &id
+        } else {
+            &class.name
+        };
+        let text = pool.intern(name)?;
+        indices.insert(id, u32::try_from(classes.len())?);
+        classes.push(text);
+    }
+    let mut bases = Vec::new();
+    for (id, item) in pins.bases.fetch::<BTreeMap<String, Item>>()? {
+        if item.name.trim().is_empty() {
+            continue;
+        }
+        let &class = indices
+            .get(&item.item_class)
+            .wrap_err_with(|| format!("unknown class for {id}"))?;
+        bases.push(Base {
+            id: pool.intern(&id)?,
+            name: pool.intern(&item.name)?,
+            class,
+        });
+    }
+    let mut modifiers = Vec::new();
+    for (id, m) in pins.mods.fetch::<BTreeMap<String, Mod>>()? {
+        modifiers.push(Modifier {
+            id: pool.intern(&id)?,
+            name: (!m.name.trim().is_empty())
+                .then(|| pool.intern(&m.name))
+                .transpose()?,
+            generation_type: pool.intern(&m.generation_type)?,
+            level: m.required_level,
+            stats: m
+                .stats
+                .iter()
+                .map(|s| pool.intern(&s.id))
+                .collect::<Result<_>>()?,
+        });
+    }
+    let descriptions = translate(&mut pool, pins.stats.fetch()?)?;
+    Ok(Tables {
+        patch: pins.patch.clone(),
+        sources: pins.sources(),
+        strings: pool.strings,
+        classes,
+        bases,
+        modifiers,
+        descriptions,
+    })
+}
+
+/// Verify committed bundles offline or rebuild both from pinned exports.
+///
+/// # Errors
+/// Returns an error on I/O failure, invalid data, pin drift or oversize bundles.
+pub fn run(check: bool) -> Result<()> {
+    let manifest: Manifest = toml::from_str(include_str!("../data.toml"))?;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/sift-data/bundles");
+    let mut pending = Vec::new();
+    for (game, name, pins) in [
+        (Game::Poe1, "poe1", manifest.poe1),
+        (Game::Poe2, "poe2", manifest.poe2),
+    ] {
+        let path = dir.join(format!("{name}.zst"));
+        let bytes = if check {
+            fs::read(&path)?
+        } else {
+            build(&pins)?.encode(game)?
+        };
+        let hash = digest(&bytes);
+        println!("{name}: {} bytes, sha256 {hash}", bytes.len());
+        ensure!(bytes.len() <= 3 * 1024 * 1024, "{name} exceeds 3 MiB");
+        let tables = Tables::load(game, &bytes)?;
+        ensure!(
+            tables.patch == pins.patch && tables.sources == pins.sources(),
+            "{name} provenance mismatch"
+        );
+        if check {
+            ensure!(hash == pins.bundle, "{name} checksum mismatch");
+        } else {
+            pending.push((path, bytes));
+        }
+    }
+    for (path, bytes) in pending {
+        fs::write(path, bytes)?;
+    }
+    Ok(())
+}
+
+fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>> {
+    let mut descriptions = Vec::new();
+    for row in rows {
+        for line in row.english {
+            if line.string.trim().is_empty() {
+                continue;
+            }
+            let count = row.ids.len();
+            ensure!(
+                line.condition.len() == count
+                    && line.format.len() == count
+                    && line.index_handlers.len() == count,
+                "inconsistent translation metadata for {}",
+                line.string
+            );
+            descriptions.push(Description {
+                template: pool.intern(&line.string)?,
+                stats: row
+                    .ids
+                    .iter()
+                    .zip(line.condition)
+                    .zip(line.format)
+                    .zip(line.index_handlers)
+                    .map(|(((id, condition), format), handlers)| {
+                        Ok(Roll {
+                            id: pool.intern(id)?,
+                            condition,
+                            format: pool.intern(&format)?,
+                            handlers: handlers
+                                .iter()
+                                .map(|h| pool.intern(h))
+                                .collect::<Result<_>>()?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+                trades: row
+                    .trade_stats
+                    .iter()
+                    .map(|t| {
+                        Ok(Trade {
+                            id: pool.intern(&t.id)?,
+                            text: pool.intern(&t.text)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+            });
+        }
+    }
+    Ok(descriptions)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translation_preserves_signed_variants() {
+        let rows = serde_json::from_str(r##"[{"ids":["precision"],"English":[
+            {"string":"{0}% increased precision","condition":[{"min":1}],"format":["+#"],"index_handlers":[[]]},
+            {"string":"{0}% reduced precision","condition":[{"max":-1}],"format":["#"],"index_handlers":[["negate"]]}
+        ],"trade_stats":[{"id":"trade.1","text":"#% increased precision"}]}]"##).unwrap();
+        let mut tables = sift_data::baseline(Game::Poe1).unwrap();
+        let mut pool = Pool {
+            strings: tables.strings,
+            ..Pool::default()
+        };
+        tables.descriptions = translate(&mut pool, rows).unwrap();
+        tables.strings = pool.strings;
+        let bytes = tables.encode(Game::Poe1).unwrap();
+        let decoded = Tables::load(Game::Poe1, &bytes).unwrap();
+        let up = &decoded.descriptions[0].stats[0];
+        let down = &decoded.descriptions[1].stats[0];
+        assert_eq!(up.condition.min, Some(1));
+        assert_eq!(decoded.text(up.format), Some("+#"));
+        assert_eq!(up.handlers, Vec::<Text>::new());
+        assert_eq!(down.condition.max, Some(-1));
+        assert_eq!(decoded.text(down.handlers[0]), Some("negate"));
+    }
+}
