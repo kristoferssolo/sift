@@ -149,7 +149,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | Decision | Owner | Needed by |
 | --- | --- | --- |
-| Visual direction and fonts | user | D2 |
+| Visual direction and fonts: resolved 2026-12-21, Reliquary with Marcellus SC and EB Garamond ([design record](design/README.md)) | user | D2 |
 | Trade login mechanism (webview window or pasted session id) | coordinator, with user review | B4 |
 | Windows code signing route (Azure eligibility depends on country; SignPath needs a public repo) | user | B13 |
 | Confirm making the repository public after F1 and F2 | user | after F2 |
@@ -184,3 +184,4 @@ Repository visibility: the user chose to make the repository public after M0's w
 - 2026-12-21: Review round 1 fixes: listed intra-layer edges, enforcement split between `xtask layers` and cargo-deny wrappers, per-policy rate limits, new S1 storage foundation task, I2 depends on P5 and P6, provisional D1 tokens and D4 after D2, overlay hidden rather than destroyed while the game runs.
 - 2026-12-21: F1 merged (#2). `main` protected by a ruleset with rebase merges only. Routine implementation moved to Astra. Started D1, F2, A1, S1, Q1 and Q3; reserved D5 for the brand assets and app icon.
 - 2026-12-21: Feature PRs switch to squash merges with Conventional Commit PR titles; rebase merges stay allowed for coordinator PRs.
+- 2026-12-21: D1 resolved: the user selected the Reliquary visual direction; its token sheet is the D2 input.
