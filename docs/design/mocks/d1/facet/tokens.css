@@ -1,0 +1,210 @@
+/*
+ * Sift D1 provisional token sheet: Facet.
+ * Names follow the planned tokens.toml schema (R09 section 2.4). D2 turns the
+ * selected sheet into tokens.toml; until then this file is the only place a
+ * literal colour, length, font or duration may appear for this direction.
+ * The facet hues echo the Glacier app icon (assets/icons/sift.svg).
+ */
+:root {
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-xxl: 24px;
+
+  --radius-none: 0;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --border-hairline: 1px;
+
+  --rarity-normal: #c8c8c8;
+  --rarity-magic: #8888ff;
+  --rarity-rare: #ffff77;
+  --rarity-unique: #af6025;
+  --rarity-gem: #1aa29b;
+  --rarity-currency: #aa9e82;
+  --mod-explicit: #8888ff;
+  --mod-implicit: #8888ff;
+  --mod-augmented: #8888ff;
+  --mod-crafted: #b8daf1;
+  --mod-fractured: #a29160;
+  --mod-enchant: #b8daf1;
+  --mod-corrupted: #ee5a52;
+
+  --motion-instant: 0ms;
+  --motion-fast: 90ms;
+  --motion-base: 160ms;
+  --motion-slow: 280ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --type-display-family: "Alegreya Sans SC", "Alegreya Sans", system-ui, sans-serif;
+  --type-heading-family: "Alegreya Sans SC", "Alegreya Sans", system-ui, sans-serif;
+  --type-smallcaps-family: "Alegreya Sans SC", system-ui, sans-serif;
+  --type-body-family: "Alegreya Sans", system-ui, sans-serif;
+  --type-numeric-family: "Alegreya Sans", system-ui, sans-serif;
+
+  --layout-gutter: 32px;
+  --layout-gap: 32px;
+  --layout-col: 400px;
+  --card-width: 380px;
+  --panel-lg-width: 352px;
+  --panel-sm-width: 232px;
+  --icon-sm: 12px;
+  --icon-md: 14px;
+  --icon-baseline: -0.1em;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --chrome-tracking: 0.16em;
+  --states-head: 64px;
+  --art-size: 40px;
+  --gutter-mark: 16px;
+  --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .35 0 0 0 .4 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-game="poe1"] {
+  /* Blue-black slate, violet and cobalt facets, the magpie's gold eye as accent */
+  --color-surface: #0d0c13;
+  --color-surface-raised: #17152a;
+  --color-surface-sunken: #07060b;
+  --color-frame: #2b2552;
+  --color-frame-highlight: #a184ff;
+  --color-frame-shadow: #030207;
+  --color-text: #ede4d8;
+  --color-text-dim: #a9a3b9;
+  --color-text-disabled: #625d72;
+  --color-accent: #f6ad00;
+  --color-accent-strong: #fcc534;
+  --color-on-accent: #1b1100;
+  --color-positive: #7fd19a;
+  --color-negative: #ee5a52;
+  --color-warning: #f6ad00;
+  --color-focus: #f5eadd;
+  --surface-alpha: 0.93;
+  --surface-opacity: 93%;
+  --facet-1: #5d00d4;
+  --facet-2: #0149e5;
+  --facet-3: #9d02dc;
+  --facet-4: #1d09ae;
+  --facet-5: #3e0069;
+
+  --chamfer: 18px;
+  --chamfer-sm: 8px;
+  --border-frame: 3px;
+  --frame-tick: 6px;
+  --frame-band: 3px;
+
+  --type-caption-size: 11px;
+  --type-label-size: 12px;
+  --type-body-size: 13px;
+  --type-title-size: 16px;
+  --type-display-size: 20px;
+  --type-display-weight: 700;
+  --type-heading-weight: 700;
+  --type-display-tracking: 0.02em;
+  --type-label-tracking: 0.06em;
+  --type-line-tight: 1.1;
+  --type-line-body: 1.3;
+
+  --density-pad-x: 12px;
+  --density-pad-y: 8px;
+  --density-row-gap: 1px;
+  --density-section-gap: 6px;
+  --control-height: 28px;
+  --control-pad-x: 14px;
+  --toggle-width: 40px;
+  --toggle-height: 16px;
+
+  --elevation-filter: drop-shadow(0 10px 22px #000000cc);
+  --glow-accent: 0 0 12px #f6ad0059;
+  --rarity-wash: 16%;
+
+  --backdrop-base: #050409;
+  --backdrop-peak: #2a2356;
+  --backdrop-image:
+    var(--texture-grain),
+    radial-gradient(50% 45% at 80% 18%, #2a1d6a80, transparent 70%),
+    radial-gradient(45% 40% at 15% 85%, #0d2a5c66, transparent 70%),
+    linear-gradient(160deg, transparent 58%, #100e1d 59%, #08070d 85%),
+    radial-gradient(120% 90% at 50% 35%, #12101e, #050409 75%);
+  --chrome-bar: #08070ee6;
+  --chrome-rule: #2b2552;
+  --chrome-label: #a9a3b9;
+}
+
+[data-game="poe2"] {
+  /* Warm dark stone, dusk-muted facets, softer gold */
+  --color-surface: #1a1714;
+  --color-surface-raised: #26211d;
+  --color-surface-sunken: #110f0d;
+  --color-frame: #4a3f52;
+  --color-frame-highlight: #c3a9e0;
+  --color-frame-shadow: #0a0807;
+  --color-text: #efe7da;
+  --color-text-dim: #b4aa9c;
+  --color-text-disabled: #6f675d;
+  --color-accent: #f0bf5a;
+  --color-accent-strong: #f8d488;
+  --color-on-accent: #201505;
+  --color-positive: #8fd3a4;
+  --color-negative: #f26a5f;
+  --color-warning: #f0bf5a;
+  --color-focus: #fff4e0;
+  --surface-alpha: 0.9;
+  --surface-opacity: 90%;
+  --rarity-gem: #74cabf;
+  --mod-corrupted: #f26a5f;
+  --facet-1: #7656b8;
+  --facet-2: #4f6fb0;
+  --facet-3: #a07aae;
+  --facet-4: #4a3f86;
+  --facet-5: #5a4568;
+
+  --chamfer: 20px;
+  --chamfer-sm: 9px;
+  --border-frame: 2px;
+  --frame-tick: 8px;
+  --frame-band: 3px;
+
+  --type-caption-size: 12px;
+  --type-label-size: 13px;
+  --type-body-size: 14px;
+  --type-title-size: 18px;
+  --type-display-size: 23px;
+  --type-display-weight: 500;
+  --type-heading-weight: 500;
+  --type-display-tracking: 0.03em;
+  --type-label-tracking: 0.08em;
+  --type-line-tight: 1.15;
+  --type-line-body: 1.38;
+
+  --density-pad-x: 16px;
+  --density-pad-y: 12px;
+  --density-row-gap: 2px;
+  --density-section-gap: 10px;
+  --control-height: 32px;
+  --control-pad-x: 18px;
+  --toggle-width: 44px;
+  --toggle-height: 18px;
+
+  --elevation-filter: drop-shadow(0 12px 26px #000000a6);
+  --glow-accent: 0 0 14px #f0bf5a4d;
+  --rarity-wash: 12%;
+
+  --backdrop-base: #0e0c0b;
+  --backdrop-peak: #4a3c4c;
+  --backdrop-image:
+    var(--texture-grain),
+    radial-gradient(50% 45% at 78% 16%, #4a3a5a80, transparent 70%),
+    radial-gradient(45% 40% at 18% 84%, #5a3c2266, transparent 70%),
+    linear-gradient(160deg, transparent 58%, #1d1916 59%, #110f0d 85%),
+    radial-gradient(120% 90% at 50% 35%, #211c19, #0e0c0b 75%);
+  --chrome-bar: #13110fe6;
+  --chrome-rule: #4a3f52;
+  --chrome-label: #b4aa9c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root, [data-game] { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
+}
