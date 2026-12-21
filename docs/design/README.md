@@ -5,44 +5,28 @@ Approved static mocks and the visual decisions behind them. See [ADR 0011](../ad
 | Path | What it is |
 | --- | --- |
 | [`tokens.css`](tokens.css) | CSS custom properties generated from [`crates/sift-theme/tokens.toml`](../../crates/sift-theme/tokens.toml) (D2); every new mock links it |
-| [`mocks/d1/reliquary/index.html`](mocks/d1/reliquary/index.html) | Selected visual direction (D1), PoE1 and PoE2 variants |
-| [`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) | Provisional token sheet for the selected direction, kept as the D1 record |
+| [`mocks/core-loop-list/index.html`](mocks/core-loop-list/index.html) | Selected visual direction and core-loop layout (List, D4), PoE1 and PoE2, with its provisional token sheet; see its [README](mocks/core-loop-list/README.md) |
 | [`mocks/glacier.html`](mocks/glacier.html) | Approved app icon rendering (D5) |
 
-## D1 visual direction
+## Visual direction
 
-**Selected: Reliquary**, chosen by the user on 2026-12-21 with no requested changes.
+**Selected: List**, chosen by the user on 2026-12-21 as both the visual direction and the core-loop layout (D4). It replaces Reliquary, the D1 selection ([ADR 0011](../adr/0011-design-system.md)).
 
-Gilt hairlines on carved stone: a double rule with a tiled dot chain, filigree corners that overhang the frame, and a round medallion on the top edge for the item art. The layout is open and centred. The name sits between tapering gilt rules under a small-caps rarity label, listings use dotted leaders, and the filter verdict closes the card as a quiet line. PoE1 is cold stone and brass; PoE2 is warm stone, pale gold leaf and more space.
+A flat, calm, blue-grey panel with no ornament. The card shows a small loot-filter verdict beside the item name, the mods inline with checkboxes and editable min and max bounds, then four listings with price, item level and age. Every control the price check needs is on the card, so reaching a mod takes no extra click. PoE1 is neutral grey and PoE2 blue-grey; the layout and type are the same for both. The card narrows to phone width, and text meets WCAG AA contrast on the panel.
 
-Fonts: [Marcellus SC](https://fonts.google.com/specimen/Marcellus+SC) for names, headers and labels, [EB Garamond](https://fonts.google.com/specimen/EB+Garamond) for text and numerals, italics included. Both are SIL Open Font License families. Only the mock loads them, from Google Fonts; D3 vendors the chosen faces with their licence files. Fontin is never used, and the mock contains no Grinding Gear Games assets.
+Font: [Source Sans 3](https://github.com/adobe-fonts/source-sans) Regular and Bold, under the SIL Open Font License 1.1. The mock embeds both faces; D6 vendors them with their licence file. Fontin is never used, and the mock contains no Grinding Gear Games assets.
 
-Open the mock in a browser and use the PoE 1 / PoE 2 toggle, or append `#poe2` to the address. All item, price and filter data in it is mock data.
+The mock's `<style>` block opens with a provisional token sheet in the key names and scopes of the generated [`tokens.css`](tokens.css). D6 copies its values into `tokens.toml` for both games. All item, price and filter data in the mock is simulated.
 
-### Alternatives considered
+### Earlier directions
 
-They remain in the history of the D1 pull request branch.
-
-- **Ironbound:** forged iron plates with rivet-studded bands, bracket corners and swallowtail header plates; Cinzel with Alegreya.
-- **Facet:** cut-corner shard frames with a violet-to-cobalt rim from the app icon, in a left-aligned layout; Alegreya Sans SC with Alegreya Sans.
-
-### Provisional token sheet
-
-[`mocks/d1/reliquary/tokens.css`](mocks/d1/reliquary/tokens.css) is the provisional token sheet that D2 formalizes into `tokens.toml` ([ADR 0011](../adr/0011-design-system.md)). It uses the planned schema names (`--color-*`, `--rarity-*`, `--mod-*`, `--space-*`, `--radius-*`, `--type-*`, `--motion-*`, plus frame, density and control sizes), with shared values in `:root` and per-game palettes, type sizes and density in `[data-game="poe1"]` and `[data-game="poe2"]`. Component CSS in the mock takes every colour, length, font and duration from these properties. The only literals are zero, percentages for gradient stops and positioning, unitless shape factors, SVG viewBox geometry and media-query breakpoints.
-
-### Inputs for D2
-
-- **Worst-case surface.** Card and panel text sits on `--color-surface` at `--surface-opacity` over the backdrop, lightened at the top by `--stone-sheen`. The worst case composites the surface over the brightest backdrop tone (`--backdrop-peak`) and adds the sheen's top stop (`--stone-sheen-peak`); the mock's colour table computes the same value live. All ratios below are against that surface.
-- **Unique rarity colour.** The game value `#AF6025` (R09) reaches 3.7:1 on PoE1 and 3.0:1 on PoE2 (4.0 and 3.5:1 without the sheen). Both pass WCAG AA only for large text, so a unique name at 16 px falls short. The earlier candidate `#C0703A` is not enough either: 4.6:1 on PoE1, 3.8:1 on PoE2 (4.4:1 without the sheen). D2 must pick a unique colour that passes AA (4.5:1) on the worst-case surface of both games; this record does not pick it.
-- **Corrupted red.** The mock lifts it above the game's red: `#E85A50` on PoE1 (5.0:1) and `#F26A5F` on PoE2 (4.7:1), both AA on the worst-case surface.
-- **Narrow AA margins.** On PoE2, `--rarity-magic` and `--mod-explicit` (`#8888FF`) reach 4.7:1 and `--mod-fractured` (`#A29160`) 4.5:1. They pass, but D2 should keep them in its contrast check.
-- **iced gaps the direction relies on** (R09 section 2.5): iced 0.14 has no letter-spacing or font-feature control, so letter-spaced small caps need the planned `SpacedText` workaround and tabular numerals need a face whose default figures are tabular or cosmic-text features; the medallion overlapping the frame needs `stack` plus floating placement; the radial gradients (medallion, gem toggle, confidence dots) and per-rarity tints on separators and caps become pre-rendered images.
+The first D1 round ([#11](https://github.com/kristoferssolo/sift/pull/11)) selected **Reliquary**: gilt hairlines on carved stone, filigree corners, a medallion for the item art and dotted listing leaders, set in Marcellus SC and EB Garamond. D2 and D3 below were built on it. The user later rejected Reliquary and every earlier core-loop layout, and selected List. The Reliquary mock stays in Git history; its alternatives, Ironbound and Facet, remain in the history of the D1 pull request branch.
 
 ## D2 design tokens
 
 [`crates/sift-theme/tokens.toml`](../../crates/sift-theme/tokens.toml) is the single token source. `cargo xtask codegen` writes the `sift-theme` Rust constants and [`tokens.css`](tokens.css); `cargo xtask codegen --check` (part of `just check`) and a freshness test fail on drift. A `sift-theme` test checks every text colour against WCAG AA on each game's worst-case surface.
 
-Changes from the provisional Reliquary sheet:
+The current values still come from the provisional Reliquary sheet; D6 replaces them with the List values. Changes made from that sheet:
 
 - **Unique rarity:** `#D78641`, the game's hue lifted to 6.1:1 on PoE1 and 5.0:1 on PoE2.
 - **PoE2 negative:** `#F26A5F`, the PoE2 corrupted red, because `#F06358` reaches only 4.46:1. PoE1 already uses its corrupted red for negative.
@@ -50,11 +34,11 @@ Changes from the provisional Reliquary sheet:
 - **Renamed:** `--sep-*` is `--separator-*`, `--stone-sheen-peak` is `--surface-sheen-peak`, and `--surface-opacity` is dropped in favour of `--surface-alpha`.
 - **Left out:** mock page chrome (`--chrome-*`, `--layout-*`, `--states-head`, `--backdrop-image`, `--texture-grain`, the `--stone-sheen` gradient) stays local to the mocks that need it. `--backdrop-base` and `--backdrop-peak` remain because the contrast check uses the peak.
 
-The D1 mock keeps its provisional sheet as the record of the selection; it was not switched to the generated file because it also depends on the page-chrome properties above.
+The List mock keeps its provisional sheet as the record of the selection until D6 moves its values into `tokens.toml`.
 
 ## D3 widget foundation
 
-`sift-widgets` draws the Reliquary frame from theme tokens and one texture atlas. `cargo run --example gallery -p sift-widgets` shows every primitive for both games at 1.0, 1.25, 1.5 and 2.0 times the window scale.
+`sift-widgets` draws the Reliquary frame from theme tokens and one texture atlas. The List direction drops this ornament from the default look: D6 removes the primitives it no longer uses or makes them optional, swaps the fonts for Source Sans 3 and updates the gallery. `cargo run --example gallery -p sift-widgets` shows every primitive for both games at 1.0, 1.25, 1.5 and 2.0 times the window scale.
 
 - **Atlas.** The ornaments in [`assets/ornaments`](../../assets/ornaments) are original SVGs that reuse the mock's corner, dot chain and separator geometry. `cargo xtask atlas` rasterizes them at 2x into `crates/sift-widgets/src/atlas/atlas.png` and its sprite table; `cargo xtask atlas --check` (part of `just check`) fails on drift beyond a tolerance of 2 per channel, which absorbs rasterizer differences between CPUs. Each sprite stores two coverage inks, highlight and base, that the shader tints from `frame-*` tokens, so the games differ only in tokens and their edge tile.
 - **Frame.** Corners overhang the frame by `frame-corner-overhang` and are mirrored from one sprite. Edges tile the per-game dot chain from the centre outwards, like the mock's `background-position: center`. Every tile edge snaps to a device pixel and continues from the previous tile's snapped end, which a geometry test checks for gaps and overlaps at each scale.

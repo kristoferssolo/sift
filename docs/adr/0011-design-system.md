@@ -1,6 +1,6 @@
 # 0011. Design system, tokens and assets
 
-- Status: Accepted
+- Status: Accepted, amended 2026-12-21 (List direction replaces Reliquary)
 - Date: 2026-12-21
 - Deciders: coordinator, user (visual selection)
 
@@ -26,11 +26,30 @@ The UI should feel like a native extension of Path of Exile with original artwor
 - Mock approval gates every substantial UI change; approved mocks live in `docs/design/mocks/`.
 - Small set of custom shaders to maintain across wgpu upgrades.
 
+## Amendment: List replaces Reliquary (2026-12-21)
+
+D1 selected Reliquary, an ornamental direction with gilt frames, Marcellus SC and EB Garamond, and D2 and D3 built tokens and widgets for it. The user then rejected it, along with every earlier core-loop layout, and selected **List** as both the visual direction and the core-loop layout ([mock](../design/mocks/core-loop-list/index.html), [design record](../design/README.md)).
+
+Decision:
+
+- The default look is a flat, calm, non-ornamental panel: blue-grey surfaces, hairline rules and no frame art. Calm, minimal and convenient wins over a native-to-the-game look; mods are inline on the card, so reaching one takes no extra click.
+- The UI font is Source Sans 3 (SIL Open Font License 1.1) for every role.
+- PoE1 and PoE2 still differ only in tokens.
+- Where this amendment conflicts with the Decision section above, the amendment applies. The ornamental items there (textured 9-slice panels, ornamental borders, glows and noise, small-caps text, the texture atlas and the font candidates) no longer describe the default look.
+
+Consequences:
+
+- Token values change. `tokens.toml` takes the List mock's provisional token sheet for both games; the token schema, codegen, freshness check and WCAG AA contrast tests stay.
+- The 9-slice frame, glow and atlas ornament from D3 is no longer part of the default look. Primitives the List look does not use are removed or made optional.
+- The bundled fonts change: Source Sans 3 replaces Marcellus SC and EB Garamond, with the licence files and third-party notices updated.
+- D6 carries out these changes; until it lands, the code still renders Reliquary.
+
 ## Alternatives considered
 
 - `Theme::custom` with iced's six-color palette: cannot express frames, rarity colors or per-game identities.
 - `build.rs` token generation: invisible in review and slower builds; committed output is reviewable.
 - Bundling Fontin: license forbids redistribution.
+- Keeping Reliquary as the default with List as an option: two looks double the token and widget surface, and the user rejected the ornamental style.
 
 ## References
 

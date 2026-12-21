@@ -5,7 +5,7 @@ Sift is a native Rust overlay for Path of Exile 1 and 2. This document describes
 ## Goals
 
 - **Surpass Scalpel** in accuracy, reliability, performance, aesthetics and extensibility, without inheriting its architecture. Scalpel is AGPL-3.0 and a behavior reference only ([ADR 0002](adr/0002-clean-room-licensing.md)).
-- **Feel native to Path of Exile:** original textured artwork, game-inspired typography, distinct PoE1 and PoE2 identities ([ADR 0011](adr/0011-design-system.md)).
+- **Calm and convenient:** a flat, minimal panel in Source Sans 3 with original artwork only, every price check control on the card, and PoE1 and PoE2 told apart by tokens ([ADR 0011](adr/0011-design-system.md)).
 - **Cost nothing while idle:** zero windows and effectively zero CPU while the game is closed; no redraws while static ([ADR 0013](adr/0013-performance-budgets.md)).
 - **First-class Linux and Windows,** macOS-compatible architecture, GNOME out of scope.
 - **Long-lived:** enforced crate boundaries, explicit platform capabilities, a phased plugin API.
@@ -92,7 +92,7 @@ Rules, enforced by `cargo xtask layers` (internal edges and each workspace crate
 
 Contracts in `sift-platform-api` ([ADR 0006](adr/0006-platform-abstraction.md)):
 
-- `GameWindowTracker` emits `Attached`, `Moved`, `Focus`, `Fullscreen` and `Detached` events with an explicit `Placement` (`Exact`, `OutputOnly`, `Unknown`) and opaque `GameWindowId` and `OutputId`.
+- `GameWindowTracker` emits six `WindowEvent`s: `Attached`, `Moved`, `Focus`, `Minimized`, `Fullscreen` and `Detached`, with an explicit `Placement` (`Exact`, `OutputOnly`, `Unknown`) and opaque `GameWindowId` and `OutputId`. `Attached`, the window-found event, carries the matched window title rather than a `Game`: layer-0 crates cannot depend on each other, so `sift-platform-api` cannot name `sift-game`'s type, and `sift-core` maps the title to a game with `Game::from_str`.
 - `Clipboard` reads text with an optional sequence number and writes text. `HotkeyService` delivers game-scoped actions. `InputInjector` accepts a closed `Injection` set and refuses unless the game is focused. `ScreenCapture` returns a frame or a typed `CaptureFailure`.
 - `Capabilities` states what the active backend supports (click-through, tracking, unfocused clipboard, injection, hotkey mode). Features degrade from capabilities, never from backend names.
 - Adapters are synchronous and push into a non-blocking `EventSink`. `sift-core` owns retries, timeouts, staleness and debouncing.
@@ -116,8 +116,9 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - `sift-ui` exposes `view(state, surface)`, the current `SurfaceSpec` list and an `InteractiveRegions` operation. It never imports `iced::window` or shell crates.
 - Default layout is one overlay surface on the game's output with panels positioned relative to the game rectangle; panels have their own z-order and hit testing.
 - Keyboard focus is taken only on explicit interaction and released back to the game on dismissal.
-- Design tokens come from `tokens.toml`, generated into `sift-theme` and CSS for mocks. `SiftTheme` provides semantic classes per widget catalog; PoE1 and PoE2 differ only in tokens and assets.
-- Custom wgpu primitives cover 9-slice frames, glows and noise; a cosmic-text based text widget covers tracking, small caps and shadows.
+- The visual direction is List ([mock](design/mocks/core-loop-list/index.html)): a flat, calm blue-grey panel without ornament, set in Source Sans 3, with mods inline and editable on the price card ([ADR 0011](adr/0011-design-system.md)).
+- Design tokens come from `tokens.toml`, generated into `sift-theme` and CSS for mocks. `SiftTheme` provides semantic classes per widget catalog; PoE1 and PoE2 differ only in tokens.
+- `sift-widgets` bundles the fonts and owns the custom primitives. The 9-slice frame, glow and texture atlas built in D3 for the earlier Reliquary direction are not part of the default look; D6 removes the ones List does not use or makes them optional.
 
 ## Domain model
 
