@@ -45,6 +45,9 @@ pub(super) struct Trade {
     pub group: Group,
     pub id: Text,
     pub text: Text,
+    /// Variant of the description that renders the trade text, which fixes
+    /// the sign the trade site expects
+    pub variant: Option<u32>,
 }
 
 /// Value rule of one stat in a variant
@@ -123,6 +126,7 @@ impl StatIndex {
         for description in &tables.descriptions {
             builder.add(&tables, description);
         }
+        builder.link_trades(&tables);
         let Builder {
             keys,
             variants,
@@ -268,6 +272,7 @@ impl Builder {
                 group: Group::of(tables.text(trade.id).unwrap_or_default()),
                 id: trade.id,
                 text: trade.text,
+                variant: None,
             })
             .collect();
         trade_ids::prune(&mut trades, |trade| {
@@ -302,6 +307,30 @@ impl Builder {
             rolled,
         });
         Some(row)
+    }
+
+    /// Point each trade at the variant of its own description whose key
+    /// equals the trade text with `#` read as a number
+    fn link_trades(&mut self, tables: &Tables) {
+        let (mut key, mut numbers) = (String::new(), Vec::new());
+        for (row, description) in self.descriptions.iter_mut().enumerate() {
+            let row = u32::try_from(row).ok();
+            for trade in &mut description.trades {
+                let Some(text) = tables.text(trade.text) else {
+                    continue;
+                };
+                let text = text.strip_suffix(" (Local)").unwrap_or(text);
+                key::line(&text.replace('#', "1"), &mut key, &mut numbers);
+                trade.variant = self.keys.get(key.as_str()).and_then(|rows| {
+                    rows.iter().copied().find(|variant| {
+                        usize::try_from(*variant)
+                            .ok()
+                            .and_then(|i| self.variants.get(i))
+                            .is_some_and(|v| Some(v.description) == row)
+                    })
+                });
+            }
+        }
     }
 
     /// Record affix names and the kinds of modifiers that roll each stat

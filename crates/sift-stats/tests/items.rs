@@ -4,8 +4,8 @@
 use std::{fs, path::Path};
 
 use sift_game::Game;
-use sift_item::{Language, parse};
-use sift_stats::{ItemStat, StatIndex};
+use sift_item::{Language, Roll, parse};
+use sift_stats::{Context, ItemStat, StatIndex};
 
 fn fixture(game: Game, name: &str) -> String {
     let dir = match game {
@@ -96,4 +96,38 @@ fn most_corpus_lines_match() {
     println!("corpus: {matched}/{total} stat lines matched");
     // The rest are option stats, data the bundle lacks and invented lines
     assert!(rate > 0.85, "corpus match rate fell to {rate:.3}");
+}
+
+#[test]
+fn rolls_carry_the_sign_of_the_trade_text() {
+    let poe1 = StatIndex::baseline(Game::Poe1).unwrap();
+    let gloves = Context::new(Game::Poe1).with_class("Gloves");
+    let attack_speed = poe1
+        .match_line("10(8-12)% reduced Attack Speed", &gloves)
+        .unwrap();
+    assert_eq!(attack_speed.trade_text, "#% increased Attack Speed");
+    assert_eq!(
+        attack_speed.rolls,
+        [Roll {
+            value: -10.0,
+            min: Some(-12.0),
+            max: Some(-8.0)
+        }]
+    );
+
+    let poe2 = StatIndex::baseline(Game::Poe2).unwrap();
+    let flask = Context::new(Game::Poe2).with_class("Life Flasks");
+    let charges = poe2
+        .match_line("22(20-25)% reduced Flask Charges used", &flask)
+        .unwrap();
+    assert_eq!(charges.trade_id, "explicit.stat_644456512");
+    assert_eq!(charges.trade_text, "#% reduced Flask Charges used");
+    assert_eq!(
+        charges.rolls,
+        [Roll {
+            value: 22.0,
+            min: Some(20.0),
+            max: Some(25.0)
+        }]
+    );
 }

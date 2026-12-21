@@ -8,8 +8,9 @@ use crate::{
     group::Group,
     matcher::{
         class::ClassKind,
-        index::{Rolled, Rule, StatIndex, Trade, Variant},
+        index::{Rolled, StatIndex, Trade, Variant},
         key::Slot,
+        rolls::{conditions_hold, stat_rolls},
     },
 };
 
@@ -20,8 +21,9 @@ pub struct StatMatch<'i> {
     pub trade_id: &'i str,
     /// Trade stat text, such as `+# to maximum Life`
     pub trade_text: &'i str,
-    /// One roll per stat value in stat order; `reduced` style wording is
-    /// negated so the value reads against the trade text
+    /// One roll per stat value in stat order, signed as the trade text shows
+    /// it: `12% reduced` reads as `-12` against `#% increased` and as `12`
+    /// against `#% reduced`
     pub rolls: Vec<Roll>,
 }
 
@@ -119,15 +121,21 @@ impl StatIndex {
             .collect();
         trades.sort_unstable_by_key(|trade| trade.id.0);
         trades.dedup_by_key(|trade| trade.id);
-        let (Some(variant), [trade]) = (candidates.first(), trades.as_slice()) else {
+        let (Some(first), [trade]) = (candidates.first(), trades.as_slice()) else {
             return Err(Unmatched::Ambiguous(
                 trades.iter().map(|trade| self.text(trade.id)).collect(),
             ));
         };
+        let target = trade.variant.and_then(|row| self.variant(row));
+        // Signs only carry over within one description
+        let shown = target
+            .and_then(|t| candidates.iter().find(|v| v.description == t.description))
+            .unwrap_or(first);
+        let target = target.filter(|t| t.description == shown.description);
         Ok(StatMatch {
             trade_id: self.text(trade.id),
             trade_text: self.text(trade.text),
-            rolls: stat_rolls(variant, numbers),
+            rolls: stat_rolls(shown, target, numbers),
         })
     }
 }
@@ -156,65 +164,6 @@ fn literals_agree(slots: &[Slot], numbers: &[Roll]) -> bool {
             Slot::Literal(value) => (value - number.value).abs() < 1e-9,
             Slot::Stat { .. } => true,
         })
-}
-
-/// Rolls in stat order, signs turned to read against the trade text
-fn stat_rolls(variant: &Variant, numbers: &[Roll]) -> Vec<Roll> {
-    let mut rolls: Vec<(usize, Roll)> = variant
-        .slots
-        .iter()
-        .zip(numbers)
-        .filter_map(|(slot, roll)| match slot {
-            Slot::Literal(_) => None,
-            Slot::Stat { index, negative } => {
-                let negate = variant.rules.get(*index).is_some_and(|r| r.negate);
-                Some((*index, flip(*roll, *negative != negate)))
-            }
-        })
-        .collect();
-    rolls.sort_by_key(|(index, _)| *index);
-    rolls.dedup_by_key(|(index, _)| *index);
-    rolls.into_iter().map(|(_, roll)| roll).collect()
-}
-
-fn flip(roll: Roll, negate: bool) -> Roll {
-    if !negate {
-        return roll;
-    }
-    Roll {
-        value: -roll.value,
-        min: roll.max.map(|max| -max),
-        max: roll.min.map(|min| -min),
-    }
-}
-
-/// Every stat value shown in the line meets its variant condition
-fn conditions_hold(variant: &Variant, numbers: &[Roll]) -> bool {
-    variant
-        .slots
-        .iter()
-        .zip(numbers)
-        .all(|(slot, roll)| match slot {
-            Slot::Literal(_) => true,
-            Slot::Stat { index, negative } => variant
-                .rules
-                .get(*index)
-                .is_none_or(|rule| holds(rule, flip(*roll, *negative != rule.negate).value)),
-        })
-}
-
-fn holds(rule: &Rule, value: f64) -> bool {
-    if rule.rescaled {
-        return true;
-    }
-    let bound = |bound: i64| i32::try_from(bound).ok().map(f64::from);
-    let (Some(min), Some(max)) = (
-        rule.min.map_or(Some(f64::NEG_INFINITY), bound),
-        rule.max.map_or(Some(f64::INFINITY), bound),
-    ) else {
-        return true;
-    };
-    (min..=max).contains(&value) != rule.outside
 }
 
 #[cfg(test)]
@@ -262,11 +211,12 @@ mod tests {
                     handlers: handler.iter().map(|h| self.text(h)).collect(),
                 })
                 .collect();
+            let text = self.text(&template.replace("{0}", "#").replace("{1}", "#"));
             let trades = trades
                 .iter()
                 .map(|id| DataTrade {
                     id: self.text(id),
-                    text: self.text(template),
+                    text,
                 })
                 .collect();
             let template = self.text(template);
@@ -275,6 +225,15 @@ mod tests {
                 template,
                 trades,
             });
+            self
+        }
+
+        /// Give the trades of the last description another text
+        fn traded_as(mut self, text: &str) -> Self {
+            let text = self.text(text);
+            if let Some(last) = self.descriptions.last_mut() {
+                last.trades.iter_mut().for_each(|trade| trade.text = text);
+            }
             self
         }
 
@@ -318,6 +277,7 @@ mod tests {
                 &[("local_attack_speed_+%", None, Some(-1), Some("negate"))],
                 &["explicit.stat_1"],
             )
+            .traded_as("#% increased Attack Speed")
             .describe(
                 "{0}% increased Attack Speed",
                 &[("attack_speed_+%", Some(1), None, None)],
@@ -396,6 +356,41 @@ mod tests {
                 value: -10.0,
                 min: Some(-12.0),
                 max: Some(-8.0)
+            }]
+        );
+    }
+
+    #[test]
+    fn rolls_follow_the_trade_text_sign() {
+        let index = Synthetic::default()
+            .describe(
+                "{0}% reduced Flask Charges used",
+                &[("flask_charges_used_+%", None, Some(-1), Some("negate"))],
+                &["explicit.stat_6"],
+            )
+            .describe(
+                "{0}% increased Flask Charges used",
+                &[("flask_charges_used_+%", Some(1), None, None)],
+                &["explicit.stat_6"],
+            )
+            .traded_as("#% reduced Flask Charges used")
+            .index(Game::Poe2);
+        let context = Context::new(Game::Poe2);
+        let rolls = |line| index.match_line(line, &context).unwrap().rolls;
+        assert_eq!(
+            rolls("22(20-25)% reduced Flask Charges used"),
+            [Roll {
+                value: 22.0,
+                min: Some(20.0),
+                max: Some(25.0)
+            }]
+        );
+        assert_eq!(
+            rolls("5% increased Flask Charges used"),
+            [Roll {
+                value: -5.0,
+                min: None,
+                max: None
             }]
         );
     }
