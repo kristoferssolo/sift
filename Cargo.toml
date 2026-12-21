@@ -45,6 +45,8 @@ dhat = "0.3"
 libc = "0.2"
 insta = { version = "1.49", default-features = false }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 [workspace.lints.rust]
 unreachable_pub = "deny"

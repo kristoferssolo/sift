@@ -1,0 +1,31 @@
+{
+  "interactions": [
+    {
+      "request": { "method": "POST", "url": "https://www.pathofexile.com/api/trade/search/Standard" },
+      "response": {
+        "status": 200,
+        "headers": [
+          ["Content-Type", "application/json"],
+          ["X-Rate-Limit-Policy", "trade-search-request-limit"],
+          ["X-Rate-Limit-Rules", "Ip"],
+          ["X-Rate-Limit-Ip", "8:10:60"],
+          ["X-Rate-Limit-Ip-State", "1:10:0"]
+        ],
+        "body": "{\"id\":\"synthetic\",\"complexity\":4,\"result\":[\"a1\",\"b2\"],\"total\":2}"
+      }
+    },
+    {
+      "request": { "method": "GET", "url": "https://www.pathofexile.com/api/trade/fetch/a1,b2?query=synthetic" },
+      "response": {
+        "status": 429,
+        "headers": [
+          ["X-Rate-Limit-Policy", "trade-fetch-request-limit"],
+          ["X-Rate-Limit-Rules", "Ip"],
+          ["X-Rate-Limit-Ip", "12:4:60"],
+          ["X-Rate-Limit-Ip-State", "13:4:60"],
+          ["Retry-After", "60"]
+        ]
+      }
+    }
+  ]
+}

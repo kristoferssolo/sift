@@ -4,7 +4,7 @@ Every external data source Sift reads, bundles or calls is registered here befor
 
 | Source | Use | License or terms | Attribution | Limits and identification | Status |
 | --- | --- | --- | --- | --- | --- |
-| GGG trade API (`pathofexile.com/api/trade`, `/api/trade2`, `pathofexile2.com`) | Listing search and fetch, stat and static data | Undocumented; GGG terms. Used as Scalpel, APT and EE2 do ([ADR 0008](adr/0008-trade-and-external-services.md)) | Not required | Honor `X-Rate-Limit-*` per endpoint; cookie-less by default; `Sift/<version>` User-Agent | planned (A4, A5) |
+| GGG trade API (`pathofexile.com/api/trade`, `/api/trade2`, `pathofexile2.com`) | Listing search and fetch, stat and static data | Undocumented; GGG terms. Used as Scalpel, APT and EE2 do ([ADR 0008](adr/0008-trade-and-external-services.md)) | Not required | Honor `X-Rate-Limit-*` per policy; cookie-less by default; `Sift/<version>` User-Agent | planned (A4, A5) |
 | GGG Currency Exchange API | Currency prices | GGG developer documentation; access requirements to confirm in A6 | Credit GGG | Per GGG docs | planned (A6) |
 | GGG image CDN (`web.poecdn.com`) | Item, map and card art at runtime | GGG-owned; never bundled, cached locally | Credit GGG | Cache aggressively | planned (U1) |
 | poe.ninja | Item and currency prices | Site terms; credit required | "Prices by poe.ninja" | At most one refresh per 10 minutes per category | planned (A6) |
