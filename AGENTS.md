@@ -39,7 +39,7 @@ Sift is `MIT OR Apache-2.0`. See [ADR 0002](docs/adr/0002-clean-room-licensing.m
 - Strict Clippy (pedantic and nursery) is denied workspace-wide. Fix the code instead of adding `allow`; any `allow` needs a comment with the specific reason.
 - Follow the `idiomatic-rust` skill. Keep files under 500 lines, unit tests in a `tests` submodule, integration tests in the crate's `tests/`.
 - Macros are welcome where they remove real repetition. Prefer declarative `macro_rules!` when it is enough. Procedural macros (function-like, derive or attribute) live in a dedicated `proc-macro = true` crate built on `unsynn`, `quote` and `proc-macro2`; never `syn`. `cargo xtask layers` enforces this through the per-crate `external` allowlists.
-- Dependency requirements in Cargo.toml use major.minor ("0.minor" for 0.x crates), never a patch version or an = pin; Cargo.lock pins exact versions.
+- Dependency requirements in Cargo.toml use major.minor ("0.minor" for 0.x crates), never a patch version or an = pin; Cargo.lock pins exact versions. New and bumped dependencies take their latest release; an older version needs a comment on its line with the reason.
 - Performance-sensitive code follows the budgets in `docs/ARCHITECTURE.md`; claims of improvement need measurements.
 
 ## UI work
