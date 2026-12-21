@@ -16,7 +16,7 @@ Statuses: `Proposed` (decided in principle, waiting on a named proof of concept 
 | [0008](0008-trade-and-external-services.md) | Trade API and external service policy | Accepted |
 | [0009](0009-runtime-and-persistence.md) | Runtime, persistence and settings | Accepted, database access superseded by [0014](0014-sqlx-for-sqlite.md) |
 | [0010](0010-plugins.md) | Phased plugin strategy | Accepted |
-| [0011](0011-design-system.md) | Design system, tokens and assets | Accepted |
+| [0011](0011-design-system.md) | Design system, tokens and assets | Accepted, amended for the List direction |
 | [0012](0012-verification-model.md) | Verification model and live gates | Accepted |
 | [0013](0013-performance-budgets.md) | Performance budgets and process lifecycle | Accepted |
 | [0014](0014-sqlx-for-sqlite.md) | SQLx for SQLite | Accepted |
