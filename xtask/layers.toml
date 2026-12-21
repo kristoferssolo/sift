@@ -28,6 +28,11 @@ layer = 1
 peers = ["sift-item", "sift-stats"]
 external = ["insta", "proptest", "serde", "serde_json", "thiserror"]
 
+[sift-pricing]
+layer = 1
+peers = ["sift-data"]
+external = ["insta", "proptest", "serde", "serde_json", "thiserror"]
+
 [sift-net]
 layer = 2
 external = ["reqwest", "rustls", "serde", "serde_json", "thiserror", "tokio"]

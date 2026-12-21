@@ -3902,6 +3902,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sift-pricing"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sift-data",
+ "sift-game",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sift-shell"
 version = "0.1.0"
 

@@ -1,0 +1,27 @@
+---
+source: crates/sift-pricing/tests/sources/ninja.rs
+expression: summary(&book)
+---
+game: Poe2
+league: Conquerors of Wraeclast
+base: Divine Orb
+
+rates:
+  Architect's Orb: 1.08
+  Chaos Orb: 0.03889
+  Divine Orb: 1
+  Exalted Orb: 0.003366
+  Mirror of Kalandra: 1860
+  Orb of Alchemy: 0.004089
+  Orb of Annulment: 0.3858
+  Vaal Orb: 0.01554
+
+lines:
+  [Currency] Orb of Alchemy = 0.004089 (change Some(-53.32), volume Some(416.6))
+  [Currency] Exalted Orb = 0.003366 (change Some(-48.08), volume Some(17378.0))
+  [Currency] Chaos Orb = 0.03889 (change Some(-2.29), volume Some(258531.0))
+  [Currency] Divine Orb = 1 (change Some(2.3), volume Some(258531.0))
+  [Currency] Orb of Annulment = 0.3858 (change Some(159.7), volume Some(15289.0))
+  [Currency] Architect's Orb = 1.08 (change Some(438.2), volume Some(1731.0))
+  [Currency] Mirror of Kalandra = 1860 (change Some(230.4), volume Some(40308.0))
+  [Currency] Vaal Orb = 0.01554 (change Some(168.8), volume Some(1432.0))

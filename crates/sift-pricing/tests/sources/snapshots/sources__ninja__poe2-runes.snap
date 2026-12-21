@@ -1,0 +1,22 @@
+---
+source: crates/sift-pricing/tests/sources/ninja.rs
+expression: summary(&other)
+---
+game: Poe2
+league: Conquerors of Wraeclast
+base: Divine Orb
+
+rates:
+  Chaos Orb: 0.038895371450797356
+  Divine Orb: 1
+  Exalted Orb: 0.0033658700774150114
+
+lines:
+  [Runes] Adept Rune = 0.02398 (change Some(221.7), volume Some(0.7035))
+  [Runes] Aldur's Legacy = 104.1 (change Some(426.3), volume Some(22823.0))
+  [Runes] Ancient Rune of Animosity = 0.003366 (change Some(0.0), volume Some(0.003927))
+  [Runes] Ancient Rune of Blades = 0.004568 (change Some(-29.75), volume Some(0.01066))
+  [Runes] Ancient Rune of Control = 0.003029 (change Some(30.91), volume Some(0.005049))
+  [Runes] Ancient Rune of Decay = 0.004979 (change Some(-14.11), volume Some(0.03983))
+  [Runes] Ancient Rune of Detonation = 0.003366 (change Some(-50.0), volume Some(0.00561))
+  [Runes] Ancient Rune of Discovery = 0.005429 (change Some(46.63), volume Some(0.02805))

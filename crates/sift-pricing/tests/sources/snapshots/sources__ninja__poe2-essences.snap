@@ -1,0 +1,22 @@
+---
+source: crates/sift-pricing/tests/sources/ninja.rs
+expression: summary(&other)
+---
+game: Poe2
+league: Conquerors of Wraeclast
+base: Divine Orb
+
+rates:
+  Chaos Orb: 0.038895371450797356
+  Divine Orb: 1
+  Exalted Orb: 0.0033658700774150114
+
+lines:
+  [Essences] Essence of Delirium = 0.07126 (change Some(64.16), volume Some(12.1))
+  [Essences] Essence of Electricity = 0.02942 (change Some(665.4), volume Some(0.2844))
+  [Essences] Essence of Enhancement = 0.01336 (change Some(81.89), volume Some(0.6771))
+  [Essences] Essence of Flames = 0.03889 (change Some(60.0), volume Some(0.2982))
+  [Essences] Essence of Insulation = 0.009916 (change Some(0.02), volume Some(0.428))
+  [Essences] Essence of Ruin = 0.01781 (change Some(24.66), volume Some(0.3265))
+  [Essences] Essence of Sorcery = 0.02474 (change Some(498.8), volume Some(0.3876))
+  [Essences] Essence of the Breach = 0.1489 (change Some(-53.67), volume Some(131.2))
