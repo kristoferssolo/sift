@@ -52,6 +52,10 @@ insta = { version = "1.49", default-features = false }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+sift-diag = { path = "crates/sift-diag" }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry", "std", "tracing-log"] }
+tracing-appender = "0.2"
 
 [workspace.lints.rust]
 unreachable_pub = "deny"
