@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en" data-game="poe1" data-direction="reliquary">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sift D1 · Reliquary</title>
+<!-- Fonts: OFL faces from Google Fonts (Marcellus SC, EB Garamond). Never Fontin. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus+SC&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* Page chrome shared by every D1 direction. Values come from tokens.css only. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--color-text);
+  background: var(--backdrop-image);
+  background-color: var(--backdrop-base);
+  background-attachment: fixed;
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  line-height: var(--type-line-body);
+  -webkit-font-smoothing: antialiased;
+}
+.defs { position: absolute; }
+.visually-hidden {
+  position: absolute; width: var(--border-hairline); height: var(--border-hairline);
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.surface-probe {
+  position: absolute; visibility: hidden;
+  background-color: var(--color-surface);
+  border-top: var(--border-hairline) solid var(--backdrop-peak);
+  opacity: var(--surface-alpha);
+}
+[data-game="poe1"] [data-only="poe2"], [data-game="poe2"] [data-only="poe1"] { display: none; }
+.num { font-family: var(--type-numeric-family); font-variant-numeric: lining-nums tabular-nums; }
+svg { overflow: visible; }
+
+/* Toolbar: mock tooling, not part of the design */
+.bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg) var(--space-xxl);
+  padding: var(--space-lg) var(--layout-gutter);
+  background: var(--chrome-bar);
+  border-bottom: var(--border-hairline) solid var(--chrome-rule);
+  font-family: var(--type-body-family);
+}
+.bar__back { color: var(--color-text-dim); font-size: var(--type-caption-size); }
+.bar__back:focus-visible, .bar__games button:focus-visible { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+.bar__title { flex: 1 1 auto; min-width: 0; }
+.bar h1 { margin: 0; font-family: var(--type-display-family); font-weight: var(--type-display-weight); font-size: var(--type-title-size); letter-spacing: var(--type-display-tracking); color: var(--color-accent); }
+.bar__title p { margin: 0; color: var(--color-text-dim); font-size: var(--type-caption-size); }
+.bar__games { display: inline-flex; border: var(--border-hairline) solid var(--chrome-rule); }
+.bar__games button {
+  font: inherit; font-size: var(--type-caption-size); color: var(--color-text-dim);
+  background: transparent; border: 0; padding: var(--space-xs) var(--space-lg); cursor: pointer;
+}
+.bar__games button[aria-pressed="true"] { color: var(--color-surface); background: var(--color-accent); }
+.bar__note { margin: 0; color: var(--color-text-dim); font-size: var(--type-caption-size); }
+
+/* Stage */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(var(--card-width), max-content) repeat(auto-fit, minmax(var(--layout-col), 1fr));
+  align-items: start;
+  gap: var(--layout-gap);
+  padding: var(--layout-gap) var(--layout-gutter);
+}
+.spec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; max-width: 100%; }
+.states, .colors { max-width: 100%; overflow-x: auto; }
+.states { padding: calc(var(--focus-width) + var(--focus-offset)); }
+.colors { display: block; }
+.spec--card { grid-row: span 3; }
+.spec__title {
+  margin: 0; font-family: var(--type-body-family); font-weight: normal;
+  font-size: var(--type-caption-size); letter-spacing: var(--chrome-tracking);
+  text-transform: uppercase; color: var(--chrome-label);
+}
+.spec__note { margin: 0; max-width: var(--card-width); color: var(--color-text-dim); font-size: var(--type-caption-size); }
+.spec__note code { font-size: var(--type-caption-size); color: var(--color-text); }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .spec--card { grid-row: auto; }
+}
+@media (max-width: 600px) { .stage, .bar { padding-inline: var(--space-xl); } }
+
+/* Specimen layouts shared by every direction (styling comes from tokens) */
+.states { display: grid; grid-template-columns: var(--states-head) repeat(4, max-content); gap: var(--space-md) var(--space-lg); align-items: center; }
+.states__row { display: contents; }
+.states__row--head span, .states__row [role="rowheader"] { font-family: var(--type-smallcaps-family); font-size: var(--type-caption-size); letter-spacing: var(--type-label-tracking); color: var(--chrome-label); }
+
+/* Typography specimen */
+.type { margin: 0; display: grid; gap: var(--space-md); }
+.type__row { display: grid; gap: var(--space-xxs); }
+.type__row dt { font-size: var(--type-caption-size); color: var(--chrome-label); }
+.type__meta { margin-left: var(--space-sm); color: var(--color-text-dim); }
+.type__row dd { margin: 0; }
+.t-display { font-family: var(--type-display-family); font-weight: var(--type-display-weight); font-size: var(--type-display-size); letter-spacing: var(--type-display-tracking); color: var(--rarity-rare); }
+.t-title { font-family: var(--type-heading-family); font-weight: var(--type-heading-weight); font-size: var(--type-title-size); letter-spacing: var(--type-display-tracking); color: var(--color-accent); }
+.t-label { font-family: var(--type-smallcaps-family); font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking); color: var(--color-text-dim); }
+.t-body { font-size: var(--type-body-size); color: var(--mod-explicit); }
+.t-caption { font-size: var(--type-caption-size); color: var(--color-text-dim); }
+.t-num { display: grid; justify-items: end; width: max-content; font-family: var(--type-numeric-family); font-variant-numeric: lining-nums tabular-nums; font-size: var(--type-body-size); }
+
+/* Colour table */
+.colors { border-collapse: collapse; font-size: var(--type-caption-size); }
+.colors th, .colors td { padding: var(--space-xxs) var(--space-md) var(--space-xxs) 0; text-align: left; vertical-align: middle; }
+.colors thead th { font-family: var(--type-smallcaps-family); font-weight: normal; letter-spacing: var(--type-label-tracking); color: var(--chrome-label); border-bottom: var(--border-hairline) solid var(--color-frame); }
+.colors tbody th { white-space: nowrap; font-weight: normal; color: var(--color-text-dim); }
+.colors__sample { color: var(--c); font-size: var(--type-body-size); white-space: nowrap; }
+.colors__sample::before { content: ""; display: inline-block; width: var(--icon-sm); height: var(--icon-sm); margin-right: var(--space-sm); vertical-align: var(--icon-baseline); background: var(--c); box-shadow: 0 0 0 var(--border-hairline) var(--color-frame-shadow); }
+.colors__sample .mod__mark { margin-right: var(--space-xxs); }
+.colors td:last-child { color: var(--color-text-dim); }
+.colors__hex, .colors__ratio { color: var(--color-text); white-space: nowrap; }
+
+/* Reliquary: gilt hairlines on carved stone, filigree corners, open centred layout. */
+
+/* Frame: double gilt rule with a tiled dot chain; filigree corners overhang the edge */
+.card, .panel { position: relative; isolation: isolate; }
+.frame { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.frame__edge { position: absolute; --edge-start: calc(var(--frame-corner) + var(--frame-corner-overhang)); }
+.frame__edge--t, .frame__edge--b { left: var(--edge-start); right: var(--edge-start); height: calc(var(--frame-inset) + var(--border-hairline)); }
+.frame__edge--l, .frame__edge--r { top: var(--edge-start); bottom: var(--edge-start); width: calc(var(--frame-inset) + var(--border-hairline)); }
+.frame__edge--t { top: 0; }
+.frame__edge--b { bottom: 0; rotate: 180deg; }
+.frame__edge--l { left: 0; }
+.frame__edge--r { right: 0; rotate: 180deg; }
+.frame__edge--t, .frame__edge--b {
+  background:
+    linear-gradient(var(--color-frame-highlight), var(--color-frame-highlight)) top / 100% var(--border-hairline) no-repeat,
+    linear-gradient(var(--color-frame), var(--color-frame)) bottom / 100% var(--border-hairline) no-repeat,
+    radial-gradient(circle, var(--color-frame) var(--frame-dot), transparent calc(var(--frame-dot) + var(--border-hairline))) center / var(--frame-dot-gap) 100% repeat-x;
+}
+.frame__edge--l, .frame__edge--r {
+  background:
+    linear-gradient(var(--color-frame-highlight), var(--color-frame-highlight)) left / var(--border-hairline) 100% no-repeat,
+    linear-gradient(var(--color-frame), var(--color-frame)) right / var(--border-hairline) 100% no-repeat,
+    radial-gradient(circle, var(--color-frame) var(--frame-dot), transparent calc(var(--frame-dot) + var(--border-hairline))) center / 100% var(--frame-dot-gap) repeat-y;
+}
+.frame__corner { position: absolute; width: var(--frame-corner); height: var(--frame-corner); }
+.frame__corner svg { display: block; width: 100%; height: 100%; }
+.frame__corner--tl { top: var(--frame-corner-overhang); left: var(--frame-corner-overhang); }
+.frame__corner--tr { top: var(--frame-corner-overhang); right: var(--frame-corner-overhang); transform: scaleX(-1); }
+.frame__corner--bl { bottom: var(--frame-corner-overhang); left: var(--frame-corner-overhang); transform: scaleY(-1); }
+.frame__corner--br { bottom: var(--frame-corner-overhang); right: var(--frame-corner-overhang); transform: scale(-1); }
+.g-line { fill: none; stroke: var(--color-frame-highlight); stroke-width: var(--border-hairline); vector-effect: non-scaling-stroke; }
+.g-dim { stroke: var(--color-frame); }
+.g-fill { fill: var(--color-frame-highlight); }
+
+/* Card */
+.card {
+  width: var(--card-width);
+  max-width: 100%;
+  margin-top: calc(var(--medallion-size) / 2);
+  padding: calc(var(--frame-inset) + var(--space-xs));
+  background: var(--stone-sheen), color-mix(in srgb, var(--color-surface) var(--surface-opacity), transparent);
+  box-shadow: var(--elevation-overlay);
+  --rarity: var(--rarity-normal);
+}
+.card:has(.plate[data-rarity="rare"]) { --rarity: var(--rarity-rare); }
+.card:has(.plate[data-rarity="unique"]) { --rarity: var(--rarity-unique); }
+
+/* Header: epigraph label, name between tapering gilt rules, medallion art slot on the frame */
+.plate {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: "rar rar rar" "capl text capr";
+  align-items: center; column-gap: var(--space-sm);
+  padding: calc(var(--medallion-size) / 2 + var(--space-xs)) var(--space-xs) var(--space-sm);
+  text-align: center;
+}
+.plate__art {
+  position: absolute; z-index: 3; left: 50%; top: 0;
+  translate: -50% -50%;
+  width: var(--medallion-size); height: var(--medallion-size);
+  padding: var(--space-sm);
+  border-radius: var(--radius-round);
+  color: var(--color-text-disabled);
+  background: radial-gradient(circle at 50% 35%, var(--color-surface-raised), var(--color-surface-sunken));
+  box-shadow: 0 0 0 var(--border-hairline) var(--color-frame-highlight), 0 0 0 calc(var(--frame-inset) - var(--border-hairline)) var(--color-surface), 0 0 0 var(--frame-inset) var(--color-frame);
+}
+.plate__art svg { display: block; width: 100%; height: 100%; }
+.plate__rarity {
+  grid-area: rar; margin-bottom: var(--space-xxs);
+  font-family: var(--type-smallcaps-family); font-size: var(--type-caption-size);
+  letter-spacing: var(--type-label-tracking); color: var(--color-text-dim);
+}
+.plate__cap { display: flex; align-items: center; min-width: 0; height: var(--space-xl); }
+.plate__cap::before { content: ""; flex: 1 1 auto; height: var(--border-hairline); background: linear-gradient(90deg, transparent, var(--color-frame-highlight)); }
+.plate__cap svg { flex: none; height: 100%; width: auto; aspect-ratio: 24 / 16; }
+.plate__cap--l { grid-area: capl; }
+.plate__cap--r { grid-area: capr; transform: scaleX(-1); }
+.plate__text { grid-area: text; }
+.plate__name, .plate__base {
+  margin: 0; color: var(--rarity);
+  font-family: var(--type-display-family); font-weight: var(--type-display-weight);
+  line-height: var(--type-line-tight); letter-spacing: var(--type-display-tracking);
+}
+.plate__name { font-size: var(--type-display-size); text-shadow: 0 0 var(--space-lg) color-mix(in srgb, var(--rarity) 30%, transparent); }
+.plate__base { font-size: var(--type-title-size); }
+
+/* Tooltip body */
+.tip { display: grid; gap: var(--density-row-gap); padding: 0 var(--density-pad-x) var(--density-pad-y); text-align: center; }
+.props { margin: 0; }
+.prop dt, .prop dd { display: inline; margin: 0; }
+.prop dt { color: var(--color-text-dim); }
+.prop dt::after { content: ": "; }
+.v { font-weight: 600; }
+.v--aug { color: var(--mod-augmented); }
+.line { margin: 0; color: var(--color-text-dim); }
+.line .v { color: var(--color-text); }
+.sep {
+  height: var(--space-lg); margin: var(--space-xxs) 0;
+  display: grid; place-items: center;
+  --sep: color-mix(in srgb, var(--rarity) 35%, var(--color-frame));
+  background: linear-gradient(90deg,
+    transparent, var(--sep) var(--sep-fade),
+    var(--sep) calc(50% - var(--sep-gap)), transparent calc(50% - var(--sep-gap)),
+    transparent calc(50% + var(--sep-gap)), var(--sep) calc(50% + var(--sep-gap)),
+    var(--sep) calc(100% - var(--sep-fade)), transparent) center / 100% var(--border-hairline) no-repeat;
+}
+.sep svg { width: var(--sep-ornament); height: var(--space-lg); }
+.sep .g-line { stroke: var(--sep); }
+.sep .g-fill { fill: var(--sep); }
+.mods { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--density-row-gap); }
+.mod { color: var(--mod-explicit); }
+.mod[data-kind="implicit"] { color: var(--mod-implicit); }
+.mod[data-kind="crafted"] { color: var(--mod-crafted); }
+.mod[data-kind="fractured"] { color: var(--mod-fractured); }
+.mod__mark { display: inline-block; width: var(--icon-sm); height: var(--icon-sm); margin-right: var(--space-xs); vertical-align: var(--icon-baseline); }
+span.mod__mark { display: none; }
+.mod__tag { margin-left: var(--space-xs); font-style: italic; color: var(--color-text-dim); }
+.mod__tag::before { content: "("; }
+.mod__tag::after { content: ")"; }
+.state { margin: var(--density-section-gap) 0 0; color: var(--mod-corrupted); font-family: var(--type-smallcaps-family); letter-spacing: var(--type-label-tracking); }
+
+/* Price: open layout under a double rule */
+.price {
+  margin: var(--space-sm) var(--density-pad-x) 0;
+  padding: var(--space-md) 0 var(--space-sm);
+  border-top: var(--border-hairline) solid var(--color-frame);
+  box-shadow: inset 0 calc(var(--space-xxs) + var(--border-hairline)) 0 calc(var(--space-xxs) * -1) var(--color-frame);
+}
+.price__head { display: grid; justify-items: center; gap: var(--space-xxs); margin-bottom: var(--space-sm); }
+.price__estimate, .price__conf { margin: 0; }
+.price__estimate { display: flex; align-items: baseline; gap: var(--space-sm); }
+.price__label { font-family: var(--type-smallcaps-family); font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking); color: var(--color-text-dim); }
+.price__value { font-size: var(--type-display-size); font-weight: 500; line-height: var(--type-line-tight); color: var(--color-accent-strong); }
+.cur { display: inline-flex; align-items: center; gap: var(--space-xxs); color: var(--rarity-currency); font-style: italic; }
+.cur svg { width: var(--icon-sm); height: var(--icon-sm); }
+.price__estimate .cur { color: var(--color-accent); font-size: var(--type-title-size); }
+.price__conf { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--type-caption-size); color: var(--color-text-dim); font-style: italic; }
+.pips { display: inline-flex; gap: var(--space-xs); }
+.pips i { width: var(--space-sm); height: var(--space-sm); border-radius: var(--radius-round); box-shadow: inset 0 0 0 var(--border-hairline) var(--color-frame-highlight); }
+.pips i.on { background: var(--color-accent); }
+.listings { width: 100%; border-collapse: collapse; }
+.listings thead { display: none; }
+.listings td { padding: var(--density-row-gap) 0; }
+.listings td:first-child { width: 18%; text-align: right; padding-right: var(--space-sm); color: var(--color-text); }
+.listings td:nth-child(2) {
+  background: radial-gradient(circle, var(--color-frame) var(--border-hairline), transparent calc(var(--border-hairline) * 1.5)) left 0 bottom var(--space-sm) / var(--space-sm) var(--space-xs) repeat-x;
+}
+.listings td:nth-child(2) .cur { padding-right: var(--space-sm); background: color-mix(in srgb, var(--color-surface) var(--surface-opacity), transparent); }
+.listings td:last-child { width: 20%; text-align: right; color: var(--color-text-dim); font-size: var(--type-caption-size); }
+.listings tr:first-child td:first-child { color: var(--color-accent-strong); font-weight: 600; }
+.price__count { margin: var(--space-sm) 0 0; text-align: center; font-size: var(--type-caption-size); font-style: italic; color: var(--color-text-dim); }
+
+/* Verdict: a quiet centred epilogue */
+.verdict {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-xxs) var(--space-sm);
+  margin: 0 var(--density-pad-x);
+  padding: var(--space-sm) 0 var(--space-md);
+  border-top: var(--border-hairline) solid var(--color-frame);
+  font-size: var(--type-caption-size); color: var(--color-text-dim);
+}
+.verdict__mark { width: var(--icon-md); height: var(--icon-md); color: var(--color-positive); }
+.verdict__state, .verdict__tier { font-family: var(--type-smallcaps-family); font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking); }
+.verdict__state { color: var(--color-positive); }
+.verdict__tier { color: var(--color-accent); }
+.verdict__tier::before { content: "· "; color: var(--color-text-dim); }
+.verdict__block { flex-basis: 100%; text-align: center; font-style: italic; color: var(--color-text); }
+
+/* Panels */
+.panel {
+  padding: calc(var(--frame-inset) + var(--space-lg)) calc(var(--frame-inset) + var(--density-pad-x));
+  background: var(--stone-sheen), color-mix(in srgb, var(--color-surface) var(--surface-opacity), transparent);
+  box-shadow: var(--elevation-overlay);
+  --rarity: var(--color-accent);
+}
+.panel--lg { width: var(--panel-lg-width); max-width: 100%; display: grid; gap: var(--space-sm); }
+.panel--sm { width: var(--panel-sm-width); text-align: center; }
+.panel__head { text-align: center; }
+.panel__title { margin: 0; color: var(--color-accent); font-family: var(--type-heading-family); font-weight: var(--type-heading-weight); font-size: var(--type-title-size); letter-spacing: var(--type-display-tracking); }
+.panel--sm .panel__title { font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking); }
+.panel__text { margin: var(--space-xs) 0 0; font-size: var(--type-caption-size); font-style: italic; color: var(--color-text-dim); }
+.panel__body { display: grid; gap: var(--space-sm); }
+.panel__foot { display: flex; justify-content: center; gap: var(--space-lg); margin-top: var(--space-md); }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); border-bottom: var(--border-hairline) solid color-mix(in srgb, var(--color-frame) 50%, transparent); padding-bottom: var(--space-xxs); }
+.row__label { color: var(--color-text-dim); }
+.row__value { color: var(--color-text); }
+kbd { font-family: var(--type-smallcaps-family); font-size: var(--type-caption-size); color: var(--color-text); font-style: normal; padding: 0 var(--space-xs); box-shadow: inset 0 0 0 var(--border-hairline) var(--color-frame); }
+
+/* Buttons: double-ruled tablets */
+.btn {
+  min-height: var(--control-height); padding: 0 var(--control-pad-x);
+  border: var(--border-hairline) solid var(--color-frame-highlight);
+  border-radius: var(--radius-none);
+  cursor: pointer;
+  font-family: var(--type-smallcaps-family); font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking);
+  transition: background-color var(--motion-fast) var(--motion-easing-standard), box-shadow var(--motion-fast) var(--motion-easing-standard), color var(--motion-fast) var(--motion-easing-standard);
+}
+.btn--primary {
+  color: var(--color-on-accent);
+  background: linear-gradient(var(--color-accent-strong), var(--color-accent));
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--color-accent-strong), inset 0 0 0 calc(var(--border-hairline) * 2) var(--color-frame);
+}
+.btn--secondary {
+  color: var(--color-accent);
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 calc(var(--border-hairline) * 2) var(--color-surface-raised), inset 0 0 0 calc(var(--border-hairline) * 3) var(--color-frame);
+}
+.btn--ghost { color: var(--color-text-dim); background: transparent; border-color: transparent; }
+.btn:is(:hover, .is-hover):not(:disabled) { box-shadow: var(--glow-accent), inset 0 0 0 calc(var(--border-hairline) * 2) var(--color-surface-raised), inset 0 0 0 calc(var(--border-hairline) * 3) var(--color-frame-highlight); }
+.btn--primary:is(:hover, .is-hover):not(:disabled) { background: linear-gradient(var(--color-focus), var(--color-accent-strong)); box-shadow: var(--glow-accent), inset 0 0 0 var(--border-hairline) var(--color-focus), inset 0 0 0 calc(var(--border-hairline) * 2) var(--color-frame); }
+.btn--ghost:is(:hover, .is-hover):not(:disabled) { color: var(--color-text); box-shadow: none; border-bottom-color: var(--color-frame-highlight); }
+.btn:is(:active, .is-pressed):not(:disabled) { box-shadow: inset 0 var(--border-hairline) var(--space-sm) var(--color-frame-shadow); }
+.btn--primary:is(:active, .is-pressed):not(:disabled) { background: var(--color-accent); }
+.btn--secondary:is(:active, .is-pressed):not(:disabled) { background: var(--color-surface-sunken); }
+.btn--ghost:is(:active, .is-pressed):not(:disabled) { color: var(--color-accent); background: var(--color-surface-sunken); box-shadow: none; }
+.btn:is(:focus-visible, .is-focus), .toggle:is(:focus-visible, .is-focus) { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+.btn:disabled { cursor: not-allowed; color: var(--color-text-disabled); background: transparent; border-color: var(--color-text-disabled); box-shadow: none; }
+.btn--ghost:disabled { border-color: transparent; }
+
+/* Toggle: a gilt rail with a sliding gem */
+.toggle {
+  display: inline-flex; align-items: center; gap: var(--space-md);
+  padding: var(--space-xxs); border: 0; background: none; cursor: pointer;
+  font: inherit; color: var(--color-text); text-align: left;
+}
+.toggle__track {
+  position: relative; flex: none; width: var(--toggle-width); height: var(--toggle-knob);
+  background:
+    linear-gradient(var(--color-frame), var(--color-frame)) center / 100% var(--border-hairline) no-repeat;
+}
+.toggle__track::before, .toggle__track::after {
+  content: ""; position: absolute; top: 50%; width: var(--space-xs); height: var(--space-xs); translate: 0 -50%; rotate: 45deg; background: var(--color-frame);
+}
+.toggle__track::before { left: 0; }
+.toggle__track::after { right: 0; }
+.toggle__knob {
+  position: absolute; z-index: 1; top: 0; left: 0;
+  width: var(--toggle-knob); height: var(--toggle-knob); border-radius: var(--radius-round);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--color-frame-highlight);
+  transition: left var(--motion-fast) var(--motion-easing-standard), background var(--motion-fast) var(--motion-easing-standard), box-shadow var(--motion-fast) var(--motion-easing-standard);
+}
+.toggle[aria-checked="true"] .toggle__track { background: linear-gradient(var(--color-accent), var(--color-accent)) center / 100% var(--border-hairline) no-repeat; }
+.toggle[aria-checked="true"] .toggle__knob { left: calc(100% - var(--toggle-knob)); background: radial-gradient(circle at 40% 35%, var(--color-focus), var(--color-accent) 60%); box-shadow: var(--glow-accent); }
+.toggle__label { flex: 1 1 auto; color: var(--color-text-dim); }
+.toggle__state { min-width: var(--space-xxl); font-family: var(--type-smallcaps-family); font-size: var(--type-caption-size); letter-spacing: var(--type-label-tracking); color: var(--color-text-dim); }
+.toggle[aria-checked="true"] .toggle__state { color: var(--color-accent); }
+.toggle:is(:hover, .is-hover):not(:disabled) .toggle__knob { box-shadow: var(--glow-accent), inset 0 0 0 var(--border-hairline) var(--color-focus); }
+.toggle:is(:active, .is-pressed):not(:disabled) .toggle__knob { scale: 0.8; }
+.toggle:disabled { cursor: not-allowed; }
+.toggle:disabled .toggle__knob { background: var(--color-surface-raised); box-shadow: inset 0 0 0 var(--border-hairline) var(--color-text-disabled); }
+.toggle:disabled .toggle__track { background: linear-gradient(var(--color-text-disabled), var(--color-text-disabled)) center / 100% var(--border-hairline) no-repeat; }
+.toggle:disabled .toggle__state, .toggle:disabled .toggle__label { color: var(--color-text-disabled); }
+.panel .toggle { width: 100%; }
+
+</style>
+</head>
+<body>
+<!-- Original glyphs drawn for Sift. No game art is traced or embedded. -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="mk-implicit" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="mk-crafted" viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 3.8v4.4M3.8 6h4.4" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="mk-fractured" viewBox="0 0 12 12"><path d="M6 .9 11.1 6 6 11.1.9 6Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1.4 4.9 4.8 7.1 6.9 6 10.6" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="mk-corrupted" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.9 9.1 9.1 2.9" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="mk-shown" viewBox="0 0 12 12"><path d="M.8 6C2.6 2.9 9.4 2.9 11.2 6 9.4 9.1 2.6 9.1.8 6Z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="6" r="1.7" fill="currentColor"/></symbol>
+  <symbol id="cur-div" viewBox="0 0 12 12"><path d="M6 .8 9.6 6 6 11.2 2.4 6Z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3.6v4.8" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="cur-chaos" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3.4a2.6 2.6 0 1 1-2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="cur-ex" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 2.8v6.4M2.8 6h6.4" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="sil-boots" viewBox="0 0 48 48"><path d="M15 5h13v19.5c0 1.6 1 2.6 2.4 3.2l8.4 3.4c3.4 1.4 5.2 3.8 5.2 7.1V42H8.6c-.9 0-1.6-.7-1.6-1.6v-3.2c0-1.2.6-2.4 1.6-3.2L11 32V8.6C11 6.6 12.8 5 15 5Z" fill="currentColor"/><path d="M11 13h17M11 18h17" style="stroke: var(--color-surface); stroke-width: 1.4; opacity: .55"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="bar__back" href="../index.html">D1 directions</a>
+  <div class="bar__title">
+    <h1>Reliquary</h1>
+    <p>Gilt hairlines on carved stone, filigree corners and a medallion art slot. Open, centred and quiet; PoE2 gets warmer stone and more air.</p>
+  </div>
+  <div class="bar__games" role="group" aria-label="Game variant">
+    <button type="button" data-set-game="poe1" aria-pressed="true">PoE 1</button>
+    <button type="button" data-set-game="poe2" aria-pressed="false">PoE 2</button>
+  </div>
+  <p class="bar__note">Mock data · overlay scale</p>
+</header>
+
+<main class="stage">
+
+  <section class="spec spec--card" aria-labelledby="h-card">
+    <h2 class="spec__title" id="h-card">Price card</h2>
+    <article class="card" aria-label="Price check for a rare item (mock data)">
+      <div class="frame" aria-hidden="true"><i class="frame__edge frame__edge--t"></i><i class="frame__edge frame__edge--b"></i><i class="frame__edge frame__edge--l"></i><i class="frame__edge frame__edge--r"></i><i class="frame__corner frame__corner--tl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--tr"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--bl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--br"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i></div>
+      <header class="plate" data-rarity="rare">
+        <span class="plate__art" aria-hidden="true"><svg><use href="#sil-boots"/></svg></span>
+        <span class="plate__cap plate__cap--l" aria-hidden="true"><svg viewBox="0 0 24 16"><path class="g-line" d="M0 8h9c3.2 0 5-1.9 5-4.2 0-2-1.6-3.2-3.2-2.6"/><path class="g-line" d="M9 8c3.2 0 5 1.9 5 4.2 0 2-1.6 3.2-3.2 2.6"/><path class="g-fill" d="M19.5 4.5 23 8 19.5 11.5 16 8Z"/></svg></span>
+        <div class="plate__text">
+          <h3 class="plate__name">Ghoul Stride</h3>
+          <p class="plate__base">Two-Toned Boots</p>
+        </div>
+        <span class="plate__cap plate__cap--r" aria-hidden="true"><svg viewBox="0 0 24 16"><path class="g-line" d="M0 8h9c3.2 0 5-1.9 5-4.2 0-2-1.6-3.2-3.2-2.6"/><path class="g-line" d="M9 8c3.2 0 5 1.9 5 4.2 0 2-1.6 3.2-3.2 2.6"/><path class="g-fill" d="M19.5 4.5 23 8 19.5 11.5 16 8Z"/></svg></span>
+        <span class="plate__rarity">Rare</span>
+      </header>
+
+      <div class="tip">
+        <dl class="props">
+          <div class="prop"><dt>Quality</dt><dd><span class="v v--aug">+20%</span></dd></div>
+          <div class="prop"><dt>Armour</dt><dd><span class="v v--aug">151</span></dd></div>
+          <div class="prop"><dt>Energy Shield</dt><dd><span class="v v--aug">31</span></dd></div>
+        </dl>
+        <div class="sep" role="separator"><svg viewBox="0 0 64 12" aria-hidden="true"><path class="g-line" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/><path class="g-fill" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/><circle class="g-fill" cx="25.5" cy="6" r="1"/><circle class="g-fill" cx="38.5" cy="6" r="1"/></svg></div>
+        <p class="line line--req">Requires Level <span class="v">70</span>, <span class="v">62</span> Str, <span class="v">62</span> Int</p>
+        <div class="sep" role="separator"><svg viewBox="0 0 64 12" aria-hidden="true"><path class="g-line" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/><path class="g-fill" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/><circle class="g-fill" cx="25.5" cy="6" r="1"/><circle class="g-fill" cx="38.5" cy="6" r="1"/></svg></div>
+        <p class="line line--ilvl">Item Level: <span class="v">85</span></p>
+        <div class="sep" role="separator"><svg viewBox="0 0 64 12" aria-hidden="true"><path class="g-line" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/><path class="g-fill" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/><circle class="g-fill" cx="25.5" cy="6" r="1"/><circle class="g-fill" cx="38.5" cy="6" r="1"/></svg></div>
+        <ul class="mods mods--implicit" aria-label="Implicit modifiers">
+          <li class="mod" data-kind="implicit"><svg class="mod__mark" aria-hidden="true"><use href="#mk-implicit"/></svg><span class="mod__text"><span class="v">+11%</span> to Fire and Cold Resistances</span><span class="mod__tag">implicit</span></li>
+        </ul>
+        <div class="sep" role="separator"><svg viewBox="0 0 64 12" aria-hidden="true"><path class="g-line" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/><path class="g-fill" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/><circle class="g-fill" cx="25.5" cy="6" r="1"/><circle class="g-fill" cx="38.5" cy="6" r="1"/></svg></div>
+        <ul class="mods mods--explicit" aria-label="Explicit modifiers">
+          <li class="mod" data-kind="fractured"><svg class="mod__mark" aria-hidden="true"><use href="#mk-fractured"/></svg><span class="mod__text"><span class="v">+38%</span> to Chaos Resistance</span><span class="mod__tag">fractured</span></li>
+          <li class="mod" data-kind="explicit"><span class="mod__mark" aria-hidden="true"></span><span class="mod__text"><span class="v">+87</span> to maximum Life</span></li>
+          <li class="mod" data-kind="explicit"><span class="mod__mark" aria-hidden="true"></span><span class="mod__text"><span class="v">30%</span> increased Movement Speed</span></li>
+          <li class="mod" data-kind="explicit"><span class="mod__mark" aria-hidden="true"></span><span class="mod__text"><span class="v">+42%</span> to Lightning Resistance</span></li>
+          <li class="mod" data-kind="explicit"><span class="mod__mark" aria-hidden="true"></span><span class="mod__text"><span class="v">+24</span> to Dexterity</span></li>
+          <li class="mod" data-kind="crafted"><svg class="mod__mark" aria-hidden="true"><use href="#mk-crafted"/></svg><span class="mod__text"><span class="v">+16%</span> to Fire and Chaos Resistances</span><span class="mod__tag">crafted</span></li>
+        </ul>
+        <p class="state state--corrupted"><svg class="mod__mark" aria-hidden="true"><use href="#mk-corrupted"/></svg>Corrupted</p>
+      </div>
+
+      <section class="price" aria-label="Price estimate">
+        <div class="price__head">
+          <p class="price__estimate">
+            <span class="price__label">Estimate</span>
+            <span class="price__value num" data-only="poe1">3.9</span><span class="price__value num" data-only="poe2">235</span>
+            <span class="cur" data-only="poe1"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span><span class="cur" data-only="poe2"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span>
+          </p>
+          <p class="price__conf">
+            <span class="pips" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+            <span>Medium confidence · <span class="num">72%</span></span>
+          </p>
+        </div>
+        <table class="listings">
+          <caption class="visually-hidden">Cheapest listings</caption>
+          <thead><tr><th scope="col">Price</th><th scope="col">Currency</th><th scope="col">Listed</th></tr></thead>
+          <tbody data-only="poe1">
+            <tr><td class="num">3.5</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">4 min</td></tr>
+            <tr><td class="num">3.8</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">12 min</td></tr>
+            <tr><td class="num">3.8</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">1 h</td></tr>
+            <tr><td class="num">4.0</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">3 h</td></tr>
+            <tr><td class="num">620</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-chaos"/></svg>chaos</span></td><td class="num">5 h</td></tr>
+            <tr><td class="num">4.5</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">2 d</td></tr>
+          </tbody>
+          <tbody data-only="poe2">
+            <tr><td class="num">210</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span></td><td class="num">6 min</td></tr>
+            <tr><td class="num">225</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span></td><td class="num">18 min</td></tr>
+            <tr><td class="num">230</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span></td><td class="num">40 min</td></tr>
+            <tr><td class="num">1.0</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-div"/></svg>div</span></td><td class="num">2 h</td></tr>
+            <tr><td class="num">255</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span></td><td class="num">9 h</td></tr>
+            <tr><td class="num">270</td><td><span class="cur"><svg aria-hidden="true"><use href="#cur-ex"/></svg>ex</span></td><td class="num">1 d</td></tr>
+          </tbody>
+        </table>
+        <p class="price__count"><span class="num">6</span> of <span class="num">38</span> listings · online sellers</p>
+      </section>
+
+      <footer class="verdict" data-verdict="shown">
+        <svg class="verdict__mark" aria-hidden="true"><use href="#mk-shown"/></svg>
+        <span class="verdict__state">Shown</span>
+        <span class="verdict__tier">Tier 2</span>
+        <span class="verdict__block">Rare boots · 30% movement <span class="verdict__line">line <span class="num">1184</span></span></span>
+      </footer>
+    </article>
+  </section>
+
+  <section class="spec spec--frames" aria-labelledby="h-frames">
+    <h2 class="spec__title" id="h-frames">Panel frame · two sizes</h2>
+    <div class="panel panel--lg" role="group" aria-labelledby="p-search">
+      <div class="frame" aria-hidden="true"><i class="frame__edge frame__edge--t"></i><i class="frame__edge frame__edge--b"></i><i class="frame__edge frame__edge--l"></i><i class="frame__edge frame__edge--r"></i><i class="frame__corner frame__corner--tl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--tr"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--bl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--br"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i></div>
+      <header class="panel__head"><h3 id="p-search" class="panel__title">Trade search</h3></header>
+      <div class="sep" role="separator"><svg viewBox="0 0 64 12" aria-hidden="true"><path class="g-line" d="M14 6c4 0 6-3 9-3M50 6c-4 0-6-3-9-3M14 6c4 0 6 3 9 3M50 6c-4 0-6 3-9 3"/><path class="g-fill" d="M32 2.2 35.8 6 32 9.8 28.2 6Z"/><circle class="g-fill" cx="25.5" cy="6" r="1"/><circle class="g-fill" cx="38.5" cy="6" r="1"/></svg></div>
+      <div class="panel__body">
+        <div class="row"><span class="row__label">Listed within</span><span class="row__value num">3 days</span></div>
+        <div class="row"><span class="row__label">Minimum stock</span><span class="row__value num">1</span></div>
+        <button type="button" class="toggle" role="switch" aria-checked="true"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__label">Online sellers only</span><span class="toggle__state">On</span></button>
+        <button type="button" class="toggle" role="switch" aria-checked="false"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__label">Instant buyout only</span><span class="toggle__state">Off</span></button>
+      </div>
+      <footer class="panel__foot">
+        <button type="button" class="btn btn--ghost">Reset</button>
+        <button type="button" class="btn btn--primary">Search</button>
+      </footer>
+    </div>
+    <div class="panel panel--sm" role="group" aria-labelledby="p-hotkey">
+      <div class="frame" aria-hidden="true"><i class="frame__edge frame__edge--t"></i><i class="frame__edge frame__edge--b"></i><i class="frame__edge frame__edge--l"></i><i class="frame__edge frame__edge--r"></i><i class="frame__corner frame__corner--tl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--tr"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--bl"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i><i class="frame__corner frame__corner--br"><svg viewBox="0 0 40 40"><path class="g-line" d="M6.5 40V22Q6.5 6.5 22 6.5H40"/><path class="g-line g-dim" d="M10.5 40V24Q10.5 10.5 24 10.5H40"/><path class="g-line" d="M14.5 33C14.5 22 22 14.5 33 14.5"/><path class="g-line" d="M14.5 33c0 3.2-3.4 4.4-5.2 2.4M33 14.5c3.2 0 4.4-3.4 2.4-5.2"/><path class="g-fill" d="M3.5 0 7 3.5 3.5 7 0 3.5Z"/><path class="g-fill" d="M17.5 14.6 20.4 17.5 17.5 20.4 14.6 17.5Z"/><circle class="g-fill" cx="24" cy="24" r="1.1"/></svg></i></div>
+      <h3 id="p-hotkey" class="panel__title">Price check</h3>
+      <p class="panel__text">Hover an item and press <kbd>Ctrl</kbd> + <kbd>D</kbd></p>
+    </div>
+  </section>
+
+  <section class="spec spec--controls" aria-labelledby="h-controls">
+    <h2 class="spec__title" id="h-controls">Buttons and toggles</h2>
+    <div class="states" role="table" aria-label="Control states">
+      <div role="row" class="states__row states__row--head"><span role="columnheader">State</span><span role="columnheader">Primary</span><span role="columnheader">Secondary</span><span role="columnheader">Ghost</span><span role="columnheader">Toggle</span></div>
+      <div role="row" class="states__row"><span role="rowheader">Default</span><span role="cell"><button type="button" class="btn btn--primary">Search</button></span><span role="cell"><button type="button" class="btn btn--secondary">Trade</button></span><span role="cell"><button type="button" class="btn btn--ghost">Close</button></span><span role="cell"><button type="button" class="toggle" role="switch" aria-checked="true" aria-label="Example toggle"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__state">On</span></button></span></div>
+      <div role="row" class="states__row"><span role="rowheader">Hover</span><span role="cell"><button type="button" class="btn btn--primary is-hover">Search</button></span><span role="cell"><button type="button" class="btn btn--secondary is-hover">Trade</button></span><span role="cell"><button type="button" class="btn btn--ghost is-hover">Close</button></span><span role="cell"><button type="button" class="toggle is-hover" role="switch" aria-checked="true" aria-label="Example toggle"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__state">On</span></button></span></div>
+      <div role="row" class="states__row"><span role="rowheader">Pressed</span><span role="cell"><button type="button" class="btn btn--primary is-pressed">Search</button></span><span role="cell"><button type="button" class="btn btn--secondary is-pressed">Trade</button></span><span role="cell"><button type="button" class="btn btn--ghost is-pressed">Close</button></span><span role="cell"><button type="button" class="toggle is-pressed" role="switch" aria-checked="false" aria-label="Example toggle"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__state">Off</span></button></span></div>
+      <div role="row" class="states__row"><span role="rowheader">Focused</span><span role="cell"><button type="button" class="btn btn--primary is-focus">Search</button></span><span role="cell"><button type="button" class="btn btn--secondary is-focus">Trade</button></span><span role="cell"><button type="button" class="btn btn--ghost is-focus">Close</button></span><span role="cell"><button type="button" class="toggle is-focus" role="switch" aria-checked="false" aria-label="Example toggle"><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__state">Off</span></button></span></div>
+      <div role="row" class="states__row"><span role="rowheader">Disabled</span><span role="cell"><button type="button" class="btn btn--primary" disabled>Search</button></span><span role="cell"><button type="button" class="btn btn--secondary" disabled>Trade</button></span><span role="cell"><button type="button" class="btn btn--ghost" disabled>Close</button></span><span role="cell"><button type="button" class="toggle" role="switch" aria-checked="true" aria-label="Example toggle" disabled><span class="toggle__track" aria-hidden="true"><span class="toggle__knob"></span></span><span class="toggle__state">On</span></button></span></div>
+    </div>
+    <p class="spec__note">Hover, press, Tab and Space work on every control; the static columns pin each state for comparison.</p>
+  </section>
+
+  <section class="spec spec--type" aria-labelledby="h-type">
+    <h2 class="spec__title" id="h-type">Typography</h2>
+    <dl class="type">
+      <div class="type__row"><dt>Display <span class="type__meta" data-meta-of="t-display"></span></dt><dd id="t-display" class="t-display">Ghoul Stride</dd></div>
+      <div class="type__row"><dt>Header <span class="type__meta" data-meta-of="t-title"></span></dt><dd id="t-title" class="t-title">Trade search</dd></div>
+      <div class="type__row"><dt>Small caps <span class="type__meta" data-meta-of="t-label"></span></dt><dd id="t-label" class="t-label">Item Level · Requires · Estimate</dd></div>
+      <div class="type__row"><dt>Body <span class="type__meta" data-meta-of="t-body"></span></dt><dd id="t-body" class="t-body"><span class="v">+87</span> to maximum Life, <span class="v">30%</span> increased Movement Speed</dd></div>
+      <div class="type__row"><dt>Caption <span class="type__meta" data-meta-of="t-caption"></span></dt><dd id="t-caption" class="t-caption">6 of 38 listings · online sellers</dd></div>
+      <div class="type__row"><dt>Tabular numerals <span class="type__meta" data-meta-of="t-num"></span></dt><dd id="t-num" class="t-num"><span>1184.0</span><span>111.1</span><span>87.5</span><span>235.9</span></dd></div>
+    </dl>
+  </section>
+
+  <section class="spec spec--colors" aria-labelledby="h-colors">
+    <h2 class="spec__title" id="h-colors">Rarity and mod colours</h2>
+    <table class="colors">
+      <caption class="visually-hidden">Contrast of each functional colour against the panel surface</caption>
+      <thead><tr><th scope="col">Token</th><th scope="col">Sample</th><th scope="col">Value</th><th scope="col">Contrast</th><th scope="col">Cue besides colour</th></tr></thead>
+      <tbody>
+        <tr style="--c: var(--rarity-normal)"><th scope="row">rarity-normal</th><td class="colors__sample">Normal</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label in plate</td></tr>
+        <tr style="--c: var(--rarity-magic)"><th scope="row">rarity-magic</th><td class="colors__sample">Magic</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label in plate</td></tr>
+        <tr style="--c: var(--rarity-rare)"><th scope="row">rarity-rare</th><td class="colors__sample">Rare</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label, two-line plate</td></tr>
+        <tr style="--c: var(--rarity-unique)"><th scope="row">rarity-unique</th><td class="colors__sample">Unique</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label, two-line plate</td></tr>
+        <tr style="--c: var(--rarity-gem)"><th scope="row">rarity-gem</th><td class="colors__sample">Gem</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label in plate</td></tr>
+        <tr style="--c: var(--rarity-currency)"><th scope="row">rarity-currency</th><td class="colors__sample">Currency</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Label, stack size</td></tr>
+        <tr style="--c: var(--mod-explicit)"><th scope="row">mod-explicit</th><td class="colors__sample"><span class="v">+87</span> Life</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Explicit section, no mark</td></tr>
+        <tr style="--c: var(--mod-crafted)"><th scope="row">mod-crafted</th><td class="colors__sample"><svg class="mod__mark" aria-hidden="true"><use href="#mk-crafted"/></svg>Crafted</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Square mark, tag</td></tr>
+        <tr style="--c: var(--mod-fractured)"><th scope="row">mod-fractured</th><td class="colors__sample"><svg class="mod__mark" aria-hidden="true"><use href="#mk-fractured"/></svg>Fractured</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Split diamond, tag</td></tr>
+        <tr style="--c: var(--mod-corrupted)"><th scope="row">mod-corrupted</th><td class="colors__sample"><svg class="mod__mark" aria-hidden="true"><use href="#mk-corrupted"/></svg>Corrupted</td><td class="colors__hex num"></td><td class="colors__ratio num"></td><td>Struck circle, word</td></tr>
+      </tbody>
+    </table>
+    <p class="spec__note">Ratios are computed live against <code>--color-surface</code> composited at <code>--surface-opacity</code> over the brightest backdrop tone, so they hold over the scene.</p>
+  </section>
+
+</main>
+
+<span class="surface-probe" aria-hidden="true"></span>
+<script>
+(() => {
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll("[data-set-game]");
+  const setGame = (game) => {
+    root.dataset.game = game;
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.setGame === game)));
+    if (location.hash !== "#" + game) history.replaceState(null, "", "#" + game);
+    requestAnimationFrame(measure);
+  };
+  buttons.forEach((b) => b.addEventListener("click", () => setGame(b.dataset.setGame)));
+
+  document.querySelectorAll('[role="switch"]').forEach((t) => t.addEventListener("click", () => {
+    const on = t.getAttribute("aria-checked") !== "true";
+    t.setAttribute("aria-checked", String(on));
+    const s = t.querySelector(".toggle__state");
+    if (s) s.textContent = on ? "On" : "Off";
+  }));
+
+  const rgba = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const over = (top, a, base) => top.map((c, i) => c * a + base[i] * (1 - a));
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const hex = (c) => "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const grade = (r) => r >= 7 ? "AAA" : r >= 4.5 ? "AA" : r >= 3 ? "AA large" : "fail";
+
+  function measure() {
+    const probe = getComputedStyle(document.querySelector(".surface-probe"));
+    const surface = rgba(probe.backgroundColor);
+    const glow = rgba(probe.borderTopColor);
+    const alpha = parseFloat(probe.opacity);
+    const worst = over(surface, alpha, glow);
+    document.querySelectorAll(".colors tbody tr").forEach((tr) => {
+      const c = rgba(getComputedStyle(tr.querySelector(".colors__sample")).color);
+      const r = Math.min(ratio(c, surface), ratio(c, worst));
+      tr.querySelector(".colors__hex").textContent = hex(c);
+      tr.querySelector(".colors__ratio").textContent = r.toFixed(1) + ":1 " + grade(r);
+    });
+    document.querySelectorAll("[data-meta-of]").forEach((m) => {
+      const cs = getComputedStyle(document.getElementById(m.dataset.metaOf));
+      m.textContent = parseFloat(cs.fontSize) + " px · " + cs.fontFamily.split(",")[0].replace(/"/g, "") + " " + cs.fontWeight;
+    });
+  }
+
+  const initial = location.hash.slice(1);
+  setGame(initial === "poe2" ? "poe2" : "poe1");
+  document.fonts.ready.then(measure);
+})();
+</script>
+</body>
+</html>
