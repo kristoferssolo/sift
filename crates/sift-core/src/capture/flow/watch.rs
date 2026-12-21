@@ -4,7 +4,7 @@ use std::time::Instant;
 use crate::capture::{
     flow::{
         Action, CaptureFlow, Input,
-        state::{Capture, Freshness, Phase, Request, Retry, State, Watch, later},
+        state::{Capture, Freshness, Phase, Request, State, Watch, later},
     },
     outcome::{CaptureOutcome, Failure},
 };
@@ -71,22 +71,26 @@ impl CaptureFlow {
     fn fresh(&mut self, watch: Watch, text: Option<String>, at: Instant) -> State {
         match (watch.phase, text) {
             // Seen after the deadline, such as when the task resumed late: the
-            // press timed out, and the late copy is replaced at once
-            (Phase::Copy, _) if at > watch.until => {
+            // press timed out, and the late copy is replaced
+            (Phase::Copy, text) if at > watch.until => {
                 let outcome = CaptureOutcome::Failed(Failure::Timeout);
                 self.finish(watch.capture.hotkey, outcome);
-                self.restore(watch.capture.saved)
+                self.late(watch.capture, text.is_some())
             }
             (Phase::Copy, Some(text)) => self.accept(watch.capture, text),
-            (Phase::Copy, None) => {
-                self.request(Request::Read, Action::ReadClipboard);
-                State::Reading {
-                    capture: watch.capture,
-                    retry: Retry::FIRST,
-                }
-            }
-            (Phase::Settle, _) => self.restore(watch.capture.saved),
+            (Phase::Copy, None) => self.read_game_copy(watch.capture, false),
+            (Phase::Settle, text) => self.late(watch.capture, text.is_some()),
         }
+    }
+
+    /// Replaces a copy that came too late to report, once a read shows the
+    /// clipboard is still the game's: another application may have copied
+    /// since the notification. `read` is set when that read already happened
+    fn late(&mut self, capture: Capture, read: bool) -> State {
+        if read {
+            return self.restore(capture.saved);
+        }
+        self.read_game_copy(capture, true)
     }
 
     fn expire(&mut self, watch: Watch, now: Instant) -> State {

@@ -146,9 +146,13 @@ pub(super) enum State {
     },
     Watching(Watch),
     /// A change event announced the game's copy; reading it
+    ///
+    /// `reported` when the press already has its outcome, so the read only
+    /// decides whether the clipboard is still the game's to replace
     Reading {
         capture: Capture,
         retry: Retry,
+        reported: bool,
     },
     /// Putting the user's text back
     Restoring {

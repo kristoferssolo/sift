@@ -181,10 +181,22 @@ impl CaptureFlow {
                 self.injected(capture, freshness, result, now)
             }
             (State::Watching(watch), input) => self.watch(watch, input, now),
-            (State::Reading { capture, retry }, Input::Read(result)) => {
-                self.read_copy(capture, retry, result, now)
-            }
-            (State::Reading { capture, .. }, Input::Cancel) => {
+            (
+                State::Reading {
+                    capture,
+                    retry,
+                    reported,
+                },
+                Input::Read(result),
+            ) => self.read_copy(capture, retry, reported, result, now),
+            (
+                State::Reading {
+                    capture,
+                    reported: false,
+                    ..
+                },
+                Input::Cancel,
+            ) => {
                 self.finish(capture.hotkey, CaptureOutcome::Cancelled);
                 self.restore(capture.saved)
             }
@@ -198,11 +210,19 @@ impl CaptureFlow {
                     retry: Retry { at: None, ..retry },
                 }
             }
-            (State::Reading { capture, retry }, Input::Timer) if retry.due(now) => {
+            (
+                State::Reading {
+                    capture,
+                    retry,
+                    reported,
+                },
+                Input::Timer,
+            ) if retry.due(now) => {
                 self.request(Request::Read, Action::ReadClipboard);
                 State::Reading {
                     capture,
                     retry: Retry { at: None, ..retry },
+                    reported,
                 }
             }
             (State::Restoring { text, retry }, Input::Timer) if retry.due(now) => {
@@ -296,29 +316,49 @@ impl CaptureFlow {
         State::Idle
     }
 
+    /// Reads the clipboard after a game notification
+    fn read_game_copy(&mut self, capture: Capture, reported: bool) -> State {
+        self.request(Request::Read, Action::ReadClipboard);
+        State::Reading {
+            capture,
+            retry: Retry::FIRST,
+            reported,
+        }
+    }
+
     fn read_copy(
         &mut self,
         capture: Capture,
         retry: Retry,
+        reported: bool,
         result: Result<Option<ClipboardText>, PlatformError>,
         now: Instant,
     ) -> State {
         let failure = match result {
-            Ok(Some(text)) if may_be_game(text.owner) => return self.accept(capture, text.text),
-            // The clipboard is no longer the game's, so it is not Sift's to restore
-            Ok(Some(_)) => {
-                let outcome = CaptureOutcome::Failed(Failure::Overwritten);
-                self.finish(capture.hotkey, outcome);
-                return State::Idle;
+            Ok(Some(text)) if may_be_game(text.owner) && !reported => {
+                return self.accept(capture, text.text);
             }
+            Ok(Some(text)) if may_be_game(text.owner) => return self.restore(capture.saved),
+            // The clipboard is no longer the game's, so it is not Sift's to restore
+            Ok(Some(_)) => Failure::Overwritten,
             Ok(None) => Failure::NotText,
             Err(PlatformError::Busy) if let Some(retry) = retry.next(&self.config, now) => {
-                return State::Reading { capture, retry };
+                return State::Reading {
+                    capture,
+                    retry,
+                    reported,
+                };
             }
             Err(error) => Failure::Read(error),
         };
-        self.finish(capture.hotkey, CaptureOutcome::Failed(failure));
-        self.restore(capture.saved)
+        let restore = !matches!(failure, Failure::Overwritten);
+        if !reported {
+            self.finish(capture.hotkey, CaptureOutcome::Failed(failure));
+        }
+        if restore {
+            return self.restore(capture.saved);
+        }
+        State::Idle
     }
 
     fn accept(&mut self, capture: Capture, text: String) -> State {
