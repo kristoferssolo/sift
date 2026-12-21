@@ -1,6 +1,8 @@
 //! Layer 6 winit host on iced running on the application-owned Tokio runtime
 
 pub mod executor;
+#[cfg(feature = "perf-probe")]
+mod perf_probe;
 
 use std::hash::{Hash, Hasher};
 
@@ -10,6 +12,8 @@ use sift_shell::Shell;
 use tokio::{runtime::Handle, sync::watch};
 
 use crate::executor::{SharedTokioExecutor, install_runtime};
+#[cfg(feature = "perf-probe")]
+pub use crate::perf_probe::PerfProbe;
 
 const SNAPSHOT_SUBSCRIPTION_ID: u64 = 1;
 const SHUTDOWN_SUBSCRIPTION_ID: u64 = 2;

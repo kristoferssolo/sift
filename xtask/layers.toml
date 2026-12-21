@@ -1,8 +1,10 @@
 [sift-game]
 layer = 0
+external = ["dhat", "divan", "gungraun"]
 
 [sift-platform-api]
 layer = 0
+external = ["divan", "gungraun"]
 
 [sift-store]
 layer = 2
@@ -18,6 +20,7 @@ external = ["tokio"]
 
 [sift-theme]
 layer = 4
+external = ["divan", "gungraun"]
 
 [sift-widgets]
 layer = 4
@@ -31,6 +34,7 @@ external = ["iced"]
 
 [sift-platform]
 layer = 5
+external = ["divan", "gungraun"]
 
 [sift-shell]
 layer = 6
@@ -46,6 +50,10 @@ peers = ["sift-shell", "sift-shell-winit"]
 external = ["clap", "color-eyre", "tokio"]
 
 # Development tooling sits above all runtime layers
+[sift-perf-harness]
+layer = 7
+external = ["libc", "serde", "serde_json", "thiserror"]
+
 [xtask]
 layer = 7
 external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "serde", "toml"]

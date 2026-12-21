@@ -38,6 +38,66 @@ clippy:
 test *ARGS:
     cargo nextest run --locked --workspace --all-features --no-tests=fail {{ ARGS }}
 
+# Run local divan wall-clock benchmarks
+[group("benchmarks")]
+bench *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    benches=()
+    for file in crates/*/benches/divan_*.rs; do
+        [[ -e "$file" ]] || continue
+        benches+=(--bench "$(basename "$file" .rs)")
+    done
+    if [[ ${#benches[@]} -eq 0 ]]; then
+        echo "No divan_* benchmarks found under crates/*/benches/" >&2
+        exit 1
+    fi
+    cargo bench --locked --workspace "${benches[@]}" -- {{ ARGS }}
+
+# Run Linux gungraun instruction-count benchmarks with baseline comparison
+[group("benchmarks")]
+bench-ci *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "$(uname -s)" != "Linux" ]]; then
+        echo "just bench-ci requires Linux with Valgrind and gungraun-runner" >&2
+        exit 1
+    fi
+    benches=()
+    for file in crates/*/benches/gungraun_*.rs; do
+        [[ -e "$file" ]] || continue
+        benches+=(--bench "$(basename "$file" .rs)")
+    done
+    if [[ ${#benches[@]} -eq 0 ]]; then
+        echo "No gungraun_* benchmarks found under crates/*/benches/" >&2
+        exit 1
+    fi
+    extra_args=({{ ARGS }})
+    has_baseline=false
+    has_limits=false
+    for arg in "${extra_args[@]}"; do
+        case "$arg" in
+            --baseline|--baseline=*|--save-baseline|--save-baseline=*|--load-baseline|--load-baseline=*)
+                has_baseline=true
+                ;;
+            --callgrind-limits|--callgrind-limits=*)
+                has_limits=true
+                ;;
+        esac
+    done
+    if [[ "$has_baseline" == false ]]; then
+        extra_args=(--baseline=main "${extra_args[@]}")
+    fi
+    if [[ "$has_limits" == false ]]; then
+        extra_args=(--callgrind-limits=ir=5% "${extra_args[@]}")
+    fi
+    cargo bench --locked --workspace "${benches[@]}" -- "${extra_args[@]}"
+
+# Run dhat heap allocation-budget tests in release mode
+[group("benchmarks")]
+bench-alloc *ARGS:
+    cargo nextest run --locked --release --workspace --all-features --test alloc_budget --no-tests=fail {{ ARGS }}
+
 # Build documentation, including private items
 [group("checks")]
 doc:

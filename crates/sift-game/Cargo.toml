@@ -10,3 +10,18 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+dhat.workspace = true
+divan.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gungraun.workspace = true
+
+[[bench]]
+name = "divan_game"
+harness = false
+
+[[bench]]
+name = "gungraun_game"
+harness = false

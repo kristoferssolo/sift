@@ -37,6 +37,10 @@ toml = "1.2"
 tokio = { version = "1", features = ["sync"] }
 iced = { version = "0.14", default-features = false, features = ["wgpu", "tokio", "advanced", "image-without-codecs", "svg", "canvas", "crisp"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+divan = "0.1.21"
+gungraun = "0.20.1"
+dhat = "0.3.3"
+libc = "0.2"
 
 [workspace.lints.rust]
 unreachable_pub = "deny"
