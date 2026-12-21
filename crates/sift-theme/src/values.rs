@@ -110,6 +110,9 @@ pub const POE1: schema::Tokens = schema::Tokens {
     surface: schema::SurfaceTokens {
         alpha: 0.92,
         sheen_peak: Color::rgba(0xff, 0xff, 0xff, 0x08),
+        sheen_stop: Percent(30.0),
+        shade_stop: Percent(70.0),
+        shade: Color::rgba(0x00, 0x00, 0x00, 0x40),
     },
     backdrop: schema::BackdropTokens {
         base: Color::rgba(0x08, 0x08, 0x0b, 0xff),
@@ -253,6 +256,9 @@ pub const POE2: schema::Tokens = schema::Tokens {
     surface: schema::SurfaceTokens {
         alpha: 0.88,
         sheen_peak: Color::rgba(0xff, 0xff, 0xff, 0x0d),
+        sheen_stop: Percent(35.0),
+        shade_stop: Percent(70.0),
+        shade: Color::rgba(0x00, 0x00, 0x00, 0x33),
     },
     backdrop: schema::BackdropTokens {
         base: Color::rgba(0x11, 0x0e, 0x0c, 0xff),
