@@ -42,8 +42,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: just commit-subjects
-      - name: Demonstrate mandatory failure propagation
-        run: exit 1
 
   deny:
     runs-on: ubuntu-24.04
