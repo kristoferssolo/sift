@@ -3572,6 +3572,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sift-stats"
+version = "0.1.0"
+dependencies = [
+ "divan",
+ "proptest",
+ "sift-data",
+ "sift-game",
+ "sift-item",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sift-store"
 version = "0.1.0"
 dependencies = [

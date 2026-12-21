@@ -47,6 +47,22 @@ SOFTWARE.
 | Marcellus SC | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Marcellus" | `assets/fonts/marcellus-sc/` |
 | EB Garamond | Copyright 2017 The EB Garamond Project Authors; copyright 2025 Deborah Khodanovich (RCS citation glyphs) | `assets/fonts/eb-garamond/` |
 
+## Stat data
+
+### Exiled Exchange 2 and Awakened PoE Trade
+
+`crates/sift-stats/data/poe2-trade-ids.tsv` lists game stat id and trade stat
+id pairs taken from `renderer/public/data/en/stats.ndjson` in
+[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) at commit
+`a025aebee21c7cda8076186806df482bba791204`.
+`crates/sift-stats/data/poe1-trade-ids.tsv` lists pairs derived from the same
+file in [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) at
+commit `038ff623408d164779df060ea067bf66323ef439`.
+`crates/sift-stats/data/README.md` describes the derivation. Both projects use
+the MIT license above, with the copyright line
+"Copyright (c) 2020 Alexander Drozdov". The ids themselves name Grinding Gear
+Games stats and trade filters.
+
 ## Derived game data
 
 Grinding Gear Games owns the game data in the English bundles under
