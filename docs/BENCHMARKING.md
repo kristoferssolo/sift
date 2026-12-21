@@ -83,13 +83,7 @@ main!(library_benchmark_groups = my_group);
 fn main() {}
 ```
 
-Verify cross-platform compilation before committing:
-
-```bash
-just check
-just clippy-linux
-just clippy-windows
-```
+Run `just check` before committing. The Linux and Windows CI jobs verify the platform-specific code.
 
 ### 4. Add a `dhat` allocation-budget test (`tests/alloc_budget.rs`)
 
