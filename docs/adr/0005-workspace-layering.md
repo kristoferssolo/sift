@@ -17,7 +17,7 @@ Sift will grow to roughly 25 crates owned by parallel threads. Scalpel's codebas
   - `cargo deny check bans` with `wrappers` is reserved for heavy crates with few, known direct parents: `reqwest` to `sift-net`, `rusqlite` to `sift-store` and `rusqlite_migration`, `wasmtime` to the plugin host. Wrapper lists constrain every direct parent in the graph, including upstream ones: `winit` and `arboard` depend on `x11rb`, `wgpu-hal` on `windows`, `winit` and `smithay-client-toolkit` on `wayland-client`, so wrapping those crates would reject the intended graph. A wrapper entry that does need upstream parents lists each one found in the resolved graph.
 - Platform selection uses `cfg(target_os)` gates, not Cargo features, because the justfile builds with `--all-features` and every feature must compile on every OS. Optional backends (portal, evdev, uinput, minidumps) are features only when they compile everywhere.
 - Crates are created when their roadmap task starts, not up front. Split a module into a crate only when it would otherwise leak heavy or OS dependencies, gains a second consumer, becomes a stable public interface, has a separate owning thread, or dominates incremental rebuilds.
-- `Cargo.lock` is committed and every CI and recipe invocation uses `--locked`; a weekly canary runs a fresh resolve.
+- `Cargo.lock` is committed and every CI and recipe invocation uses `--locked`.
 
 ## Consequences
 
