@@ -13,9 +13,11 @@ workspace = true
 
 [dependencies]
 sift-platform-api.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 divan.workspace = true
+proptest.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gungraun.workspace = true

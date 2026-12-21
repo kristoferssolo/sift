@@ -3,7 +3,7 @@
 use std::num::NonZeroU32;
 
 use divan::black_box;
-use sift_platform::to_physical;
+use sift_platform::coords::to_physical;
 use sift_platform_api::{LogicalRect, PhysicalRect, Scale};
 
 fn main() {

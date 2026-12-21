@@ -2,7 +2,29 @@
 
 Sift ports logic from the MIT-licensed projects below where noted in the source. Each ported module names its origin in a header comment.
 
-No third-party code has been ported yet. Entries are added in the PR that ports code, with the project, license, copyright line and the Sift paths that contain derived code.
+Entries are added in the PR that ports code, with the project, license, copyright line and the Sift paths that contain derived code.
+
+## Ported code
+
+### electron-overlay-window
+
+The focus arbitration state machine and the Xwayland bounds mapping are
+ported from `FocusArbiter` and `x11BoundsToLogical` in
+`src/wayland/tracker.ts` of electron-overlay-window. That file comes from the
+layer-shell pull request
+([scalpelpoe/electron-overlay-window#14](https://github.com/scalpelpoe/electron-overlay-window/pull/14)),
+read at commit `d4b817f246667888d89e26ed86695aa29ececf75` of
+[kristoferssolo/electron-overlay-window](https://github.com/kristoferssolo/electron-overlay-window),
+which carries the upstream
+[SnosMe/electron-overlay-window](https://github.com/SnosMe/electron-overlay-window)
+license unchanged. It is MIT licensed, with the copyright line
+"Copyright (c) 2020 Alexander Drozdov"; the license text is the one quoted
+under Test fixtures below.
+
+| Sift path | Derived from |
+| --- | --- |
+| `crates/sift-platform/src/focus_arbiter.rs` | `FocusArbiter` |
+| `crates/sift-platform/src/coords/x11.rs` | `x11BoundsToLogical` |
 
 ## Test fixtures
 
