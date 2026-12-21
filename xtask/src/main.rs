@@ -1,4 +1,5 @@
 //! Development layer tooling for validating direct workspace dependencies
+pub mod data;
 use cargo_metadata::MetadataCommand;
 use color_eyre::eyre::{WrapErr, bail};
 use serde::Deserialize;
@@ -82,8 +83,12 @@ fn check<'a>(
 
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
-    if !env::args().skip(1).eq(["layers"]) {
-        bail!("usage: cargo xtask layers");
+    let mut args = env::args().skip(1);
+    match (args.next().as_deref(), args.next().as_deref(), args.next()) {
+        (Some("layers"), None, None) => {}
+        (Some("data"), None, None) => return data::run(false),
+        (Some("data"), Some("--check"), None) => return data::run(true),
+        _ => bail!("usage: cargo xtask layers | data [--check]"),
     }
     let rules: Rules =
         toml::from_str(include_str!("../layers.toml")).wrap_err("loading layers.toml")?;

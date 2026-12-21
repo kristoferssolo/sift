@@ -21,6 +21,7 @@ fn fixture() -> Tables {
             "trade.1",
             "mod/1",
             "prefix",
+            "#",
         ]
         .map(String::from)
         .into(),
@@ -31,9 +32,21 @@ fn fixture() -> Tables {
             class: 0,
         }],
         descriptions: vec![Description {
-            stats: vec![Text(3)],
+            stats: vec![Roll {
+                id: Text(3),
+                condition: Condition {
+                    min: None,
+                    max: None,
+                    negated: false,
+                },
+                format: Text(8),
+                handlers: vec![],
+            }],
             template: Text(4),
-            trade_ids: vec![Text(5)],
+            trades: vec![Trade {
+                id: Text(5),
+                text: Text(4),
+            }],
         }],
         modifiers: vec![Modifier {
             id: Text(6),
@@ -107,4 +120,32 @@ fn rejects_missing_provenance_and_trade_joins() {
     let mut tables = fixture();
     tables.descriptions.clear();
     assert!(matches!(tables.encode(Game::Poe2), Err(Error::Incomplete)));
+}
+
+#[test]
+fn embedded_baselines_cover_both_games() {
+    check(|| {
+        for game in [Game::Poe1, Game::Poe2] {
+            let tables = baseline(game)?;
+            if game == Game::Poe2 {
+                assert!(
+                    tables
+                        .bases
+                        .iter()
+                        .any(|b| tables.text(b.name) == Some("Blasphemy"))
+                );
+            }
+            assert!(tables.bases.len() > 1000);
+            assert!(tables.modifiers.len() > 10000);
+            assert!(
+                tables
+                    .descriptions
+                    .iter()
+                    .filter(|d| !d.trades.is_empty())
+                    .count()
+                    > 1000
+            );
+        }
+        Ok(())
+    });
 }

@@ -1,5 +1,7 @@
 //! English game data. Each compressed frame contains a postcard header followed
 //! by the tables for that schema. Row order is part of the wire format.
+//! Each baseline lives in a separate file. Replace only `baseline` to feed
+//! downloaded bytes through the same validator in a future release.
 use serde::{Deserialize, Serialize};
 use sift_game::Game;
 use thiserror::Error;
@@ -25,10 +27,32 @@ pub struct Base {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trade {
+    pub id: Text,
+    pub text: Text,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condition {
+    pub min: Option<i64>,
+    pub max: Option<i64>,
+    #[serde(default)]
+    pub negated: bool,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Roll {
+    pub id: Text,
+    pub condition: Condition,
+    pub format: Text,
+    pub handlers: Vec<Text>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Description {
-    pub stats: Vec<Text>,
+    pub stats: Vec<Roll>,
     pub template: Text,
-    pub trade_ids: Vec<Text>,
+    pub trades: Vec<Trade>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,7 +124,7 @@ impl Tables {
         }
         if self.bases.is_empty()
             || self.modifiers.is_empty()
-            || !self.descriptions.iter().any(|d| !d.trade_ids.is_empty())
+            || !self.descriptions.iter().any(|d| !d.trades.is_empty())
             || self.descriptions.iter().any(|d| d.stats.is_empty())
         {
             return Err(Error::Incomplete);
@@ -115,10 +139,13 @@ impl Tables {
                         .and_then(|i| self.classes.get(i))
                         .is_none()
             })
-            || self
-                .descriptions
-                .iter()
-                .any(|d| invalid(&d.template) || d.stats.iter().chain(&d.trade_ids).any(invalid))
+            || self.descriptions.iter().any(|d| {
+                invalid(&d.template)
+                    || d.stats.iter().any(|r| {
+                        invalid(&r.id) || invalid(&r.format) || r.handlers.iter().any(invalid)
+                    })
+                    || d.trades.iter().any(|t| invalid(&t.id) || invalid(&t.text))
+            })
             || self.modifiers.iter().any(|m| {
                 invalid(&m.id)
                     || invalid(&m.generation_type)
@@ -170,3 +197,15 @@ impl Tables {
 
 #[cfg(test)]
 mod tests;
+
+/// Load the embedded English baseline.
+///
+/// # Errors
+/// Returns a bundle validation error if the embedded data is inconsistent.
+pub fn baseline(game: Game) -> Result<Tables, Error> {
+    let bytes: &[u8] = match game {
+        Game::Poe1 => include_bytes!("../bundles/poe1.zst"),
+        Game::Poe2 => include_bytes!("../bundles/poe2.zst"),
+    };
+    Tables::load(game, bytes)
+}

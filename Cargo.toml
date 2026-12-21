@@ -12,6 +12,8 @@ repository = "https://github.com/kristoferssolo/sift"
 publish = false
 
 [workspace.dependencies]
+sift-data = { path = "crates/sift-data" }
+sha2 = "0.10"
 postcard = { version = "1.1", default-features = false, features = ["use-std"] }
 zstd = { version = "0.13", default-features = false }
 sift-platform-api = { path = "crates/sift-platform-api" }
