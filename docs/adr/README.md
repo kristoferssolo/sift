@@ -14,10 +14,11 @@ Statuses: `Proposed` (decided in principle, waiting on a named proof of concept 
 | [0006](0006-platform-abstraction.md) | Platform abstraction and the XWayland hybrid | Accepted |
 | [0007](0007-game-data-and-parsing.md) | Game data pipeline, item parsing and stat matching | Accepted |
 | [0008](0008-trade-and-external-services.md) | Trade API and external service policy | Accepted |
-| [0009](0009-runtime-and-persistence.md) | Runtime, persistence and settings | Accepted, shared runtime Proposed (PoC) |
+| [0009](0009-runtime-and-persistence.md) | Runtime, persistence and settings | Accepted, database access superseded by [0014](0014-sqlx-for-sqlite.md) |
 | [0010](0010-plugins.md) | Phased plugin strategy | Accepted |
 | [0011](0011-design-system.md) | Design system, tokens and assets | Accepted |
 | [0012](0012-verification-model.md) | Verification model and live gates | Accepted |
 | [0013](0013-performance-budgets.md) | Performance budgets and process lifecycle | Accepted |
+| [0014](0014-sqlx-for-sqlite.md) | SQLx for SQLite | Accepted |
 
 New ADRs copy [`template.md`](template.md), take the next number, and are added to this table in the same PR.

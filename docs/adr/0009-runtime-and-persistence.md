@@ -1,6 +1,6 @@
 # 0009. Runtime, persistence and settings
 
-- Status: Accepted (shared Tokio runtime validated by Q3 on 2026-12-21)
+- Status: Accepted (shared Tokio runtime validated by Q3 on 2026-12-21), database access superseded by [0014](0014-sqlx-for-sqlite.md)
 - Date: 2026-12-21
 - Deciders: coordinator
 

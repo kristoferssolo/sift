@@ -49,7 +49,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 1 | `sift-regex` | Stash and map search regex generation | none |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
 | 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport | reqwest, tokio |
-| 2 | `sift-store` | Settings files and migrations, `state.db` and `cache.db` actors, app directories | rusqlite, toml |
+| 2 | `sift-store` | Settings files and migrations, SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
 | 2 | `sift-diag` | Tracing subscriber, rolling logs, ring buffer, crash files, diagnostics bundle | tracing-* |
 | 2 | `sift-ipc` | Local socket protocol: single instance, `sift ctl`, external event stream | interprocess |
 | 3 | `sift-core` | App state, `Command`, `CoreEvent`, services, policies, extension registries | tokio, tokio-util |
@@ -132,7 +132,7 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - One Tokio runtime owned by `sift-app`, shared with iced through a custom executor (pending PoC) ([ADR 0009](adr/0009-runtime-and-persistence.md)).
 - Services are Tokio tasks with cancellation tokens and bounded channels. The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
 - HTTP goes through `sift-net`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
-- Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state, `cache.db` keeps disposable cache, both rusqlite behind actor threads.
+- Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state and `cache.db` holds disposable data. Each file has its own SQLx pool and embedded SQLx migrations on the shared Tokio runtime ([ADR 0014](adr/0014-sqlx-for-sqlite.md)).
 
 ## Observability
 
