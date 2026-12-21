@@ -12,14 +12,15 @@
 //! - older, or absent: fetched before returning
 //!
 //! Each cache key has one refresh in flight at a time; concurrent callers
-//! wait for it and read its result. After a failure, or a response that may
-//! not be cached, the key cools down for [`CachePolicy::retry`] before the
-//! next request. Every request also takes a slot from its host's limiter.
+//! wait for it and read its result. After a failure the key cools down for
+//! [`CachePolicy::retry`], and after a response that may not be cached until
+//! [`Feed::retry_at`]. A 4xx also stops background refreshes of the key
+//! until [`Fetcher::release_holds`], because GGG counts 4xx responses as
+//! invalid requests. Every request takes a slot from its host's limiter.
 //! Parsed values are kept in memory so repeated reads do not parse again.
 use std::{
     any::Any,
-    collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -28,7 +29,7 @@ use sift_pricing::{CachePolicy, Feed, Source};
 use sift_store::Cache;
 use sift_trade::Endpoint;
 
-use crate::pricing::{PricingError, limit::Limiters};
+use crate::pricing::{PricingError, keys::Keys, limit::Limiters};
 
 /// Unix seconds; injectable so tests can age the cache
 pub trait WallClock: Send + Sync + 'static {
@@ -90,22 +91,12 @@ impl<T> Fetched<T> {
     }
 }
 
-/// A parsed value kept in memory
-struct Memo {
-    fetched_at: u64,
-    value: Arc<dyn Any + Send + Sync>,
-}
-
-type Flight = Arc<tokio::sync::Mutex<()>>;
-
 pub(super) struct Fetcher<T, W> {
     transport: T,
     cache: Cache,
     clock: W,
     limiters: Limiters,
-    memo: Mutex<HashMap<String, Memo>>,
-    flights: Mutex<HashMap<String, Flight>>,
-    cooldowns: Mutex<HashMap<String, u64>>,
+    keys: Keys,
 }
 
 impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
@@ -115,14 +106,17 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             cache,
             clock,
             limiters,
-            memo: Mutex::default(),
-            flights: Mutex::default(),
-            cooldowns: Mutex::default(),
+            keys: Keys::default(),
         }
     }
 
     pub(super) fn now(&self) -> u64 {
         self.clock.unix_now()
+    }
+
+    /// Allow background refreshes of sources that answered 4xx again
+    pub(super) fn release_holds(&self) {
+        self.keys.release_all();
     }
 
     /// The feed's value: fresh from the cache, stale while it revalidates,
@@ -142,47 +136,67 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             }
             return Ok(found);
         }
+        let flight = self.keys.flight(&key);
+        let _only = flight.lock().await;
         self.refresh(&feed, &key).await
     }
 
-    /// Start one background refresh unless the key is cooling down or
-    /// already refreshing, or no Tokio runtime is running
+    /// Start one background refresh unless the key is cooling down, held
+    /// after a 4xx or already refreshing, or no Tokio runtime is running
+    ///
+    /// The refresh lock is taken before spawning, so stale reads in quick
+    /// succession schedule one task.
     fn revalidate<F>(self: &Arc<Self>, feed: F, key: String)
     where
         F: Feed + Send + Sync + 'static,
         F::Output: Send + Sync + 'static,
     {
-        if self.cooling(&key).is_some() || self.flight(&key).try_lock().is_err() {
+        if self.keys.cooling(&key, self.now()).is_some() || self.keys.is_held(&key) {
             return;
         }
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
+        let Ok(only) = self.keys.flight(&key).try_lock_owned() else {
+            return;
+        };
         let this = Arc::clone(self);
         // The result lands in the cache; a failure already started the
         // cooldown and the stale value keeps being served
-        runtime.spawn(async move { this.refresh(&feed, &key).await.map(|_| ()) });
+        runtime.spawn(async move {
+            let result = this.refresh(&feed, &key).await.map(|_| ());
+            drop(only);
+            result
+        });
     }
 
     /// Fetch unless a concurrent refresh already made the value fresh
+    ///
+    /// The caller holds the key's refresh lock.
     async fn refresh<F>(&self, feed: &F, key: &str) -> Result<Fetched<F::Output>, PricingError>
     where
         F: Feed + Sync,
         F::Output: Send + Sync + 'static,
     {
-        let flight = self.flight(key);
-        let _only = flight.lock().await;
         if let Some(found) = self.lookup(feed, key).await
             && found.age == Age::Fresh
         {
             return Ok(found);
         }
-        if let Some(until) = self.cooling(key) {
+        let now = self.now();
+        if let Some(until) = self.keys.cooling(key, now) {
             return Err(PricingError::CoolingDown { until });
         }
         let result = self.fetch(feed, key).await;
-        if result.is_err() {
-            self.cool(key, feed.policy());
+        if let Err(error) = &result {
+            // GGG counts 4xx as invalid requests: never repeat one unasked
+            if let PricingError::Status { completion, .. } = error
+                && !completion.allows_automatic_retry()
+            {
+                self.keys.hold(key);
+            }
+            let until = now.saturating_add(feed.policy().retry.as_secs());
+            self.keys.cool(key, until, now);
         }
         result
     }
@@ -192,22 +206,15 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         F: Feed + Sync,
         F::Output: Send + Sync + 'static,
     {
-        let host = feed.host();
+        // Dropping this future before the response arrives abandons the
+        // permit through its guard
         let permit = self
             .limiters
-            .acquire(host, &Endpoint::new(feed.endpoint()))
+            .acquire(feed.host(), &Endpoint::new(feed.endpoint()))
             .await?;
         let request = HttpRequest::get(feed.url()).header("Accept", "application/json");
-        let response = match self.transport.send(request).await {
-            Ok(response) => response,
-            Err(error) => {
-                self.limiters.abandon(host, permit);
-                return Err(error.into());
-            }
-        };
-        let completion =
-            self.limiters
-                .complete(host, permit, response.status, response.headers.as_slice());
+        let response = self.transport.send(request).await?;
+        let completion = permit.complete(response.status, response.headers.as_slice());
         if response.status != 200 {
             return Err(PricingError::Status {
                 status: response.status,
@@ -223,9 +230,10 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             // cache.db is disposable: a failed write only costs a request
             // after the in-memory copy is gone
             let _ = self.cache.put(key, entry, feed.policy().lifetime()).await;
-            self.remember(key, fetched_at, &value);
+            self.remember(key, fetched_at, feed.policy(), &value);
         } else {
-            self.cool(key, feed.policy());
+            let until = feed.retry_at(&value, fetched_at);
+            self.keys.cool(key, until, fetched_at);
         }
         Ok(Fetched {
             value,
@@ -242,10 +250,7 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         F::Output: Send + Sync + 'static,
     {
         let policy = feed.policy();
-        let memo = lock(&self.memo)
-            .get(key)
-            .map(|memo| (memo.fetched_at, Arc::clone(&memo.value)));
-        if let Some((fetched_at, value)) = memo
+        if let Some((fetched_at, value)) = self.keys.value(key)
             && let Ok(value) = value.downcast::<F::Output>()
             && let Some(age) = self.age(fetched_at, policy)
         {
@@ -265,7 +270,7 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         let age = self.age(fetched_at, policy)?;
         // A body this build cannot parse is a miss as well
         let value = Arc::new(feed.parse(body).ok()?);
-        self.remember(key, fetched_at, &value);
+        self.remember(key, fetched_at, policy, &value);
         Some(Fetched {
             value,
             source: feed.source(),
@@ -287,30 +292,16 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         }
     }
 
-    fn remember<V: Send + Sync + 'static>(&self, key: &str, fetched_at: u64, value: &Arc<V>) {
+    fn remember<V: Send + Sync + 'static>(
+        &self,
+        key: &str,
+        fetched_at: u64,
+        policy: CachePolicy,
+        value: &Arc<V>,
+    ) {
+        let expires_at = fetched_at.saturating_add(policy.lifetime().as_secs());
         let value: Arc<dyn Any + Send + Sync> = value.clone();
-        lock(&self.memo).insert(key.to_owned(), Memo { fetched_at, value });
+        self.keys
+            .remember(key, fetched_at, expires_at, value, self.now());
     }
-
-    fn flight(&self, key: &str) -> Flight {
-        Arc::clone(lock(&self.flights).entry(key.to_owned()).or_default())
-    }
-
-    /// Until when the key cools down, if it does
-    fn cooling(&self, key: &str) -> Option<u64> {
-        let now = self.now();
-        lock(&self.cooldowns)
-            .get(key)
-            .copied()
-            .filter(|until| *until > now)
-    }
-
-    fn cool(&self, key: &str, policy: CachePolicy) {
-        let until = self.now().saturating_add(policy.retry.as_secs());
-        lock(&self.cooldowns).insert(key.to_owned(), until);
-    }
-}
-
-fn lock<V>(mutex: &Mutex<V>) -> MutexGuard<'_, V> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

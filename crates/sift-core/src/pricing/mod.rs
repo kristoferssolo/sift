@@ -16,6 +16,7 @@
 //! | Item prices, fallback rates | poe.ninja overviews | 10 min | 1 day |
 mod error;
 mod fetch;
+mod keys;
 mod limit;
 
 use std::{
@@ -72,6 +73,16 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
     /// fetchable.
     pub async fn leagues(&self, game: Game) -> Result<Fetched<Vec<League>>, PricingError> {
         self.fetcher.get(LeaguesFeed::new(game)).await
+    }
+
+    /// Allow background refreshes of sources that answered 4xx again, such
+    /// as when the user asks to retry
+    ///
+    /// After a 4xx, a source's cached data is still served but only a
+    /// request for missing data contacts it, because GGG counts 4xx
+    /// responses as invalid requests and Sift never repeats one unasked.
+    pub fn retry_rejected(&self) {
+        self.fetcher.release_holds();
     }
 
     /// Replace the league selection of `game`, such as one restored from

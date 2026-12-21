@@ -1,12 +1,12 @@
 //! Cache hits, misses, expiry, stale-while-revalidate, deduplication and
 //! cooldown
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use sift_core::pricing::{Age, PricingError};
 use sift_game::{Game, LeagueId};
 use sift_pricing::Source;
 
-use crate::{Harness, NINJA_POE1, Replay, ok, respond, runtime};
+use crate::{Hang, Harness, NINJA_POE1, Replay, ok, respond, runtime};
 
 fn covens() -> LeagueId {
     LeagueId("Covens".to_owned())
@@ -174,5 +174,66 @@ fn malformed_responses_are_not_cached() {
         harness.clock.advance(61);
         assert!(service.price_book(Game::Poe1, &covens()).await.is_ok());
         assert_eq!(replay.urls().len(), 2);
+    });
+}
+
+#[test]
+fn a_4xx_stops_background_refreshes_until_retry_is_asked() {
+    runtime().block_on(async {
+        let harness = Harness::new();
+        let replay = Replay::new(vec![
+            ok(NINJA_POE1, "ninja-poe1-dense.json"),
+            respond(NINJA_POE1, 403, ""),
+            ok(NINJA_POE1, "ninja-poe1-dense.json"),
+        ]);
+        let service = harness.service(&replay).await;
+        service.price_book(Game::Poe1, &covens()).await.unwrap();
+
+        harness.clock.advance(11 * 60);
+        service.price_book(Game::Poe1, &covens()).await.unwrap();
+        while replay.urls().len() < 2 {
+            tokio::task::yield_now().await;
+        }
+        // Long past the cooldown, stale reads still send nothing
+        for _ in 0..3 {
+            harness.clock.advance(10 * 60);
+            for _ in 0..10 {
+                let book = service.price_book(Game::Poe1, &covens()).await.unwrap();
+                assert_eq!(book.age, Age::Stale);
+                tokio::task::yield_now().await;
+            }
+        }
+        assert_eq!(replay.urls().len(), 2);
+
+        service.retry_rejected();
+        while service.price_book(Game::Poe1, &covens()).await.unwrap().age == Age::Stale {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(replay.urls().len(), 3);
+    });
+}
+
+#[test]
+fn a_cancelled_request_frees_its_host() {
+    runtime().block_on(async {
+        let harness = Harness::new();
+        let replay = Replay::new(vec![ok(NINJA_POE1, "ninja-poe1-dense.json")]);
+        let hanging = Hang::new(replay.clone());
+        let service = harness.service(&hanging).await;
+
+        let cancelled = tokio::time::timeout(
+            Duration::from_millis(50),
+            service.price_book(Game::Poe1, &covens()),
+        )
+        .await;
+        assert!(cancelled.is_err(), "the first request never answers");
+        // A leaked permit would keep the host discovering for 30 seconds
+        let book = tokio::time::timeout(
+            Duration::from_secs(5),
+            service.price_book(Game::Poe1, &covens()),
+        )
+        .await
+        .expect("the host is free again");
+        assert!(book.is_ok());
     });
 }

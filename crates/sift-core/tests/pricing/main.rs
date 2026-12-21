@@ -9,7 +9,7 @@ use std::{
     future::Future,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -108,6 +108,32 @@ impl HttpTransport for Replay {
     }
 }
 
+/// A transport whose first request never answers, then replays
+#[derive(Clone, Debug)]
+struct Hang {
+    replay: Replay,
+    hung: Arc<AtomicBool>,
+}
+
+impl Hang {
+    fn new(replay: Replay) -> Self {
+        Self {
+            replay,
+            hung: Arc::default(),
+        }
+    }
+}
+
+impl HttpTransport for Hang {
+    async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+        if self.hung.swap(true, Ordering::SeqCst) {
+            self.replay.send(request).await
+        } else {
+            std::future::pending().await
+        }
+    }
+}
+
 /// A service over a temporary cache directory
 struct Harness {
     dir: TempDir,
@@ -122,14 +148,17 @@ impl Harness {
         }
     }
 
-    async fn service(&self, replay: &Replay) -> PricingService<Replay, TestClock> {
+    async fn service<T: HttpTransport + Clone + 'static>(
+        &self,
+        transport: &T,
+    ) -> PricingService<T, TestClock> {
         let cache = Cache::open(self.dir.path()).await.unwrap();
         // Hosts that name no policy pause after each response; keep tests fast
         let limiters = Limiters::with_config(LimiterConfig {
             margin: Duration::ZERO,
             discovery_backoff: Duration::from_millis(1),
         });
-        PricingService::new(replay.clone(), cache, self.clock.clone(), limiters)
+        PricingService::new(transport.clone(), cache, self.clock.clone(), limiters)
     }
 }
 

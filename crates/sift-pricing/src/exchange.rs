@@ -30,7 +30,8 @@ const BASE_URL: &str = "https://web.poecdn.com/api/currency-exchange";
 pub const HOUR: u64 = 3600;
 
 /// A complete hour never changes, so it stays fresh until a newer hour
-/// replaces it; a not-yet-published hour is retried after five minutes
+/// replaces it. A failed request is retried after five minutes; a
+/// not-yet-published hour only at the next hour boundary, as GGG asks
 const POLICY: CachePolicy = CachePolicy {
     fresh: Duration::from_hours(3),
     stale: Duration::from_hours(21),
@@ -121,6 +122,13 @@ impl Feed for ExchangeFeed {
 
     fn is_cacheable(&self, digest: &Digest) -> bool {
         digest.covers(self.hour)
+    }
+
+    /// The end of the stream: GGG asks callers to wait for the next hourly
+    /// boundary
+    fn retry_at(&self, _digest: &Digest, now: u64) -> u64 {
+        now.saturating_sub(now.rem_euclid(HOUR))
+            .saturating_add(HOUR)
     }
 }
 
@@ -326,6 +334,12 @@ mod tests {
             "https://web.poecdn.com/api/currency-exchange/poe2/1797865200"
         );
         assert_eq!(ExchangeFeed::new(Game::Poe1, 5).previous(), None);
+        // An unpublished hour is asked for again at the next boundary
+        let end = Digest {
+            next_change_id: feed.hour(),
+            markets: Vec::new(),
+        };
+        assert_eq!(feed.retry_at(&end, 1_797_870_000), 1_797_872_400);
     }
 
     #[test]

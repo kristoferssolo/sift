@@ -85,12 +85,18 @@ impl Limiters {
         &self,
         host: Host,
         endpoint: &Endpoint,
-    ) -> Result<Permit, PricingError> {
+    ) -> Result<PermitGuard<'_>, PricingError> {
         let deadline = later(Instant::now(), MAX_WAIT);
         loop {
             let acquired = lock(self.get(host)).acquire(endpoint);
             let denied = match acquired {
-                Ok(permit) => return Ok(permit),
+                Ok(permit) => {
+                    return Ok(PermitGuard {
+                        limiters: self,
+                        host,
+                        permit: Some(permit),
+                    });
+                }
                 Err(denied) => denied,
             };
             let until = match denied {
@@ -104,22 +110,38 @@ impl Limiters {
             tokio::time::sleep_until(until.into()).await;
         }
     }
+}
 
-    /// Report a response and return how the limiter classified it
-    pub(super) fn complete<H: Headers + ?Sized>(
-        &self,
-        host: Host,
-        permit: Permit,
-        status: u16,
-        headers: &H,
-    ) -> Completion {
-        lock(self.get(host))
-            .complete(permit, status, headers)
-            .completion
+/// A reserved slot that is abandoned unless completed, so a cancelled
+/// request never keeps its host's slot
+pub(super) struct PermitGuard<'a> {
+    limiters: &'a Limiters,
+    host: Host,
+    /// Taken by `complete` or on drop
+    permit: Option<Permit>,
+}
+
+impl PermitGuard<'_> {
+    /// Report the response and return how the limiter classified it
+    pub(super) fn complete<H: Headers + ?Sized>(mut self, status: u16, headers: &H) -> Completion {
+        self.permit.take().map_or(
+            // Unreachable: only `complete`, which consumes the guard, and
+            // `drop` take the permit
+            Completion::Success,
+            |permit| {
+                lock(self.limiters.get(self.host))
+                    .complete(permit, status, headers)
+                    .completion
+            },
+        )
     }
+}
 
-    pub(super) fn abandon(&self, host: Host, permit: Permit) {
-        lock(self.get(host)).abandon(permit);
+impl Drop for PermitGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(permit) = self.permit.take() {
+            lock(self.limiters.get(self.host)).abandon(permit);
+        }
     }
 }
 

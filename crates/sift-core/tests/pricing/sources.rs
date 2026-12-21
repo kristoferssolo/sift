@@ -58,7 +58,6 @@ fn exchange_rates_use_the_newest_published_hour() {
         let replay = Replay::new(vec![
             ok(EXCHANGE_POE1_15, "exchange-poe1-1797865200.json"),
             ok(EXCHANGE_POE1_16, "exchange-poe1-1797868800.json"),
-            ok(EXCHANGE_POE1_16, "exchange-poe1-1797868800.json"),
         ]);
         let service = harness
             .service(&replay)
@@ -77,13 +76,12 @@ fn exchange_rates_use_the_newest_published_hour() {
         let rates = service.exchange_rates(Game::Poe1, &covens).await.unwrap();
         assert!(rates.value.value(DIVINE_ORB).is_some());
         assert_eq!(replay.urls(), [EXCHANGE_POE1_15, EXCHANGE_POE1_16]);
-        // Within the five minute retry nothing more is sent, then one retry
-        harness.clock.advance(60);
-        service.exchange_rates(Game::Poe1, &covens).await.unwrap();
+        // GGG asks for no new request before the next hour boundary (18:00)
+        for _ in 0..4 {
+            harness.clock.advance(10 * 60);
+            service.exchange_rates(Game::Poe1, &covens).await.unwrap();
+        }
         assert_eq!(replay.urls().len(), 2);
-        harness.clock.advance(5 * 60);
-        service.exchange_rates(Game::Poe1, &covens).await.unwrap();
-        assert_eq!(replay.urls().len(), 3);
     });
 }
 

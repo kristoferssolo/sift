@@ -38,6 +38,11 @@ pub trait Feed {
     fn is_cacheable(&self, _output: &Self::Output) -> bool {
         true
     }
+
+    /// When to ask again after an uncacheable response fetched at `now`
+    fn retry_at(&self, _output: &Self::Output, now: u64) -> u64 {
+        now.saturating_add(self.policy().retry.as_secs())
+    }
 }
 
 /// How long a cached response stays useful
