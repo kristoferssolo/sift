@@ -4,7 +4,7 @@ external = ["dhat", "divan", "gungraun"]
 
 [sift-platform-api]
 layer = 0
-external = ["divan", "gungraun"]
+external = ["divan", "gungraun", "thiserror"]
 
 [sift-store]
 layer = 2
@@ -62,7 +62,7 @@ external = ["iced"]
 
 [sift-platform]
 layer = 5
-external = ["divan", "gungraun"]
+external = ["divan", "gungraun", "proptest", "thiserror"]
 
 [sift-shell]
 layer = 6

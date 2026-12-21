@@ -1,0 +1,9 @@
+# PoE2 windowed is dragged from a 1080p monitor at 100% to a 125% monitor on
+# its left, whose physical origin is negative; mid-drag the backend loses the
+# position
+0    outputs 1@0,0+1920x1080=0,0+1920x1080 2@-1536,0+1536x864=-1920,0+1920x1080
+0    attach 1 exact 1 100,100+1280x720 windowed Path of Exile 2
+0    focus 1 on
+3000 move 1 unknown
+3200 move 1 exact 2 -1436,80+1280x720
+6000 detach 1

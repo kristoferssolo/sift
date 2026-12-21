@@ -1,0 +1,9 @@
+# PoE1 fullscreen moves from a 1080p monitor at 100% to a 4K monitor at 150%,
+# then the 4K monitor is unplugged and the game falls back
+0     outputs 1@0,0+1920x1080=0,0+1920x1080 2@1920,0+2560x1440=1920,0+3840x2160
+0     attach 1 exact 1 0,0+1920x1080 fullscreen Path of Exile
+0     focus 1 on
+4000  move 1 exact 2 1920,0+2560x1440
+9000  outputs 1@0,0+1920x1080=0,0+1920x1080
+9010  move 1 exact 1 0,0+1920x1080
+12000 detach 1

@@ -1,37 +1,31 @@
-//! Layer 0 portable geometry for platform events
-use std::num::NonZeroU32;
+//! Layer 0 platform contracts: traits, events, capabilities and geometry
+//!
+//! See [ADR 0006](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0006-platform-abstraction.md).
+//! Adapters are synchronous and push [`PlatformEvent`]s into a non-blocking
+//! [`EventSink`]; retries, timeouts, staleness and debouncing are `sift-core`
+//! policy. Windows and outputs are opaque ids: no native handle appears in
+//! this crate, and it depends on no OS crate, toolkit or runtime.
+mod capabilities;
+mod clipboard;
+mod error;
+mod event;
+mod focus;
+mod geometry;
+mod input;
+mod window;
 
-/// Positive scale in 120ths, so 150% is 180
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Scale(pub NonZeroU32);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LogicalRect {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PhysicalRect {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
-
-impl TryFrom<u32> for Scale {
-    type Error = std::num::TryFromIntError;
-    fn try_from(units: u32) -> Result<Self, Self::Error> {
-        NonZeroU32::try_from(units).map(Self)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn zero_is_not_a_scale() {
-        assert!(Scale::try_from(0).is_err());
-    }
-}
+pub use crate::{
+    capabilities::{
+        Backend, Capabilities, ClickThrough, ClipboardAccess, HotkeyMode, Presentation, Tracking,
+    },
+    clipboard::{Clipboard, ClipboardSequence, ClipboardText},
+    error::{Feature, PlatformError},
+    event::{EventSink, PlatformEvent, SharedSink, SinkError},
+    focus::{FocusControl, FocusTarget},
+    geometry::{LogicalRect, Output, OutputId, PhysicalRect, Placement, Scale},
+    input::{
+        Chord, HotkeyBinding, HotkeyId, HotkeyPress, HotkeyService, Injection, InputInjector, Key,
+        KeyPress, Modifiers,
+    },
+    window::{GameWindowId, GameWindowTracker, WindowEvent},
+};

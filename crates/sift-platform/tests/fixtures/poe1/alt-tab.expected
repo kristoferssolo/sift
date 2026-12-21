@@ -1,0 +1,7 @@
+0    outputs 1@0,0+1920x1080=0,0+1920x1080
+0    attach 1 exact 1 0,0+1920x1080 fullscreen Path of Exile
+0    focus 1 on
+2100 focus 1 off
+5000 focus 1 on
+9000 focus 1 off
+9000 detach 1

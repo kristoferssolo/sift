@@ -1,0 +1,14 @@
+# A price check: the hotkey, the game's copy, then the price panel's search
+# field takes the keyboard and hands it back; later the player alt-tabs away
+0     outputs 1@0,0+1920x1080=0,0+1920x1080
+0     attach 1 exact 1 0,0+1920x1080 fullscreen Path of Exile 2
+0     focus 1 on
+2000  hotkey 1 1
+2045  clipboard 101
+2300  focus 1 off
+2300  overlay-focus on
+6000  overlay-focus off
+6020  focus 1 on        # a 20 ms gap stays inside the grace period
+9000  focus 1 off
+9000  overlay-focus off # already off: no change
+12000 detach 1

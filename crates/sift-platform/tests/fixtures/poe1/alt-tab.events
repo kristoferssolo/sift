@@ -1,0 +1,9 @@
+# PoE1 fullscreen; the player alt-tabs away and back, then flicks away and straight back
+0    outputs 1@0,0+1920x1080=0,0+1920x1080
+0    attach 1 exact 1 0,0+1920x1080 fullscreen Path of Exile
+0    focus 1 on
+2000 focus 1 off  # alt-tab to the browser
+5000 focus 1 on
+7000 focus 1 off  # alt-tab and straight back
+7060 focus 1 on
+9000 detach 1

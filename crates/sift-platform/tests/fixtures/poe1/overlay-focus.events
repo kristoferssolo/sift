@@ -1,0 +1,13 @@
+# Keyboard focus moves into Sift's search field and back, then the player
+# clicks another application while Sift has focus
+0     outputs 1@0,0+1920x1080=0,0+1920x1080
+0     attach 1 exact 1 0,0+1920x1080 fullscreen Path of Exile
+0     focus 1 on
+3000  focus 1 off        # the game deactivates first
+3030  overlay-focus on   # then Sift's surface gains the keyboard
+8000  overlay-focus off  # Escape hands focus back
+8000  focus 1 on
+12000 focus 1 off
+12020 overlay-focus on
+15000 overlay-focus off  # another application takes focus
+20000 detach 1

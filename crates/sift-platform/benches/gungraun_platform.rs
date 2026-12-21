@@ -14,7 +14,7 @@ use std::{hint::black_box, num::NonZeroU32};
 #[cfg(target_os = "linux")]
 use gungraun::prelude::*;
 #[cfg(target_os = "linux")]
-use sift_platform::to_physical;
+use sift_platform::coords::to_physical;
 #[cfg(target_os = "linux")]
 use sift_platform_api::{LogicalRect, PhysicalRect, Scale};
 

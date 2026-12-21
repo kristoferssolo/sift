@@ -3897,7 +3897,10 @@ version = "0.1.0"
 dependencies = [
  "divan",
  "gungraun",
+ "proptest",
+ "sift-game",
  "sift-platform-api",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3906,6 +3909,7 @@ version = "0.1.0"
 dependencies = [
  "divan",
  "gungraun",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

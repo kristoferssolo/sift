@@ -1,0 +1,9 @@
+# PoE1 launched windowed on a 1080p monitor at 100%, dragged, then closed
+0     outputs 1@0,0+1920x1080=0,0+1920x1080
+1200  attach 1 exact 1 160,90+1600x900 windowed Path of Exile
+1200  focus 1 on
+1250  move 1 exact 1 160,90+1600x900  # a repeated geometry notification
+4000  move 1 exact 1 200,120+1600x900
+4034  move 1 exact 1 240,150+1600x900
+60000 focus 1 off                     # the window closes
+60000 detach 1
