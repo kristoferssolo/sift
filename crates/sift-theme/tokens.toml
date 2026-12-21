@@ -120,6 +120,10 @@ focus = "#f8e7bf"
 [poe1.surface]
 alpha = 0.92
 sheen-peak = "#ffffff08"
+# The sheen fades out by `sheen-stop`; from `shade-stop` it darkens to `shade`
+sheen-stop = "30%"
+shade-stop = "70%"
+shade = "#00000040"
 
 [poe1.backdrop]
 base = "#08080b"
@@ -198,6 +202,9 @@ focus = "#fff7e2"
 [poe2.surface]
 alpha = 0.88
 sheen-peak = "#ffffff0d"
+sheen-stop = "35%"
+shade-stop = "70%"
+shade = "#00000033"
 
 [poe2.backdrop]
 base = "#110e0c"

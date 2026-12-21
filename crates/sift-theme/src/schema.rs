@@ -226,6 +226,12 @@ pub struct SurfaceTokens {
     pub alpha: f32,
     /// `--surface-sheen-peak`
     pub sheen_peak: Color,
+    /// `--surface-sheen-stop`
+    pub sheen_stop: Percent,
+    /// `--surface-shade-stop`
+    pub shade_stop: Percent,
+    /// `--surface-shade`
+    pub shade: Color,
 }
 
 /// `--backdrop-*` tokens

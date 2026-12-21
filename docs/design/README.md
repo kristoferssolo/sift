@@ -51,3 +51,16 @@ Changes from the provisional Reliquary sheet:
 - **Left out:** mock page chrome (`--chrome-*`, `--layout-*`, `--states-head`, `--backdrop-image`, `--texture-grain`, the `--stone-sheen` gradient) stays local to the mocks that need it. `--backdrop-base` and `--backdrop-peak` remain because the contrast check uses the peak.
 
 The D1 mock keeps its provisional sheet as the record of the selection; it was not switched to the generated file because it also depends on the page-chrome properties above.
+
+## D3 widget foundation
+
+`sift-widgets` draws the Reliquary frame from theme tokens and one texture atlas. `cargo run --example gallery -p sift-widgets` shows every primitive for both games at 1.0, 1.25, 1.5 and 2.0 times the window scale.
+
+- **Atlas.** The ornaments in [`assets/ornaments`](../../assets/ornaments) are original SVGs that reuse the mock's corner, dot chain and separator geometry. `cargo xtask atlas` rasterizes them at 2x into `crates/sift-widgets/src/atlas/atlas.png` and its sprite table; `cargo xtask atlas --check` (part of `just check`) fails on drift beyond a tolerance of 2 per channel, which absorbs rasterizer differences between CPUs. Each sprite stores two coverage inks, highlight and base, that the shader tints from `frame-*` tokens, so the games differ only in tokens and their edge tile.
+- **Frame.** Corners overhang the frame by `frame-corner-overhang` and are mirrored from one sprite. Edges tile the per-game dot chain from the centre outwards, like the mock's `background-position: center`. Every tile edge snaps to a device pixel and continues from the previous tile's snapped end, which a geometry test checks for gaps and overlaps at each scale.
+- **Surface sheen.** The mock's `--stone-sheen` gradient is now tokens: `surface-sheen-stop`, `surface-shade-stop` and `surface-shade`, next to the existing `surface-sheen-peak`.
+- **Glow.** A Gaussian rounded-rectangle glow in its own wgpu pipeline, used for the unique name halo and available as a standalone shader widget.
+- **Text.** Labels apply token tracking, OpenType small caps (`smcp`) and a text shadow through cosmic-text. Trailing tracking after the last glyph is trimmed so centred labels stay centred.
+- **Fonts.** Marcellus SC and EB Garamond are vendored in [`assets/fonts`](../../assets/fonts) and registered at startup; a test resolves each font role to its family, weight and style.
+- **Layering.** A panel draws its surface and frame below its content, and the content on a new layer above them. Unlike the mock, the frame never covers content.
+- **Cost.** `just bench` runs `divan_widgets`, the CPU prepare for a full item card frame and its separators (about 7 µs on an Apple Silicon Mac), and `divan_render`, which prepares and draws the frame, separators and name glow on the GPU. On the same Mac the GPU run takes 1.60 to 1.65 ms per frame against 1.56 ms for an empty frame's clear, submit and wait, so the panel's own share is about 40 to 90 µs. Text and the surface fill are drawn by iced's own pipelines and are not included.

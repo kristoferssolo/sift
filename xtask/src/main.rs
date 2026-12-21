@@ -1,4 +1,6 @@
-//! Development tooling: layer validation, data bundles and design token codegen
+//! Development tooling: layer validation, data bundles, design token codegen
+//! and the ornament atlas
+pub mod atlas;
 pub mod codegen;
 pub mod data;
 use cargo_metadata::MetadataCommand;
@@ -91,7 +93,11 @@ fn main() -> color_eyre::Result<()> {
         (Some("data"), Some("--check"), None) => return data::run(true),
         (Some("codegen"), None, None) => return codegen::run(false),
         (Some("codegen"), Some("--check"), None) => return codegen::run(true),
-        _ => bail!("usage: cargo xtask layers | data [--check] | codegen [--check]"),
+        (Some("atlas"), None, None) => return atlas::run(false),
+        (Some("atlas"), Some("--check"), None) => return atlas::run(true),
+        _ => bail!(
+            "usage: cargo xtask layers | data [--check] | codegen [--check] | atlas [--check]"
+        ),
     }
     let rules: Rules =
         toml::from_str(include_str!("../layers.toml")).wrap_err("loading layers.toml")?;

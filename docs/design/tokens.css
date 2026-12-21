@@ -72,6 +72,9 @@
   --color-focus: #f8e7bf;
   --surface-alpha: 0.92;
   --surface-sheen-peak: #ffffff08;
+  --surface-sheen-stop: 30%;
+  --surface-shade-stop: 70%;
+  --surface-shade: #00000040;
   --backdrop-base: #08080b;
   --backdrop-peak: #3e3a46;
   --rarity-gem: #1aa29b;
@@ -124,6 +127,9 @@
   --color-focus: #fff7e2;
   --surface-alpha: 0.88;
   --surface-sheen-peak: #ffffff0d;
+  --surface-sheen-stop: 35%;
+  --surface-shade-stop: 70%;
+  --surface-shade: #00000033;
   --backdrop-base: #110e0c;
   --backdrop-peak: #5e4a36;
   --rarity-gem: #74cabf;

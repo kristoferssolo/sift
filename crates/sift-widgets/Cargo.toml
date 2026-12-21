@@ -17,5 +17,16 @@ image.workspace = true
 sift-game.workspace = true
 sift-theme.workspace = true
 
+[dev-dependencies]
+divan.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 iced = { workspace = true, features = ["x11", "wayland"] }
+
+[[bench]]
+name = "divan_widgets"
+harness = false
+
+[[bench]]
+name = "divan_render"
+harness = false
