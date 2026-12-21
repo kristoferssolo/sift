@@ -1,0 +1,39 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Waystones | rarity: Rare | copy: Advanced
+name: Blasted Control
+base: Waystone (Tier 16)
+item level: 79 | quality: - | gem level: - | map tier: 16 | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Monster Level = 80
+  Revives Available = 0 (augmented)
+  Pack Size = +20% (augmented)
+  Magic Monsters = +30% (augmented)
+  Rare Monsters = +71% (augmented)
+  Waystone Drop Chance = +90% (augmented)
+  Item Rarity = +17% (augmented)
+  Monster Rarity = +32% (augmented)
+  Item Rarity = +17% (augmented)
+  Monster Effectiveness = +45% (augmented)
+properties:
+  Item Level = 79
+modifiers:
+  Explicit Prefix [Prefix Modifier "Painful" Tier(1)]
+    30% increased Monster Damage | rolls ["30[26..30]"]
+  Explicit Prefix [Prefix Modifier "Enduring" Tier(1)]
+    Monsters are Armoured | rolls []
+  Explicit Prefix [Prefix Modifier "Slowing" Tier(1)]
+    Players are periodically Cursed with Temporal Chains <unscalable> | rolls []
+  Explicit Suffix [Suffix Modifier "of the Unwavering" Tier(1)]
+    Monsters have 71% increased Ailment Threshold | rolls ["71[70..79]"]
+    Monsters have 72% increased Stun Threshold | rolls ["72[70..79]"]
+  Explicit Suffix [Suffix Modifier "of Drought" Tier(1)]
+    Players gain 33% reduced Flask Charges | rolls ["33[35..30]"]
+  Explicit Suffix [Suffix Modifier "of Shattering" Tier(1)]
+    Monsters Break Armour equal to 36% of Physical Damage dealt | rolls ["36[30..45]"]
+text: 1 lines
+flags: [Corrupted]

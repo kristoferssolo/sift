@@ -1,0 +1,24 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: - | rarity: Gem | copy: Indistinguishable
+name: Mirage Archer
+base: -
+item level: - | quality: - | gem level: 14 | map tier: - | stack: -
+requires: level 58 | str - | dex 103 | int -
+sockets: G G G G (4 sockets, 1 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  | Buff, Persistent, Trigger, Duration, Meta
+  Level = 14
+  Reservation = 60 Spirit
+requirements inline: ["Level 58, 103 Dex", "Spear, Bow, Crossbow"]
+sockets: G G G G
+text: 1 lines
+text: 1 lines
+text: 2 lines
+text: 1 lines
+properties:
+  Cooldown Time = 10.00s
+text: 1 lines
+text: 1 lines

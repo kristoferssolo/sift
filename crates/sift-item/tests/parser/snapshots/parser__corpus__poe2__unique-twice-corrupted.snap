@@ -1,0 +1,32 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Body Armours | rarity: Unique | copy: Advanced
+name: The Covenant
+base: Explorer Armour
+item level: 79 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 52 | str - | dex 41 | int 41
+sockets: S S (2 sockets, 1 linked) | flags: [TwiceCorrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Evasion Rating = 342 (augmented)
+  Energy Shield = 118 (augmented)
+requirements inline: ["Level 52, 41 Dex, 41 Int"]
+sockets: S S
+properties:
+  Item Level = 79
+modifiers:
+  Rune
+    +20 to Spirit <Rune> | rolls ["20"]
+modifiers:
+  Corruption [Corruption Enhancement ["Elemental", "Resistance"]]
+    +10% to all Elemental Resistances | rolls ["10"]
+modifiers:
+  Explicit [Unique Modifier ["Defences"]]
+    124% increased Evasion and Energy Shield | rolls ["124[100..150]"]
+  Explicit [Unique Modifier ["Life"]]
+    +70 to maximum Life | rolls ["70[60..80]"]
+  Explicit [Unique Modifier]
+    Your Spells are triggered by Blood Price | rolls []
+text: 1 lines
+flags: [TwiceCorrupted]

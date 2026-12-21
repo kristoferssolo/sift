@@ -1,0 +1,22 @@
+Item Class: Support Skill Gems
+Rarity: Gem
+Multistrike Support
+--------
+Attack, Support, Melee, Strike
+Level: 20
+Cost & Reservation Multiplier: 150%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Str: 75
+Dex: 51
+--------
+Supports melee attack skills, making them repeat when used, targeting a random enemy.
+--------
+Supported Skills Repeat an additional 2 times
+Supported Skills have 44% more Attack Speed
+--------
+Experience: 1/342,004,647
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Active Skill Gem you wish to augment. Right click to remove from a socket.

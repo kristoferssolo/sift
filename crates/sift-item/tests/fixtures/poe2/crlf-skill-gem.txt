@@ -1,0 +1,19 @@
+Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Lightning, Spell, Projectile, Duration
+Level: 15
+Cost: 33 Mana
+Cast Time: 0.70 sec
+Critical Hit Chance: 9.00%
+--------
+Requires: Level 54, 91 Int
+--------
+Launch a spray of sparking Projectiles that travel erratically along the ground until they hit an enemy or expire.
+--------
+Deals 9 to 172 Lightning Damage
+Fires 6 Projectiles
+
+--------
+Place into an empty ​Skill Gem socket in your Skills Panel

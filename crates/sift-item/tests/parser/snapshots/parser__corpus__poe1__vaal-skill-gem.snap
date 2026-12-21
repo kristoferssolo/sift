@@ -1,0 +1,31 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Active Skill Gems | rarity: Gem | copy: Indistinguishable
+name: Vaal Grace
+base: -
+item level: - | quality: 23 | gem level: 21 | map tier: - | stack: -
+requires: level 72 | str - | dex 155 | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  | Aura, Vaal, Spell, AoE, Duration
+  Level = 21 (Max)
+  Cost & Reservation Multiplier = 100%
+  Reservation = 50% Mana
+  Cooldown Time = 1.20 sec
+  Cast Time = 0.60 sec
+  Quality = +23% (augmented)
+requirements block: 2 lines
+text: 1 lines
+text: 2 lines
+properties:
+  Experience = 1/3,000,000,000
+text: 1 lines
+properties:
+  Souls Per Use = 30
+  | Can Store 1 Use
+  Soul Gain Prevention = 6 sec
+text: 2 lines
+text: 1 lines
+flags: [Corrupted]

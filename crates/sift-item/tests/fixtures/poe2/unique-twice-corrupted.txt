@@ -1,0 +1,29 @@
+Item Class: Body Armours
+Rarity: Unique
+The Covenant
+Explorer Armour
+--------
+Evasion Rating: 342 (augmented)
+Energy Shield: 118 (augmented)
+--------
+Requires: Level 52, 41 Dex, 41 Int
+--------
+Sockets: S S
+--------
+Item Level: 79
+--------
++20 to Spirit (rune)
+--------
+{ Corruption Enhancement — Elemental, Resistance }
++10% to all Elemental Resistances
+--------
+{ Unique Modifier — Defences }
+124(100-150)% increased Evasion and Energy Shield
+{ Unique Modifier — Life }
++70(60-80) to maximum Life
+{ Unique Modifier }
+Your Spells are triggered by Blood Price
+--------
+The faithful pay in blood, and are paid in power.
+--------
+Twice Corrupted

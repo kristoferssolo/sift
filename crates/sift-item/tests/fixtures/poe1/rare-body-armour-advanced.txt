@@ -1,0 +1,28 @@
+Item Class: Body Armours
+Rarity: Rare
+Carrion Shell
+Vaal Regalia
+--------
+Quality: +20% (augmented)
+Energy Shield: 498 (augmented)
+--------
+Requirements:
+Level: 68
+Int: 194
+--------
+Sockets: B-B-B-B-G-R 
+--------
+Item Level: 86
+--------
+{ Prefix Modifier "Seraphim's" (Tier: 1) — Defences, Energy Shield }
+41(39-42)% increased Energy Shield
++15(14-15)% to Stun and Block Recovery
+{ Prefix Modifier "Prior's" (Tier: 2) — Life, Defences, Energy Shield }
++31(29-33) to maximum Energy Shield
++22(20-25) to maximum Life
+{ Suffix Modifier "of the Rainbow" (Tier: 2) — Elemental, Fire, Cold, Lightning, Resistance }
++14(12-14)% to all Elemental Resistances
+{ Master Crafted Suffix Modifier "of Craft" (Rank: 2) — Attribute }
++19(16-20) to Intelligence
+--------
+Shaper Item

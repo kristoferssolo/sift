@@ -1,0 +1,18 @@
+Item Class: Rings
+Rarity: Rare
+Rapture Loop
+Two-Stone Ring
+--------
+Requirements:
+Level: 49
+--------
+Item Level: 84
+--------
++14% to Fire and Cold Resistances (implicit)
+--------
++42 to maximum Life
++38% to Lightning Resistance
+Adds 4 to 9 Physical Damage to Attacks
++12% to Fire Resistance (crafted)
+--------
+Corrupted

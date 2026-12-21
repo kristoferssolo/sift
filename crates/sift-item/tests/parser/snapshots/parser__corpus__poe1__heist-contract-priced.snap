@@ -1,0 +1,19 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Contracts | rarity: Normal | copy: Indistinguishable
+name: Contract: Smuggler's Den
+base: -
+item level: 81 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: ~price 5 chaos
+properties:
+  Client = Ondar
+  Heist Target = Golden Idol (Moderate Value)
+  Area Level = 81
+  | Requires Lockpicking (Level 4)
+properties:
+  Item Level = 81
+text: 1 lines
+note: ~price 5 chaos

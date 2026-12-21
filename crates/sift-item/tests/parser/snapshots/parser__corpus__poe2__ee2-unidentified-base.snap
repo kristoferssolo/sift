@@ -1,0 +1,16 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Wands | rarity: Rare | copy: Indistinguishable
+name: Volatile Wand
+base: -
+item level: 69 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int 113
+sockets: - | flags: [Unidentified] | corrupted: false | mirrored: false | unidentified: true | note: -
+requirements inline: ["113 Intelligence"]
+properties:
+  Item Level = 69
+properties:
+  Grants Skill = Level 15 Volatile Dead
+flags: [Unidentified]

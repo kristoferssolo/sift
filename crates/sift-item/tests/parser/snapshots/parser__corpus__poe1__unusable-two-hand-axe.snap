@@ -1,0 +1,25 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Two Hand Axes | rarity: Rare | copy: Advanced | unusable
+name: Dread Edge
+base: Despot Axe
+item level: 79 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 66 | str 140 | dex 86 | int -
+sockets: R-R-G (3 sockets, 3 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  | Two Hand Axe
+  Physical Damage = 102-170
+  Critical Strike Chance = 5.00%
+  Attacks per Second = 1.25
+  Weapon Range = 1.3 metres
+requirements block: 3 lines
+sockets: R-R-G
+properties:
+  Item Level = 79
+modifiers:
+  Explicit Prefix [Prefix Modifier "Tyrannical" Tier(3) ["Damage", "Physical", "Attack"]]
+    137% increased Physical Damage | rolls ["137[135..154]"]
+  Explicit Suffix [Suffix Modifier "of Celebration" Tier(3) ["Attack", "Speed"]]
+    17% increased Attack Speed | rolls ["17[17..19]"]

@@ -1,0 +1,18 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Helmets | rarity: Rare | copy: Indistinguishable
+name: Hubris Circlet
+base: -
+item level: 85 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 69 | str - | dex - | int 154
+sockets: B-B G (3 sockets, 2 linked) | flags: [Unidentified, Influence(SearingExarch), Influence(EaterOfWorlds)] | corrupted: false | mirrored: false | unidentified: true | note: -
+properties:
+  Energy Shield = 145
+requirements block: 2 lines
+sockets: B-B G
+properties:
+  Item Level = 85
+flags: [Unidentified]
+flags: [Influence(SearingExarch), Influence(EaterOfWorlds)]

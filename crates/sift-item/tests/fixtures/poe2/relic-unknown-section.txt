@@ -1,0 +1,14 @@
+Item Class: Relics
+Rarity: Magic
+Fortuitous Urn Relic of Enlightenment
+--------
+Item Level: 70
+--------
+{ Prefix Modifier "Fortuitous" }
+22(20-25)% increased Honour restored
+{ Suffix Modifier "of Enlightenment" }
+8(5-10)% increased Merchant prices
+--------
+Placed in the Relic Altar at the start of a Sanctum, ~~~~ Altar Bonus ~~~~
+--------
+Can be placed in the Relic Altar at the start of a Trial of the Sekhemas.

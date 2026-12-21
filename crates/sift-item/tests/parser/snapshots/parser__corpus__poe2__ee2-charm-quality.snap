@@ -1,0 +1,28 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Charms | rarity: Magic | copy: Advanced
+name: Sprouting Silver Charm of the Bountiful
+base: -
+item level: 80 | quality: 14 | gem level: - | map tier: - | stack: -
+requires: level 37 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +14% (augmented)
+  | Lasts 3.40 (augmented) Seconds
+  | Consumes 20 of 60 (augmented) Charges on use
+  | Currently has 0 Charges
+  | Your speed is unaffected by Slows
+requirements inline: ["Level 37"]
+properties:
+  Item Level = 80
+modifiers:
+  Implicit [Implicit Modifier]
+    Used when you are affected by a Slow <unscalable> | rolls []
+modifiers:
+  Explicit Prefix [Prefix Modifier "Sprouting" Tier(5) ["Charm", "Life"]]
+    Recover 106 Life when Used | rolls ["106[96..130]"]
+  Explicit Suffix [Suffix Modifier "of the Bountiful" Tier(3)]
+    51% increased Charges | rolls ["51[47..54]"]
+text: 1 lines

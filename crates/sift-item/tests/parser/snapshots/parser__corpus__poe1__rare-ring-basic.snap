@@ -1,0 +1,26 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Rings | rarity: Rare | copy: Basic
+name: Rapture Loop
+base: Two-Stone Ring
+item level: 84 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 49 | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+requirements block: 1 lines
+properties:
+  Item Level = 84
+modifiers:
+  Implicit
+    +14% to Fire and Cold Resistances <Implicit> | rolls ["14"]
+modifiers:
+  Explicit
+    +42 to maximum Life | rolls ["42"]
+  Explicit
+    +38% to Lightning Resistance | rolls ["38"]
+  Explicit
+    Adds 4 to 9 Physical Damage to Attacks | rolls ["4", "9"]
+  Crafted
+    +12% to Fire Resistance <Crafted> | rolls ["12"]
+flags: [Corrupted]

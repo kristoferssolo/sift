@@ -1,0 +1,14 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Stackable Currency | rarity: Currency | copy: Indistinguishable
+name: Chaos Orb
+base: -
+item level: - | quality: - | gem level: - | map tier: - | stack: 7/20
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Stack Size = 7/20
+text: 1 lines
+text: 2 lines

@@ -1,0 +1,22 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Shields | rarity: Normal | copy: Basic
+name: Superior Titanium Spirit Shield
+base: -
+item level: 74 | quality: 12 | gem level: - | map tier: - | stack: -
+requires: level 68 | str - | dex - | int 159
+sockets: B-B B (3 sockets, 2 linked) | flags: [Split] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Chance to Block = 25%
+  Energy Shield = 85 (augmented)
+  Quality = +12% (augmented)
+requirements block: 2 lines
+sockets: B-B B
+properties:
+  Item Level = 74
+modifiers:
+  Implicit
+    +10% to all Elemental Resistances <Implicit> | rolls ["10"]
+flags: [Split]

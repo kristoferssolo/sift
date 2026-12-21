@@ -1,0 +1,29 @@
+Item Class: Maps
+Rarity: Rare
+Vortex Haven
+Strand Map (Tier 16)
+--------
+Map Tier: 16
+Item Quantity: +84% (augmented)
+Item Rarity: +45% (augmented)
+Monster Pack Size: +29% (augmented)
+Quality: +20% (augmented)
+--------
+Item Level: 83
+--------
+Monster Level: 83
+--------
+{ Prefix Modifier "Fecund" (Tier: 1) }
+46(40-49)% more Monster Life
+{ Prefix Modifier "Savage" (Tier: 1) }
+26(22-25)% increased Monster Damage
+{ Prefix Modifier "Antagonist's" }
+Area has patches of Burning Ground — Unscalable Value
+{ Suffix Modifier "of Exposure" (Tier: 1) }
+Players have -12(-12--9)% to all maximum Resistances
+{ Suffix Modifier "of Toughness" }
+Monsters take 40% reduced Extra Damage from Critical Strikes
+--------
+Travel to this Map by using it in a personal Map Device. Maps can only be used once.
+--------
+Corrupted

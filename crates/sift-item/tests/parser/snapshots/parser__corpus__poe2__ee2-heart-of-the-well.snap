@@ -1,0 +1,27 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Jewels | rarity: Unique | copy: Advanced
+name: Heart of the Well
+base: Diamond
+item level: 73 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Limited to = 1
+properties:
+  Item Level = 73
+modifiers:
+  Explicit Prefix [Prefix Modifier "Veiled"]
+    Desecrated Prefix | rolls []
+  Explicit Prefix [Prefix Modifier "Veiled"]
+    Desecrated Prefix | rolls []
+  Explicit Suffix [Suffix Modifier "Veiled"]
+    Desecrated Suffix | rolls []
+  Explicit Suffix [Suffix Modifier "Veiled"]
+    Desecrated Suffix | rolls []
+  Explicit Suffix [Suffix Modifier "Veiled"]
+    Desecrated Suffix | rolls []
+text: 2 lines
+text: 1 lines

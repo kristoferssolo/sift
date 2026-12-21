@@ -1,0 +1,16 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Rings | rarity: Magic | copy: Advanced
+name: Sapphire Ring
+base: -
+item level: 54 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [UnidentifiedTier(4)] | corrupted: false | mirrored: false | unidentified: true | note: -
+properties:
+  Item Level = 54
+modifiers:
+  Implicit [Implicit Modifier ["Elemental", "Cold", "Resistance"]]
+    +23% to Cold Resistance | rolls ["23[20..30]"]
+flags: [UnidentifiedTier(4)]

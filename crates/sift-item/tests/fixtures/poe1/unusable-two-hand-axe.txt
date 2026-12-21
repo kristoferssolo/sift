@@ -1,0 +1,26 @@
+Item Class: Two Hand Axes
+Rarity: Rare
+You cannot use this item. Its stats will be ignored
+--------
+Dread Edge
+Despot Axe
+--------
+Two Hand Axe
+Physical Damage: 102-170
+Critical Strike Chance: 5.00%
+Attacks per Second: 1.25
+Weapon Range: 1.3 metres
+--------
+Requirements:
+Level: 66
+Str: 140 (unmet)
+Dex: 86
+--------
+Sockets: R-R-G 
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 3) — Damage, Physical, Attack }
+137(135-154)% increased Physical Damage
+{ Suffix Modifier "of Celebration" (Tier: 3) — Attack, Speed }
+17(17-19)% increased Attack Speed

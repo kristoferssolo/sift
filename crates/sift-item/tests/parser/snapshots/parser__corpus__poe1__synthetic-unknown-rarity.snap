@@ -1,0 +1,13 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Kingsmarch Shipments | rarity: Other("Cargo") | copy: Indistinguishable
+name: Crimson Iron Ore
+base: -
+item level: - | quality: - | gem level: - | map tier: - | stack: 1250/10000
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Stack Size = 1,250/10,000
+text: 1 lines

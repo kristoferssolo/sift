@@ -1,0 +1,33 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Maps | rarity: Rare | copy: Advanced
+name: Vortex Haven
+base: Strand Map (Tier 16)
+item level: 83 | quality: 20 | gem level: - | map tier: 16 | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Map Tier = 16
+  Item Quantity = +84% (augmented)
+  Item Rarity = +45% (augmented)
+  Monster Pack Size = +29% (augmented)
+  Quality = +20% (augmented)
+properties:
+  Item Level = 83
+properties:
+  Monster Level = 83
+modifiers:
+  Explicit Prefix [Prefix Modifier "Fecund" Tier(1)]
+    46% more Monster Life | rolls ["46[40..49]"]
+  Explicit Prefix [Prefix Modifier "Savage" Tier(1)]
+    26% increased Monster Damage | rolls ["26[22..25]"]
+  Explicit Prefix [Prefix Modifier "Antagonist's"]
+    Area has patches of Burning Ground <unscalable> | rolls []
+  Explicit Suffix [Suffix Modifier "of Exposure" Tier(1)]
+    Players have -12% to all maximum Resistances | rolls ["-12[-12..-9]"]
+  Explicit Suffix [Suffix Modifier "of Toughness"]
+    Monsters take 40% reduced Extra Damage from Critical Strikes | rolls ["40"]
+text: 1 lines
+flags: [Corrupted]

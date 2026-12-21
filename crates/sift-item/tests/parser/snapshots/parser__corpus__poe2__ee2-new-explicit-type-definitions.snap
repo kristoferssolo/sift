@@ -1,0 +1,33 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Amulets | rarity: Rare | copy: Advanced
+name: Brood Locket
+base: Gold Amulet
+item level: 81 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 60 | str - | dex - | int -
+sockets: - | flags: [Fractured] | corrupted: false | mirrored: false | unidentified: false | note: -
+requirements inline: ["Level 60"]
+properties:
+  Item Level = 81
+modifiers:
+  Enchant
+    Allocates Cooked <Enchant> | rolls []
+modifiers:
+  Implicit [Implicit Modifier]
+    18% increased Rarity of Items found | rolls ["18[12..20]"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Lady's" Tier(5)]
+    +30 to Spirit | rolls ["30[30..33]"]
+  Explicit Prefix [Prefix Modifier "Gentian" Tier(6) ["Mana"]]
+    +90 to maximum Mana | rolls ["90[90..104]"]
+  Explicit Prefix [Prefix Modifier "Incanter's" Tier(1) ["Damage", "Caster"]]
+    29% increased Spell Damage | rolls ["29[27..30]"]
+  Fractured Suffix [Fractured Suffix Modifier "of the Ice" Tier(2) ["Elemental", "Cold", "Resistance"]]
+    +37% to Cold Resistance | rolls ["37[36..40]"]
+  Explicit Suffix [Suffix Modifier "of the Sorcerer" Tier(1) ["Caster", "Gem"]]
+    +3 to Level of all Spell Skills | rolls ["3"]
+  Desecrated Suffix [Desecrated Suffix Modifier "of Amanamu" Tier(1) ["Elemental", "Fire", "Chaos", "Resistance"]]
+    +17% to Fire and Chaos Resistances | rolls ["17[13..17]"]
+flags: [Fractured]

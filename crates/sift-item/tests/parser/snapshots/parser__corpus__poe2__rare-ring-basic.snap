@@ -1,0 +1,26 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Rings | rarity: Rare | copy: Basic
+name: Golem Turn
+base: Ruby Ring
+item level: 79 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 52 | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+requirements inline: ["Level 52"]
+properties:
+  Item Level = 79
+modifiers:
+  Implicit
+    +26% to Fire Resistance <Implicit> | rolls ["26"]
+modifiers:
+  Explicit
+    +82 to maximum Life | rolls ["82"]
+  Explicit
+    +35% to Cold Resistance | rolls ["35"]
+  Explicit
+    11% increased Rarity of Items found | rolls ["11"]
+  Desecrated
+    +21% to Lightning Resistance <Desecrated> | rolls ["21"]
+flags: [Corrupted]

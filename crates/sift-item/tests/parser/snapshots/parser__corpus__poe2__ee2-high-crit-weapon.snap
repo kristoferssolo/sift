@@ -1,0 +1,22 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Talismans | rarity: Magic | copy: Advanced
+name: Devastating Spiny Talisman of Unmaking
+base: -
+item level: 81 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 67 | str 258 | dex - | int 195
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Physical Damage = 60-99
+  Critical Hit Chance = 15.95% (augmented)
+  Attacks per Second = 1.25
+requirements inline: ["Level 67, 258 (augmented) Str, 195 (augmented) Int"]
+properties:
+  Item Level = 81
+modifiers:
+  Explicit Prefix [Prefix Modifier "Devastating" Tier(1) ["Damage", "Elemental", "Fire", "Cold", "Lightning"]]
+    121% increased Elemental Damage with Attacks | rolls ["121[120..139]"]
+  Explicit Suffix [Suffix Modifier "of Unmaking" Tier(1) ["Attack", "Critical"]]
+    +4.95% to Critical Hit Chance | rolls ["4.95[4.41..5]"]

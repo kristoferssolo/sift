@@ -1,0 +1,29 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Body Armours | rarity: Rare | copy: Advanced
+name: Carrion Shell
+base: Vaal Regalia
+item level: 86 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 68 | str - | dex - | int 194
+sockets: B-B-B-B-G-R (6 sockets, 6 linked) | flags: [Influence(Shaper)] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +20% (augmented)
+  Energy Shield = 498 (augmented)
+requirements block: 2 lines
+sockets: B-B-B-B-G-R
+properties:
+  Item Level = 86
+modifiers:
+  Explicit Prefix [Prefix Modifier "Seraphim's" Tier(1) ["Defences", "Energy Shield"]]
+    41% increased Energy Shield | rolls ["41[39..42]"]
+    +15% to Stun and Block Recovery | rolls ["15[14..15]"]
+  Explicit Prefix [Prefix Modifier "Prior's" Tier(2) ["Life", "Defences", "Energy Shield"]]
+    +31 to maximum Energy Shield | rolls ["31[29..33]"]
+    +22 to maximum Life | rolls ["22[20..25]"]
+  Explicit Suffix [Suffix Modifier "of the Rainbow" Tier(2) ["Elemental", "Fire", "Cold", "Lightning", "Resistance"]]
+    +14% to all Elemental Resistances | rolls ["14[12..14]"]
+  Crafted Suffix [Master Crafted Suffix Modifier "of Craft" Rank(2) ["Attribute"]]
+    +19 to Intelligence | rolls ["19[16..20]"]
+flags: [Influence(Shaper)]

@@ -1,0 +1,28 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Jewels | rarity: Rare | copy: Basic
+name: Grim Spark
+base: Large Cluster Jewel
+item level: 84 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 54 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+requirements block: 1 lines
+properties:
+  Item Level = 84
+modifiers:
+  Enchant
+    Adds 8 Passive Skills <Enchant> | rolls ["8"]
+  Enchant
+    2 Added Passive Skills are Jewel Sockets <Enchant> | rolls ["2"]
+  Enchant
+    Added Small Passive Skills grant: 12% increased Fire Damage <Enchant> | rolls ["12"]
+modifiers:
+  Explicit
+    Added Small Passive Skills also grant: +2 to Strength | rolls ["2"]
+  Explicit
+    Added Small Passive Skills also grant: 3% increased Damage | rolls ["3"]
+  Explicit
+    1 Added Passive Skill is Burning Bright | rolls ["1"]
+text: 1 lines

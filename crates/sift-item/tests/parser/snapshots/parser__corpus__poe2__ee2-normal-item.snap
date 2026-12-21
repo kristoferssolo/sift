@@ -1,0 +1,17 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Helmets | rarity: Normal | copy: Indistinguishable
+name: Superior Divine Crown
+base: -
+item level: 81 | quality: 9 | gem level: - | map tier: - | stack: -
+requires: level 75 | str 67 | dex - | int 67
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +9% (augmented)
+  Armour = 174 (augmented)
+  Energy Shield = 60 (augmented)
+requirements inline: ["Level 75, 67 (augmented) Str, 67 (augmented) Int"]
+properties:
+  Item Level = 81

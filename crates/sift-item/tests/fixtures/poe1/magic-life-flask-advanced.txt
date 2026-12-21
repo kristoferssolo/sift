@@ -1,0 +1,24 @@
+Item Class: Life Flasks
+Rarity: Magic
+Bubbling Divine Life Flask of Staunching
+--------
+Quality: +20% (augmented)
+Recovers 1344 (augmented) Life over 7.00 Seconds
+Consumes 15 of 45 Charges on use
+Currently has 45 Charges
+Life Recovery occurs instantly
+--------
+Requirements:
+Level: 60
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Bubbling" (Tier: 1) — Life }
+50% reduced Amount Recovered
+135% increased Recovery rate
+50% of Recovery applied Instantly
+{ Suffix Modifier "of Staunching" (Tier: 1) }
+Grants Immunity to Bleeding for 13(12-14) seconds if used while Bleeding
+Grants Immunity to Corrupted Blood for 13(12-14) seconds if used while affected by Corrupted Blood
+--------
+Right click to drink. Can only hold charges while in belt. Refills as you kill monsters.

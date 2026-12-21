@@ -1,0 +1,16 @@
+Item Class: Amulets
+Rarity: Unique
+Astramentis
+Onyx Amulet
+--------
+Requirements:
+Level: 20
+--------
+Item Level: 82
+--------
++14 to all Attributes (implicit)
+--------
++92 to all Attributes
+-4 Physical Damage taken from Attack Hits
+--------
+Mirrored

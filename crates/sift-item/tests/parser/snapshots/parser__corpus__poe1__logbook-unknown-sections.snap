@@ -1,0 +1,22 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Expedition Logbooks | rarity: Magic | copy: Advanced
+name: Bountiful Expedition Logbook
+base: -
+item level: 83 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Area Level = 83
+properties:
+  Item Level = 83
+modifiers:
+  Explicit Prefix [Prefix Modifier "Bountiful" Tier(1)]
+    25% increased Quantity of Items found in this Area | rolls ["25[20..25]"]
+text: 2 lines
+text: 2 lines
+text: 2 lines
+text: 1 lines
+text: 1 lines

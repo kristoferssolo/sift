@@ -1,0 +1,21 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Support Skill Gems | rarity: Gem | copy: Indistinguishable
+name: Multistrike Support
+base: -
+item level: - | quality: 20 | gem level: 20 | map tier: - | stack: -
+requires: level 70 | str 75 | dex 51 | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  | Attack, Support, Melee, Strike
+  Level = 20
+  Cost & Reservation Multiplier = 150%
+  Quality = +20% (augmented)
+requirements block: 3 lines
+text: 1 lines
+text: 2 lines
+properties:
+  Experience = 1/342,004,647
+text: 1 lines

@@ -1,0 +1,35 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Body Armours | rarity: Rare | copy: Advanced
+name: Hate Pelt
+base: Soldier Cuirass
+item level: 80 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 65 | str 121 | dex - | int -
+sockets: S S S (3 sockets, 1 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: ~b/o 10 divine
+properties:
+  Quality = +20% (augmented)
+  Armour = 3075 (augmented)
+requirements inline: ["Level 65, 121 (unmet) Str"]
+sockets: S S S
+properties:
+  Item Level = 80
+modifiers:
+  Rune
+    54% increased Armour, Evasion and Energy Shield <Rune> | rolls ["54"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Impenetrable" Tier(1) ["Defences"]]
+    103% increased Armour | rolls ["103[101..110]"]
+  Explicit Prefix [Prefix Modifier "Hardened" Tier(1) ["Defences"]]
+    +70 to Armour | rolls ["70[70..86]"]
+    41% increased Armour | rolls ["41[39..42]"]
+  Desecrated Prefix [Prefix Modifier "Unmoving" Tier(2) ["Defences"]]
+    +256 to Armour <Desecrated> | rolls ["256[226..256]"]
+  Explicit Suffix [Suffix Modifier "of the Titan" Tier(1) ["Attribute"]]
+    +32 to Strength | rolls ["32[31..33]"]
+  Explicit Suffix [Suffix Modifier "of Allaying" Tier(3) ["Physical", "Ailment"]]
+    48% reduced Duration of Bleeding on You | rolls ["48[50..46]"]
+  Explicit Suffix [Suffix Modifier "of the Essence" Tier(1)]
+    Hits against you have 44% reduced Critical Damage Bonus | rolls ["44[40..50]"]
+note: ~b/o 10 divine

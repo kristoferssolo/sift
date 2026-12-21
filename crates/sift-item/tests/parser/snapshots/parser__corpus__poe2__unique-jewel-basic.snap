@@ -1,0 +1,20 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Jewels | rarity: Unique | copy: Basic
+name: From Nothing
+base: Diamond
+item level: 81 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Limited to = 1
+  Radius = Small
+properties:
+  Item Level = 81
+modifiers:
+  Explicit
+    Passives in Radius of Chaos Inoculation can be Allocated without being connected to your tree | rolls []
+text: 1 lines
+text: 1 lines

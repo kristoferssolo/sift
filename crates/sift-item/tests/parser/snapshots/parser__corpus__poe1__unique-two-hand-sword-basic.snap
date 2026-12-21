@@ -1,0 +1,37 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Two Hand Swords | rarity: Unique | copy: Basic
+name: Starforge
+base: Infernal Sword
+item level: 85 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 67 | str 113 | dex 113 | int -
+sockets: R-R-R-R-G-B (6 sockets, 6 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  | Two Hand Sword
+  Physical Damage = 410-728 (augmented)
+  Critical Strike Chance = 5.00%
+  Attacks per Second = 1.30
+  Weapon Range = 1.3 metres
+requirements block: 3 lines
+sockets: R-R-R-R-G-B
+properties:
+  Item Level = 85
+modifiers:
+  Implicit
+    30% increased Elemental Damage with Attack Skills <Implicit> | rolls ["30"]
+modifiers:
+  Explicit
+    Adds 70 to 90 Physical Damage | rolls ["70", "90"]
+  Explicit
+    517% increased Physical Damage | rolls ["517"]
+  Explicit
+    +92 to maximum Life | rolls ["92"]
+  Explicit
+    20% increased Area of Effect for Attacks | rolls ["20"]
+  Explicit
+    Deal no Elemental Damage | rolls []
+  Explicit
+    Your Physical Damage can Shock | rolls []
+text: 1 lines

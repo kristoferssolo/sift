@@ -1,0 +1,28 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Life Flasks | rarity: Magic | copy: Advanced
+name: Bubbling Divine Life Flask of Staunching
+base: -
+item level: 84 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 60 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +20% (augmented)
+  | Recovers 1344 (augmented) Life over 7.00 Seconds
+  | Consumes 15 of 45 Charges on use
+  | Currently has 45 Charges
+  | Life Recovery occurs instantly
+requirements block: 1 lines
+properties:
+  Item Level = 84
+modifiers:
+  Explicit Prefix [Prefix Modifier "Bubbling" Tier(1) ["Life"]]
+    50% reduced Amount Recovered | rolls ["50"]
+    135% increased Recovery rate | rolls ["135"]
+    50% of Recovery applied Instantly | rolls ["50"]
+  Explicit Suffix [Suffix Modifier "of Staunching" Tier(1)]
+    Grants Immunity to Bleeding for 13 seconds if used while Bleeding | rolls ["13[12..14]"]
+    Grants Immunity to Corrupted Blood for 13 seconds if used while affected by Corrupted Blood | rolls ["13[12..14]"]
+text: 1 lines
