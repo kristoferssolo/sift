@@ -4,7 +4,7 @@
 //! replaces it: a small interactive chip on the overlay toggles a panel
 //! surface that fades in and out.
 use iced::{
-    Animation, Center, Color, Element, Fill,
+    Animation, Border, Center, Element, Fill, Shadow,
     time::Instant,
     widget::{button, column, container, row, space, text},
 };
@@ -132,14 +132,14 @@ fn panel_view(
     tokens: &'static Tokens,
     opacity: f32,
 ) -> Element<'static, Message> {
-    let fade = |token| Color {
-        a: color(token).a * opacity,
-        ..color(token)
-    };
+    let fade = |token| color(token).scale_alpha(opacity);
+    let close = button(text("Close"))
+        .on_press(Message::ClosePanel)
+        .style(move |theme, status| faded_button(&button::primary(theme, status), opacity));
     let body = column![
         text("Panel").color(fade(tokens.color.text)),
         text(snapshot.game.to_string()).color(fade(tokens.color.text_dim)),
-        button(text("Close")).on_press(Message::ClosePanel),
+        close,
     ]
     .spacing(tokens.space.sm.0);
     let background = fade(tokens.color.surface);
@@ -149,6 +149,26 @@ fn panel_view(
         .height(Fill)
         .style(move |_| container::background(background))
         .into()
+}
+
+/// `style` with every color scaled by `opacity`, so a button fades with its
+/// panel
+fn faded_button(style: &button::Style, opacity: f32) -> button::Style {
+    button::Style {
+        background: style
+            .background
+            .map(|background| background.scale_alpha(opacity)),
+        text_color: style.text_color.scale_alpha(opacity),
+        border: Border {
+            color: style.border.color.scale_alpha(opacity),
+            ..style.border
+        },
+        shadow: Shadow {
+            color: style.shadow.color.scale_alpha(opacity),
+            ..style.shadow
+        },
+        ..*style
+    }
 }
 
 #[cfg(test)]
@@ -205,6 +225,21 @@ mod tests {
         let closed = open + Duration::from_secs(1);
         assert!(!ui.is_animating(closed));
         assert!(!panel_visible(&ui, closed));
+    }
+
+    #[test]
+    fn a_faded_button_scales_every_color() {
+        let style = button::primary(&iced::Theme::Dark, button::Status::Active);
+        let faded = faded_button(&style, 0.5);
+        assert_eq!(faded.text_color, style.text_color.scale_alpha(0.5));
+        assert_eq!(faded.border.color, style.border.color.scale_alpha(0.5));
+        assert_eq!(faded.shadow.color, style.shadow.color.scale_alpha(0.5));
+        assert_eq!(
+            faded.background,
+            style
+                .background
+                .map(|background| background.scale_alpha(0.5))
+        );
     }
 
     #[test]
