@@ -208,7 +208,7 @@ svg { overflow: visible; }
 .prop dt, .prop dd { display: inline; margin: 0; }
 .prop dt { color: var(--color-text-dim); }
 .prop dt::after { content: ": "; }
-.v { font-weight: 600; }
+.v { font-weight: var(--type-value-weight); }
 .v--aug { color: var(--mod-augmented); }
 .line { margin: 0; color: var(--color-text-dim); }
 .line .v { color: var(--color-text); }
@@ -248,7 +248,7 @@ span.mod__mark { display: none; }
 .price__estimate, .price__conf { margin: 0; }
 .price__estimate { display: flex; align-items: baseline; gap: var(--space-sm); }
 .price__label { font-family: var(--type-smallcaps-family); font-size: var(--type-label-size); letter-spacing: var(--type-label-tracking); color: var(--color-text-dim); }
-.price__value { font-size: var(--type-display-size); font-weight: 500; line-height: var(--type-line-tight); color: var(--color-accent-strong); }
+.price__value { font-size: var(--type-display-size); font-weight: var(--type-price-weight); line-height: var(--type-line-tight); color: var(--color-accent-strong); }
 .cur { display: inline-flex; align-items: center; gap: var(--space-xxs); color: var(--rarity-currency); font-style: italic; }
 .cur svg { width: var(--icon-sm); height: var(--icon-sm); }
 .price__estimate .cur { color: var(--color-accent); font-size: var(--type-title-size); }
@@ -265,7 +265,7 @@ span.mod__mark { display: none; }
 }
 .listings td:nth-child(2) .cur { padding-right: var(--space-sm); background: color-mix(in srgb, var(--color-surface) var(--surface-opacity), transparent); }
 .listings td:last-child { width: 20%; text-align: right; color: var(--color-text-dim); font-size: var(--type-caption-size); }
-.listings tr:first-child td:first-child { color: var(--color-accent-strong); font-weight: 600; }
+.listings tr:first-child td:first-child { color: var(--color-accent-strong); font-weight: var(--type-value-weight); }
 .price__count { margin: var(--space-sm) 0 0; text-align: center; font-size: var(--type-caption-size); font-style: italic; color: var(--color-text-dim); }
 
 /* Verdict: a quiet centred epilogue */

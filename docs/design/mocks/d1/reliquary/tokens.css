@@ -44,6 +44,8 @@
   --type-smallcaps-family: "Marcellus SC", Georgia, serif;
   --type-body-family: "EB Garamond", Garamond, Georgia, serif;
   --type-numeric-family: "EB Garamond", Garamond, Georgia, serif;
+  --type-value-weight: 600;
+  --type-price-weight: 500;
 
   --layout-gutter: 32px;
   --layout-gap: 32px;
