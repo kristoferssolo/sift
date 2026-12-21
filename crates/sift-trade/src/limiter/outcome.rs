@@ -46,6 +46,8 @@ pub struct Permit {
     pub(crate) discovery: bool,
     /// Policies whose buckets hold a slot for this request
     pub(crate) reserved: Vec<String>,
+    /// Requests completed or abandoned before this one was permitted
+    pub(crate) sent_after: u64,
 }
 
 impl Permit {

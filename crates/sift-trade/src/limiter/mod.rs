@@ -32,7 +32,7 @@ pub use crate::limiter::{
 };
 use crate::{
     headers::{Headers, RateLimitHeaders},
-    limiter::window::{Slot, Window},
+    limiter::window::{Reporter, Slot, Window},
 };
 
 /// Status code of a rate-limited response
@@ -100,6 +100,8 @@ pub struct RateLimiter<C> {
     discovery_after: Option<Instant>,
     host_locked_until: Option<Instant>,
     challenged: bool,
+    /// Requests completed or abandoned so far, which numbers each one
+    completed: u64,
 }
 
 impl<C: Clock> RateLimiter<C> {
@@ -117,6 +119,7 @@ impl<C: Clock> RateLimiter<C> {
             discovery_after: None,
             host_locked_until: None,
             challenged: false,
+            completed: 0,
         }
     }
 
@@ -189,6 +192,7 @@ impl<C: Clock> RateLimiter<C> {
             endpoint: endpoint.clone(),
             discovery,
             reserved,
+            sent_after: self.completed,
         })
     }
 
@@ -208,13 +212,16 @@ impl<C: Clock> RateLimiter<C> {
             Ok(parsed) => (parsed, None),
             Err(error) => (None, Some(error)),
         };
-        self.release(&permit, now);
+        let reporter = Reporter {
+            sent_after: permit.sent_after,
+            completion: self.release(&permit, now),
+        };
         self.end_discovery(&permit, parsed.is_some(), now);
         if let Some(parsed) = &parsed {
             // A request that reserved nothing in the policy it turned out to
             // belong to still counts there, even if the state headers omit it
             let unlogged = !permit.reserved.contains(&parsed.policy);
-            self.sync_policy(parsed, now, unlogged);
+            self.sync_policy(parsed, now, reporter, unlogged);
             self.endpoints
                 .insert(permit.endpoint, parsed.policy.clone());
         }
@@ -250,14 +257,19 @@ impl<C: Clock> RateLimiter<C> {
     }
 
     /// Free the permit's reservations and log its hit at `now` in every
-    /// policy it reserved
-    fn release(&mut self, permit: &Permit, now: Instant) {
+    /// policy it reserved; returns the request's completion number
+    fn release(&mut self, permit: &Permit, now: Instant) -> u64 {
+        self.completed = self.completed.saturating_add(1);
+        let completion = self.completed;
         for name in &permit.reserved {
             if let Some(policy) = self.policies.get_mut(name) {
                 policy.in_flight = policy.in_flight.saturating_sub(1);
-                policy.windows_mut().for_each(|window| window.record(now));
+                policy
+                    .windows_mut()
+                    .for_each(|window| window.log_own(now, completion));
             }
         }
+        completion
     }
 
     fn end_discovery(&mut self, permit: &Permit, learned_policy: bool, now: Instant) {

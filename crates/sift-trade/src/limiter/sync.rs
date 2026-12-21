@@ -5,7 +5,10 @@ use sift_game::Clock;
 
 use crate::{
     headers::{Headers, RateLimitHeaders, retry_after},
-    limiter::{RateLimiter, RuleWindows, Throttle, later, window::Window},
+    limiter::{
+        RateLimiter, RuleWindows, Throttle, later,
+        window::{Reporter, Window},
+    },
 };
 
 /// Header Cloudflare sets on a challenge response
@@ -19,7 +22,13 @@ impl<C: Clock> RateLimiter<C> {
     /// period starts from the fullest old log of its rule, so a period change
     /// never forgets hits the state headers leave out. `own_hit` logs the
     /// completing request first when it reserved nothing in this policy.
-    pub(super) fn sync_policy(&mut self, parsed: &RateLimitHeaders, now: Instant, own_hit: bool) {
+    pub(super) fn sync_policy(
+        &mut self,
+        parsed: &RateLimitHeaders,
+        now: Instant,
+        reporter: Reporter,
+        own_hit: bool,
+    ) {
         let margin = self.config.margin;
         let policy = self.policies.entry(parsed.policy.clone()).or_default();
         let mut old_rules = std::mem::take(&mut policy.rules);
@@ -49,7 +58,7 @@ impl<C: Clock> RateLimiter<C> {
                 for window in &mut windows {
                     window.prune(now, margin);
                     if own_hit {
-                        window.record(now);
+                        window.log_own(now, reporter.completion);
                     }
                 }
                 for state in &rule.states {
@@ -57,7 +66,7 @@ impl<C: Clock> RateLimiter<C> {
                         .iter_mut()
                         .find(|window| window.limit().period == state.period)
                     {
-                        window.sync(state.hits, now);
+                        window.sync(state.hits, now, reporter);
                     }
                 }
                 RuleWindows {

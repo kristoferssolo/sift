@@ -1,4 +1,4 @@
-//! Sliding log of our own completed hits against one advertised bucket
+//! Sliding log of the hits one advertised bucket still counts
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -6,8 +6,7 @@ use std::{
 
 use crate::{headers::Limit, limiter::later};
 
-/// One bucket with the times of the completed hits it still counts, oldest
-/// first
+/// One bucket with the hits it still counts, oldest first
 ///
 /// A hit is logged when its response arrives, which is never earlier than
 /// the server counted it, and counts for `period + margin`. The margin
@@ -17,7 +16,26 @@ use crate::{headers::Limit, limiter::later};
 #[derive(Clone, Debug)]
 pub(super) struct Window {
     limit: Limit,
-    log: VecDeque<Instant>,
+    log: VecDeque<Hit>,
+}
+
+/// One counted hit
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Hit {
+    at: Instant,
+    /// Completion number of our own request, or `None` for a hit only the
+    /// server reported
+    own: Option<u64>,
+}
+
+/// The request whose state headers are being applied, by completion number
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Reporter {
+    /// Completions counted when it was sent: any later one may have reached
+    /// the server after it, so its state headers may leave that one out
+    pub(super) sent_after: u64,
+    /// Its own completion number
+    pub(super) completion: u64,
 }
 
 /// When a bucket can take one more request
@@ -43,7 +61,7 @@ impl Window {
         hits.sort_unstable();
         Self {
             limit,
-            log: hits.into(),
+            log: hits.into_iter().map(|at| Hit { at, own: None }).collect(),
         }
     }
 
@@ -52,7 +70,7 @@ impl Window {
     }
 
     pub(super) fn hits(&self) -> impl Iterator<Item = Instant> + '_ {
-        self.log.iter().copied()
+        self.log.iter().map(|hit| hit.at)
     }
 
     /// Keep the hits of `old` under a new limit
@@ -73,7 +91,7 @@ impl Window {
         while self
             .log
             .front()
-            .is_some_and(|hit| now.saturating_duration_since(*hit) >= lifetime)
+            .is_some_and(|hit| now.saturating_duration_since(hit.at) >= lifetime)
         {
             self.log.pop_front();
         }
@@ -98,41 +116,69 @@ impl Window {
         };
         // Freeing one slot needs the oldest `excess + 1` logged hits to expire
         self.log.get(excess).map_or(Slot::AfterCompletion, |hit| {
-            Slot::At(later(*hit, self.lifetime(margin)))
+            Slot::At(later(hit.at, self.lifetime(margin)))
         })
     }
 
-    /// Log a hit at `at`, keeping the log sorted
-    pub(super) fn record(&mut self, at: Instant) {
-        let index = self.log.partition_point(|hit| *hit <= at);
-        self.log.insert(index, at);
+    /// Log our own request with completion number `completion` at `at`
+    pub(super) fn log_own(&mut self, at: Instant, completion: u64) {
+        self.record(Hit {
+            at,
+            own: Some(completion),
+        });
     }
 
-    /// Make the newest `server_hits` logged hits count from `now`
+    /// Log a hit, keeping the log sorted by time
+    fn record(&mut self, hit: Hit) {
+        let index = self.log.partition_point(|logged| logged.at <= hit.at);
+        self.log.insert(index, hit);
+    }
+
+    /// Make the newest hits count from `now`, as many as the server reports
+    /// plus our own that it may not have seen when it answered `reporter`
     ///
     /// The server's count says how many hits it still holds, not which. Some
     /// may come from something else on the same address or account, such as
     /// the trade site in a browser, and be newer than our oldest entries, so
     /// matching counts prove nothing about when they expire. The newest hits
     /// are moved to `now` unless they are later already, and missing ones are
-    /// added there; the log stays sorted. Requests still
+    /// added there; the log stays sorted.
+    ///
+    /// Responses can arrive out of order, so our requests that completed
+    /// while `reporter` was in flight may have reached the server after it
+    /// and be missing from its count; they are added to it. Requests still
     /// in flight are not subtracted: one may not have reached the server yet,
-    /// so it cannot explain a reported hit. Both rules may overcount but never
-    /// undercount.
-    pub(super) fn sync(&mut self, server_hits: u32, now: Instant) {
+    /// so it cannot explain a reported hit. These rules may overcount but
+    /// never undercount.
+    pub(super) fn sync(&mut self, server_hits: u32, now: Instant, reporter: Reporter) {
+        let unseen = self
+            .log
+            .iter()
+            .filter(|hit| {
+                hit.own
+                    .is_some_and(|own| own > reporter.sent_after && own != reporter.completion)
+            })
+            .count();
         // One past the bucket's size already blocks it for a full lifetime;
         // the cap keeps a hostile header from making us allocate without limit
         let cap = usize::try_from(self.limit.max)
             .unwrap_or(usize::MAX)
             .saturating_add(1);
-        let target = usize::try_from(server_hits).unwrap_or(usize::MAX).min(cap);
-        let newest: Vec<Instant> = self
+        let target = usize::try_from(server_hits)
+            .unwrap_or(usize::MAX)
+            .saturating_add(unseen)
+            .min(cap);
+        let newest: Vec<Hit> = self
             .log
             .drain(self.count().saturating_sub(target)..)
-            .map(|hit| hit.max(now))
+            .map(|hit| Hit {
+                at: hit.at.max(now),
+                ..hit
+            })
             .collect();
         let missing = target.saturating_sub(newest.len());
-        for hit in newest.into_iter().chain(std::iter::repeat_n(now, missing)) {
+        let padding = std::iter::repeat_n(Hit { at: now, own: None }, missing);
+        for hit in newest.into_iter().chain(padding) {
             self.record(hit);
         }
     }
@@ -143,6 +189,11 @@ mod tests {
     use super::*;
 
     const MARGIN: Duration = Duration::from_secs(1);
+    /// A reporter sent after every logged completion
+    const SAW_ALL: Reporter = Reporter {
+        sent_after: u64::MAX,
+        completion: u64::MAX,
+    };
 
     fn window(max: u32, period: u64) -> Window {
         Window::new(Limit {
@@ -156,9 +207,9 @@ mod tests {
     fn a_full_window_frees_when_its_oldest_hit_expires() {
         let start = Instant::now();
         let mut window = window(2, 10);
-        window.record(start);
+        window.log_own(start, 0);
         assert_eq!(window.next_free(start, MARGIN, 0), Slot::Free);
-        window.record(start + Duration::from_secs(3));
+        window.log_own(start + Duration::from_secs(3), 0);
         assert_eq!(
             window.next_free(start, MARGIN, 0),
             Slot::At(start + Duration::from_secs(11))
@@ -174,7 +225,7 @@ mod tests {
         let start = Instant::now();
         let mut window = window(2, 10);
         assert_eq!(window.next_free(start, MARGIN, 2), Slot::AfterCompletion);
-        window.record(start);
+        window.log_own(start, 0);
         assert_eq!(
             window.next_free(start, MARGIN, 1),
             Slot::At(start + Duration::from_secs(11))
@@ -185,12 +236,12 @@ mod tests {
     fn syncing_pads_up_to_the_server_count_only() {
         let now = Instant::now();
         let mut window = window(3, 10);
-        window.record(now);
-        window.sync(1, now);
+        window.log_own(now, 0);
+        window.sync(1, now, SAW_ALL);
         assert_eq!(window.count(), 1);
-        window.sync(3, now);
+        window.sync(3, now, SAW_ALL);
         assert_eq!(window.count(), 3);
-        window.sync(u32::MAX, now);
+        window.sync(u32::MAX, now, SAW_ALL);
         assert_eq!(window.count(), 4);
     }
 
@@ -200,11 +251,28 @@ mod tests {
         let now = start + Duration::from_secs(10);
         let mut window = window(3, 10);
         for at in [start, start + Duration::from_secs(4), now] {
-            window.record(at);
+            window.log_own(at, 0);
         }
-        window.sync(2, now);
+        window.sync(2, now, SAW_ALL);
         let hits: Vec<_> = window.hits().collect();
         assert_eq!(hits, [start, now, now]);
+    }
+
+    #[test]
+    fn completions_while_the_reporter_was_in_flight_add_to_its_count() {
+        let now = Instant::now();
+        let mut window = window(5, 10);
+        // Completion 1 finished while completion 2 was in flight
+        window.log_own(now, 1);
+        window.log_own(now, 2);
+        let reporter = Reporter {
+            sent_after: 0,
+            completion: 2,
+        };
+        window.sync(2, now, reporter);
+        assert_eq!(window.count(), 3);
+        window.sync(2, now, SAW_ALL);
+        assert_eq!(window.count(), 3);
     }
 
     #[test]
@@ -214,7 +282,7 @@ mod tests {
             window(5, 10).limit(),
             vec![start + Duration::from_secs(30), start],
         );
-        window.record(start + Duration::from_secs(2));
+        window.log_own(start + Duration::from_secs(2), 0);
         let hits: Vec<_> = window.hits().collect();
         assert!(hits.is_sorted(), "{hits:?}");
     }

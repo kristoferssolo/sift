@@ -237,3 +237,20 @@ fn syncing_never_moves_restored_future_hits_earlier() {
     clock.advance(Duration::from_secs(11));
     assert_eq!(wait_reason(limiter.acquire(&SEARCH)), WaitReason::Bucket);
 }
+
+#[test]
+fn a_delayed_count_never_absorbs_a_request_that_completed_after_it_was_sent() {
+    let (clock, mut limiter) = limiter();
+    learn(&mut limiter, &[SEARCH]);
+    clock.advance(Duration::from_secs(11));
+    let first = limiter.acquire(&SEARCH).unwrap();
+    let second = limiter.acquire(&SEARCH).unwrap();
+
+    // The server counts a browser hit and the first request, then the second
+    // one, whose response carries no state; the first response arrives last
+    // with the count from before the second request reached the server
+    limiter.complete(second, 502, &headers(&[]));
+    limiter.complete(first, 200, &policy_headers("2:10:0"));
+
+    assert_eq!(wait_reason(limiter.acquire(&SEARCH)), WaitReason::Bucket);
+}
