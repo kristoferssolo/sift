@@ -3,10 +3,14 @@
 use std::{future::Future, time::Duration};
 
 use clap::Parser;
+#[cfg(feature = "perf-probe")]
+use clap::ValueEnum;
 use color_eyre::eyre::{Result, eyre};
 use sift_core::CoreHandle;
 use sift_game::Game;
 use sift_shell::{Shell, ShellKind};
+#[cfg(feature = "perf-probe")]
+use sift_shell_winit::PerfProbe;
 use sift_shell_winit::RegularWindow;
 use tokio::{
     runtime::{Builder, Handle, Runtime},
@@ -16,6 +20,13 @@ use tokio::{
 const RUNTIME_WORKER_THREADS: usize = 2;
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
+#[cfg(feature = "perf-probe")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+enum PerfProbeMode {
+    Idle,
+    Frames,
+}
+
 /// Native overlay for Path of Exile and Path of Exile 2
 #[derive(Debug, Parser)]
 #[command(name = "sift", version, about)]
@@ -23,6 +34,34 @@ struct Cli {
     /// Start without opening an initial window
     #[arg(long)]
     daemon: bool,
+
+    /// Internal performance telemetry probe mode used by `sift-perf-harness`
+    #[cfg(feature = "perf-probe")]
+    #[arg(long, hide = true)]
+    perf_probe: Option<PerfProbeMode>,
+
+    /// Number of inter-frame intervals to record when `--perf-probe frames` is set
+    #[cfg(feature = "perf-probe")]
+    #[arg(long, hide = true, default_value_t = 120)]
+    perf_frames: usize,
+}
+
+enum AppShell {
+    Regular(RegularWindow),
+    #[cfg(feature = "perf-probe")]
+    Probed(RegularWindow, PerfProbe),
+}
+
+impl Shell for AppShell {
+    type Error = <RegularWindow as Shell>::Error;
+
+    fn run(self) -> std::result::Result<(), Self::Error> {
+        match self {
+            Self::Regular(window) => window.run(),
+            #[cfg(feature = "perf-probe")]
+            Self::Probed(window, probe) => window.run_with_perf_probe(probe),
+        }
+    }
 }
 
 fn build_runtime() -> Result<Runtime> {
@@ -69,19 +108,41 @@ where
     }
 }
 
+const fn build_app_shell(
+    cli: &Cli,
+    core_handle: CoreHandle,
+    runtime_handle: Handle,
+    shutdown_rx: watch::Receiver<bool>,
+) -> AppShell {
+    match sift_shell::select() {
+        ShellKind::RegularWindow => {
+            let window = if cli.daemon {
+                RegularWindow::daemon(core_handle, runtime_handle, shutdown_rx)
+            } else {
+                RegularWindow::new(core_handle, runtime_handle, shutdown_rx)
+            };
+            #[cfg(feature = "perf-probe")]
+            if let Some(mode) = cli.perf_probe {
+                let probe = match mode {
+                    PerfProbeMode::Idle => PerfProbe::Idle,
+                    PerfProbeMode::Frames => PerfProbe::Frames {
+                        sample_frames: cli.perf_frames,
+                    },
+                };
+                return AppShell::Probed(window, probe);
+            }
+            AppShell::Regular(window)
+        }
+    }
+}
+
 fn main() -> Result<()> {
     color_eyre::install()?;
     let cli = Cli::parse();
 
     run_with_shell(
-        |core_handle, runtime_handle, shutdown_rx| match sift_shell::select() {
-            ShellKind::RegularWindow => {
-                if cli.daemon {
-                    RegularWindow::daemon(core_handle, runtime_handle, shutdown_rx)
-                } else {
-                    RegularWindow::new(core_handle, runtime_handle, shutdown_rx)
-                }
-            }
+        |core_handle, runtime_handle, shutdown_rx| {
+            build_app_shell(&cli, core_handle, runtime_handle, shutdown_rx)
         },
         async {
             let _ = tokio::signal::ctrl_c().await;

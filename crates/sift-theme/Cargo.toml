@@ -13,3 +13,17 @@ workspace = true
 
 [dependencies]
 sift-game.workspace = true
+
+[dev-dependencies]
+divan.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gungraun.workspace = true
+
+[[bench]]
+name = "divan_theme"
+harness = false
+
+[[bench]]
+name = "gungraun_theme"
+harness = false

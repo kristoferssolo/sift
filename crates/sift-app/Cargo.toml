@@ -11,6 +11,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+perf-probe = ["sift-shell-winit/perf-probe"]
+
 [[bin]]
 name = "sift"
 path = "src/main.rs"

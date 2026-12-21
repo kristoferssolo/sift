@@ -11,6 +11,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+perf-probe = []
+
 [dependencies]
 iced.workspace = true
 sift-core.workspace = true
