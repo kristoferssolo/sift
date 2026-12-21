@@ -40,21 +40,21 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | --- | --- | --- | --- |
 | 0 | `sift-game` | `Game`, league and realm ids, typed ids, shared value types, `Clock` | serde, thiserror |
 | 0 | `sift-platform-api` | Platform traits and events, `Capabilities`, geometry, `SurfaceSpec`, input regions | thiserror |
-| 1 | `sift-data` | Versioned game data bundles per game and patch, loading and updates | serde, postcard, zstd |
+| 1 | `sift-data` | Versioned game data bundles per game and patch, embedded English baselines, validated loading | serde, postcard, zstd |
 | 1 | `sift-item` | Item model and clipboard text parser, canonical serializer | none |
-| 1 | `sift-stats` | Mod line to trade stat matching, roll ranges, pseudo stats | aho-corasick |
-| 1 | `sift-trade` | Sans-IO trade client: query model, request builder, response parsing, rate-limit state machine | serde_json, url |
-| 1 | `sift-pricing` | Economy models, price estimation, currency conversion | serde |
-| 1 | `sift-filter` | Lossless filter document, matcher, edit operations, diff | encoding |
+| 1 | `sift-stats` | Mod line to trade stat matching with disambiguation, roll ranges | none |
+| 1 | `sift-trade` | Sans-IO trade client: query model, request builder, response parsing, rate-limit state machine | serde, serde_json |
+| 1 | `sift-pricing` | Economy models, price estimation, currency conversion, sans-IO feeds (Currency Exchange, poe.ninja, leagues): URL, cache policy and response parsing | serde, serde_json |
+| 1 | `sift-filter` | Lossless filter document and read-only matcher; edit operations and diff arrive with B1 | none |
 | 1 | `sift-regex` | Stash and map search regex generation | none |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
-| 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport | reqwest, tokio |
+| 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport; `TradeClient` price checks (search then fetch, each under a `sift-trade` limiter permit, with cancellation) | reqwest, rustls, tokio |
 | 2 | `sift-store` | Settings files and migrations, SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
 | 2 | `sift-diag` | Tracing subscriber, rolling logs, ring buffer, crash files, diagnostics bundle | tracing-* |
 | 2 | `sift-ipc` | Local socket protocol: single instance, `sift ctl`, external event stream | interprocess |
 | 3 | `sift-core` | App state, `Command`, `CoreEvent`, services, policies, extension registries | tokio, tokio-util |
-| 4 | `sift-theme` | Design tokens as plain values, generated from `tokens.toml` | serde |
-| 4 | `sift-widgets` | Custom iced widgets and wgpu primitives, gallery example | iced |
+| 4 | `sift-theme` | Design tokens as plain values, generated from `tokens.toml` | none |
+| 4 | `sift-widgets` | Custom iced widgets and wgpu primitives, `SiftTheme` catalogs, bundled fonts, gallery example | iced, image |
 | 4 | `sift-ui` | Screens, views, `AppMessage`, view models | iced |
 | 5 | `sift-platform` | Facade: backend selection, `FocusArbiter`, coordinate conversion, `regular-window` and `replay` backends | arboard |
 | 5 | `sift-platform-windows` | Win32 tracking, hotkeys, clipboard, `SendInput`, window styling | windows |
@@ -73,7 +73,7 @@ Intra-layer edges (the complete list; adding one is a reviewed change to `xtask/
 
 | Layer | Allowed edges |
 | --- | --- |
-| 1 | `sift-item` → `sift-data`; `sift-stats` → `sift-item`, `sift-data`; `sift-trade` → `sift-item`, `sift-stats`; `sift-pricing` → `sift-item`, `sift-data`; `sift-filter` → `sift-item`, `sift-data`; `sift-regex` → `sift-data` |
+| 1 | `sift-stats` → `sift-item`, `sift-data`; `sift-trade` → `sift-item`, `sift-stats`; `sift-pricing` → `sift-data`; `sift-filter` → `sift-item`, `sift-data`; `sift-regex` → `sift-data` |
 | 4 | `sift-widgets` → `sift-theme`; `sift-ui` → `sift-widgets`, `sift-theme` |
 | 5 | `sift-platform` → `sift-platform-windows`, `sift-platform-x11`, `sift-platform-wayland`, `sift-platform-macos` (each behind its `cfg(target_os)`) |
 | 6 | `sift-shell-winit`, `sift-shell-wayland` → `sift-shell`; `sift-app` → `sift-shell`, `sift-shell-winit`, `sift-shell-wayland`, `sift-plugin-host` |
@@ -131,7 +131,7 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 
 - One Tokio runtime owned by `sift-app`, shared with iced through a custom executor (pending PoC) ([ADR 0009](adr/0009-runtime-and-persistence.md)).
 - Services are Tokio tasks with cancellation tokens and bounded channels. The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
-- HTTP goes through `sift-net`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
+- HTTP goes through `sift-net`. Price feeds are described by `sift-pricing`; `sift-core` will fetch and cache them in `cache.db`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
 - Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state and `cache.db` holds disposable data. Each file has its own SQLx pool and embedded SQLx migrations on the shared Tokio runtime ([ADR 0014](adr/0014-sqlx-for-sqlite.md)).
 
 ## Observability
