@@ -37,6 +37,9 @@ jobs:
           install_args: --locked just cargo-nextest
       - name: Populate target directory from cache
         uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.recipe }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Verify Cargo.lock is up to date
         run: cargo fetch --locked
       - name: Run just ${{ matrix.recipe }}
