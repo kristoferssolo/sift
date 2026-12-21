@@ -1,0 +1,41 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Crossbows | rarity: Rare | copy: Advanced
+name: Dragon Core
+base: Siege Crossbow
+item level: 82 | quality: 29 | gem level: - | map tier: - | stack: -
+requires: level 79 | str 89 | dex 89 | int -
+sockets: S S (2 sockets, 1 linked) | flags: [Fractured] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +29% (augmented)
+  Physical Damage = 414-1,043 (augmented)
+  Critical Hit Chance = 5.00%
+  Attacks per Second = 2.07 (augmented)
+  Reload Time = 0.60 (augmented)
+requirements inline: ["Level 79, 89 (unmet) Str, 89 Dex"]
+sockets: S S
+properties:
+  Item Level = 82
+modifiers:
+  Rune
+    36% increased Physical Damage <Rune> | rolls ["36"]
+modifiers:
+  Implicit [Implicit Modifier]
+    Grenade Skills Fire an additional Projectile | rolls []
+modifiers:
+  Explicit Prefix [Prefix Modifier "Merciless" Tier(1) ["Damage", "Physical", "Attack"]]
+    173% increased Physical Damage | rolls ["173[170..179]"]
+  Explicit Prefix [Prefix Modifier "Dictator's" Tier(1) ["Damage", "Physical", "Attack"]]
+    78% increased Physical Damage | rolls ["78[75..79]"]
+    +175 to Accuracy Rating | rolls ["175[175..200]"]
+  Desecrated Prefix [Prefix Modifier "Flaring" Tier(1) ["Damage", "Physical", "Attack"]]
+    Adds 54 to 94 Physical Damage <Desecrated> | rolls ["54[37..55]", "94[63..94]"]
+  Fractured Suffix [Suffix Modifier "of Infamy" ["Attack", "Speed"]]
+    25% increased Attack Speed <Fractured> | rolls ["25[23..25]"]
+  Explicit Suffix [Suffix Modifier "of the Sniper" Tier(1)]
+    +7 to Level of all Projectile Skills | rolls ["7"]
+  Explicit Suffix [Suffix Modifier "of Bursting" Tier(1) ["Attack"]]
+    Loads 2 additional bolts | rolls ["2"]
+flags: [Fractured]

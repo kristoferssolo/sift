@@ -14,3 +14,7 @@ workspace = true
 [dependencies]
 sift-game.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true

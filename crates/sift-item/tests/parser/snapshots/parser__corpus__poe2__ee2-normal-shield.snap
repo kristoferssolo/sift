@@ -1,0 +1,20 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Targes | rarity: Normal | copy: Indistinguishable
+name: Polished Targe
+base: -
+item level: 54 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 54 | str 42 | dex 42 | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: ~b/o 1 aug
+properties:
+  Block chance = 25%
+  Armour = 71
+  Evasion Rating = 64
+requirements inline: ["Level 54, 42 Str, 42 Dex"]
+properties:
+  Item Level = 54
+properties:
+  Grants Skill = Raise Shield
+note: ~b/o 1 aug

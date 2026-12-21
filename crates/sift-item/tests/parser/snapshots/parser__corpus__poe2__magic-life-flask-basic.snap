@@ -1,0 +1,24 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Life Flasks | rarity: Magic | copy: Basic
+name: Concentrated Ultimate Life Flask of the Surgeon
+base: -
+item level: 82 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 60 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +20% (augmented)
+  | Recovers 1092 (augmented) Life over 3 Seconds
+  | Consumes 10 of 75 Charges on use
+  | Currently has 75 Charges
+requirements inline: ["Level 60"]
+properties:
+  Item Level = 82
+modifiers:
+  Explicit
+    54% increased Amount Recovered | rolls ["54"]
+  Explicit
+    23% chance to gain a Flask Charge when you deal a Critical Hit | rolls ["23"]
+text: 1 lines

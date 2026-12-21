@@ -1,0 +1,14 @@
+Item Class: Contracts
+Rarity: Normal
+Contract: Smuggler's Den
+--------
+Client: Ondar
+Heist Target: Golden Idol (Moderate Value)
+Area Level: 81
+Requires Lockpicking (Level 4)
+--------
+Item Level: 81
+--------
+Take this item to the Rogue Harbour to start a Heist.
+--------
+Note: ~price 5 chaos

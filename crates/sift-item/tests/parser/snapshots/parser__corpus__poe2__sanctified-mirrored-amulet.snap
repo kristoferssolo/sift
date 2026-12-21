@@ -1,0 +1,23 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Amulets | rarity: Rare | copy: Advanced
+name: Grim Medallion
+base: Lapis Amulet
+item level: 82 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 64 | str - | dex - | int -
+sockets: - | flags: [Sanctified, Mirrored] | corrupted: false | mirrored: true | unidentified: false | note: -
+requirements inline: ["Level 64"]
+properties:
+  Item Level = 82
+modifiers:
+  Implicit [Implicit Modifier ["Attribute"]]
+    +11 to Intelligence | rolls ["11[7..15]"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Prior's" Tier(3) ["Life"]]
+    +112 to maximum Life | rolls ["112[110..124]"]
+  Explicit Suffix [Suffix Modifier "of the Sorcerer" Tier(1) ["Caster", "Gem"]]
+    +3 to Level of all Spell Skills | rolls ["3"]
+flags: [Sanctified]
+flags: [Mirrored]

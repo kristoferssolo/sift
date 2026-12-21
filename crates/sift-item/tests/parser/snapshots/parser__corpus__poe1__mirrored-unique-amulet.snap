@@ -1,0 +1,22 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Amulets | rarity: Unique | copy: Basic
+name: Astramentis
+base: Onyx Amulet
+item level: 82 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 20 | str - | dex - | int -
+sockets: - | flags: [Mirrored] | corrupted: false | mirrored: true | unidentified: false | note: -
+requirements block: 1 lines
+properties:
+  Item Level = 82
+modifiers:
+  Implicit
+    +14 to all Attributes <Implicit> | rolls ["14"]
+modifiers:
+  Explicit
+    +92 to all Attributes | rolls ["92"]
+  Explicit
+    -4 Physical Damage taken from Attack Hits | rolls ["-4"]
+flags: [Mirrored]

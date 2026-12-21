@@ -1,0 +1,31 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Sceptres | rarity: Rare | copy: Advanced
+name: Skull Song
+base: Shrine Sceptre
+item level: 79 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 72 | str 39 | dex - | int 98
+sockets: S (1 sockets, 1 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Spirit = 152 (augmented)
+requirements inline: ["Level 72, 39 Str, 98 Int"]
+sockets: S
+properties:
+  Item Level = 79
+properties:
+  Grants Skill = Level 17 Purity of Lightning
+modifiers:
+  Explicit Prefix [Prefix Modifier "Duke's" Tier(3)]
+    52% increased Spirit | rolls ["52[51..55]"]
+  Explicit Prefix [Prefix Modifier "Arcing" Tier(4) ["Damage", "Elemental", "Lightning", "Attack"]]
+    Allies in your Presence deal 2 to 34 added Attack Lightning Damage | rolls ["2[1..2]", "34[33..40]"]
+  Explicit Prefix [Prefix Modifier "Opalescent" Tier(5) ["Mana"]]
+    +83 to maximum Mana | rolls ["83[80..89]"]
+  Explicit Suffix [Suffix Modifier "of Excitement" Tier(6) ["Mana"]]
+    18% increased Mana Regeneration Rate | rolls ["18[10..19]"]
+  Explicit Suffix [Suffix Modifier "of the Tutor" Tier(5) ["Life", "Minion"]]
+    Minions have 28% increased maximum Life | rolls ["28[26..30]"]
+  Explicit Suffix [Suffix Modifier "of the Sage" Tier(3) ["Attribute"]]
+    +27 to Intelligence | rolls ["27[25..27]"]

@@ -1,0 +1,20 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Skill Gems | rarity: Gem | copy: Indistinguishable
+name: Spark
+base: -
+item level: - | quality: - | gem level: 15 | map tier: - | stack: -
+requires: level 54 | str - | dex - | int 91
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  | Lightning, Spell, Projectile, Duration
+  Level = 15
+  Cost = 33 Mana
+  Cast Time = 0.70 sec
+  Critical Hit Chance = 9.00%
+requirements inline: ["Level 54, 91 Int"]
+text: 1 lines
+text: 2 lines
+text: 1 lines

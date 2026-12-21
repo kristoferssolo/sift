@@ -1,0 +1,41 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Waystones | rarity: Rare | copy: Advanced
+name: Tranquil Progression
+base: Waystone (Tier 15)
+item level: 81 | quality: - | gem level: - | map tier: 15 | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Monster Level = 79
+  Revives Available = 0 (augmented)
+  Item Rarity = +12% (augmented)
+  Pack Size = +29% (augmented)
+  Monster Rarity = +19% (augmented)
+  Monster Effectiveness = +26% (augmented)
+  Waystone Drop Chance = +100% (augmented)
+properties:
+  Item Level = 81
+modifiers:
+  Explicit Prefix [Prefix Modifier "Puncturing" Tier(1)]
+    Monsters have 18% chance to inflict Bleeding on Hit | rolls ["18[15..20]"]
+  Explicit Prefix [Prefix Modifier "Venomous" Tier(1)]
+    Monsters have 30% chance to Poison on Hit | rolls ["30[27..33]"]
+  Explicit Prefix [Prefix Modifier "Destructive" Tier(1)]
+    Monsters have 232% increased Critical Hit Chance | rolls ["232[200..240]"]
+    Monsters have +24% Critical Damage Bonus | rolls ["24[21..25]"]
+  Explicit Prefix [Prefix Modifier "Shattering" Tier(1)]
+    Monsters Break Armour equal to 29% of Physical Damage dealt | rolls ["29[25..30]"]
+  Explicit Suffix [Suffix Modifier "of Shocking" Tier(1)]
+    Area has patches of Shocked Ground <unscalable> | rolls []
+  Explicit Suffix [Suffix Modifier "of Fatigue" Tier(1)]
+    Players have 27% less Cooldown Recovery Rate | rolls ["27[30..25]"]
+  Explicit Suffix [Suffix Modifier "of Evasion" Tier(1)]
+    Monsters are Evasive | rolls []
+  Explicit Suffix [Suffix Modifier "of the Unwavering" Tier(1)]
+    Monsters have 76% increased Ailment Threshold | rolls ["76[70..79]"]
+    Monsters have 69% increased Stun Threshold | rolls ["69[60..69]"]
+text: 1 lines
+flags: [Corrupted]

@@ -1,0 +1,49 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Crossbows | rarity: Rare | copy: Advanced
+name: Storm Core
+base: Gemini Crossbow
+item level: 80 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 78 | str 89 | dex 89 | int -
+sockets: S S (2 sockets, 1 linked) | flags: [Corrupted, Fractured] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +20% (augmented)
+  Physical Damage = 74-231 (augmented)
+  Lightning Damage = 10-273 (lightning)
+  Critical Hit Chance = 5.00%
+  Attacks per Second = 1.89 (augmented)
+  Reload Time = 0.93 (augmented)
+requirements inline: ["Level 78, 89 Str, 89 Dex"]
+sockets: S S
+properties:
+  Item Level = 80
+modifiers:
+  Enchant
+    45% increased Elemental Damage with Attacks <Enchant> | rolls ["45"]
+modifiers:
+  Rune
+    18% increased Physical Damage <Rune> | rolls ["18"]
+  Rune
+    Gain 30 Mana per enemy killed <Rune> | rolls ["30"]
+modifiers:
+  Implicit [Implicit Modifier ["Attack"]]
+    Loads an additional bolt | rolls []
+properties:
+  Grants Skill = Level 18 Cackling Companions
+modifiers:
+  Fractured Prefix [Fractured Prefix Modifier "Electrocuting" Tier(2) ["Damage", "Elemental", "Lightning", "Attack"]]
+    Adds 10 to 273 Lightning Damage | rolls ["10[1..16]", "273[239..300]"]
+  Explicit Prefix [Prefix Modifier "Razor-sharp" Tier(3) ["Damage", "Physical", "Attack"]]
+    Adds 24 to 51 Physical Damage | rolls ["24[23..35]", "51[39..59]"]
+  Explicit Prefix [Prefix Modifier "Overpowering" Tier(2) ["Damage", "Elemental", "Attack"]]
+    109% increased Elemental Damage with Attacks | rolls ["109[100..119]"]
+  Explicit Suffix [Suffix Modifier "of the Drought" Tier(1) ["Mana", "Physical", "Attack"]]
+    Leeches 7.59% of Physical Damage as Mana | rolls ["7.59[7..7.9]"]
+  Desecrated Suffix [Desecrated Suffix Modifier "of Siphoning" Tier(3) ["Mana"]]
+    Gain 21 Mana per enemy killed | rolls ["21[21..27]"]
+  Explicit Suffix [Suffix Modifier "of Acclaim" Tier(1) ["Attack", "Speed"]]
+    18% increased Attack Speed | rolls ["18[17..19]"]
+flags: [Corrupted]
+flags: [Fractured]

@@ -1,0 +1,19 @@
+Item Class: Jewels
+Rarity: Rare
+Grim Spark
+Large Cluster Jewel
+--------
+Requirements:
+Level: 54
+--------
+Item Level: 84
+--------
+Adds 8 Passive Skills (enchant)
+2 Added Passive Skills are Jewel Sockets (enchant)
+Added Small Passive Skills grant: 12% increased Fire Damage (enchant)
+--------
+Added Small Passive Skills also grant: +2 to Strength
+Added Small Passive Skills also grant: 3% increased Damage
+1 Added Passive Skill is Burning Bright
+--------
+Place into an allocated Large Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.

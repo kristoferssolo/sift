@@ -1,0 +1,22 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Rings | rarity: Magic | copy: Basic
+name: Synthesised Sapphire Ring of the Penguin
+base: -
+item level: 80 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 30 | str - | dex - | int -
+sockets: - | flags: [Synthesised] | corrupted: false | mirrored: false | unidentified: false | note: -
+requirements block: 1 lines
+properties:
+  Item Level = 80
+modifiers:
+  Implicit
+    +12% to Global Critical Strike Multiplier <Implicit> | rolls ["12"]
+  Implicit
+    +24% to Cold Resistance <Implicit> | rolls ["24"]
+modifiers:
+  Explicit
+    +44% to Cold Resistance | rolls ["44"]
+flags: [Synthesised]

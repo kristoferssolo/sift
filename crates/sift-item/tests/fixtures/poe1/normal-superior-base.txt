@@ -1,0 +1,19 @@
+Item Class: Shields
+Rarity: Normal
+Superior Titanium Spirit Shield
+--------
+Chance to Block: 25%
+Energy Shield: 85 (augmented)
+Quality: +12% (augmented)
+--------
+Requirements:
+Level: 68
+Int: 159
+--------
+Sockets: B-B B
+--------
+Item Level: 74
+--------
++10% to all Elemental Resistances (implicit)
+--------
+Split

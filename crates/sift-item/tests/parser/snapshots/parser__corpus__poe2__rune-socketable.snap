@@ -1,0 +1,17 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Socketable | rarity: Currency | copy: Indistinguishable
+name: Greater Iron Rune
+base: -
+item level: - | quality: - | gem level: - | map tier: - | stack: 3/10
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Stack Size = 3/10
+properties:
+  Martial Weapon = 18% increased Physical Damage
+  Armour = 18% increased Armour, Evasion and Energy Shield
+  Caster = 18% increased Energy Shield
+text: 1 lines

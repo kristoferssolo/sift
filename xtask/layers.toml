@@ -16,7 +16,7 @@ external = ["postcard", "serde", "thiserror", "zstd"]
 
 [sift-item]
 layer = 1
-external = ["thiserror"]
+external = ["insta", "proptest", "thiserror"]
 
 [sift-core]
 layer = 3

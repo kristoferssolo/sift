@@ -1,0 +1,30 @@
+Item Class: Two Hand Swords
+Rarity: Unique
+Starforge
+Infernal Sword
+--------
+Two Hand Sword
+Physical Damage: 410-728 (augmented)
+Critical Strike Chance: 5.00%
+Attacks per Second: 1.30
+Weapon Range: 1.3 metres
+--------
+Requirements:
+Level: 67
+Str: 113
+Dex: 113
+--------
+Sockets: R-R-R-R-G-B
+--------
+Item Level: 85
+--------
+30% increased Elemental Damage with Attack Skills (implicit)
+--------
+Adds 70 to 90 Physical Damage
+517% increased Physical Damage
++92 to maximum Life
+20% increased Area of Effect for Attacks
+Deal no Elemental Damage
+Your Physical Damage can Shock
+--------
+Ere the stars were named, they were forged.

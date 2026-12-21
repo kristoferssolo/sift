@@ -1,0 +1,23 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Two Hand Maces | rarity: Magic | copy: Advanced
+name: Crackling Temple Maul of the Brute
+base: -
+item level: 32 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 28 | str 57 | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Physical Damage = 35-72
+  Lightning Damage = 1-50 (lightning)
+  Critical Hit Chance = 5.00%
+  Attacks per Second = 1.20
+requirements inline: ["Level 28, 57 (augmented) Str"]
+properties:
+  Item Level = 32
+modifiers:
+  Explicit Prefix [Prefix Modifier "Crackling" Tier(7) ["Damage", "Elemental", "Lightning", "Attack"]]
+    Adds 1 to 50 Lightning Damage | rolls ["1[1..4]", "50[46..66]"]
+  Explicit Suffix [Suffix Modifier "of the Brute" Tier(8) ["Attribute"]]
+    +8 to Strength | rolls ["8[5..8]"]

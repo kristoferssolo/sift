@@ -1,0 +1,20 @@
+Item Class: Amulets
+Rarity: Rare
+Grim Medallion
+Lapis Amulet
+--------
+Requires: Level 64
+--------
+Item Level: 82
+--------
+{ Implicit Modifier — Attribute }
++11(7-15) to Intelligence
+--------
+{ Prefix Modifier "Prior's" (Tier: 3) — Life }
++112(110-124) to maximum Life
+{ Suffix Modifier "of the Sorcerer" (Tier: 1) — Caster, Gem }
++3 to Level of all Spell Skills
+--------
+Sanctified
+--------
+Mirrored

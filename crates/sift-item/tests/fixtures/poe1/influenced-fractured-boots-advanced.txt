@@ -1,0 +1,32 @@
+Item Class: Boots
+Rarity: Rare
+Dusk Stride
+Two-Toned Boots
+--------
+Armour: 140
+Energy Shield: 30
+--------
+Requirements:
+Level: 70
+Str: 62
+Int: 62
+--------
+Sockets: R-B-G-B
+--------
+Item Level: 86
+--------
+{ Implicit Modifier — Elemental, Fire, Lightning, Resistance }
++14(8-12)% to Fire and Lightning Resistances
+{ Searing Exarch Implicit Modifier (Greater) }
+12% chance to avoid being Stunned
+--------
+{ Fractured Prefix Modifier "Cheetah's" (Tier: 1) — Speed }
+35% increased Movement Speed (fractured)
+{ Prefix Modifier "Crusader's" (Tier: 1) — Damage }
+Nearby Enemies have -9% to Fire Resistance
+{ Suffix Modifier "of the Lightning" (Tier: 3) — Elemental, Lightning, Resistance }
++38(36-41)% to Lightning Resistance
+--------
+Fractured Item
+--------
+Crusader Item

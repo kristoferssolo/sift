@@ -1,0 +1,40 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Bows | rarity: Rare | copy: Advanced
+name: Miracle Siege
+base: Obliterator Bow
+item level: 81 | quality: 25 | gem level: - | map tier: - | stack: -
+requires: level 78 | str - | dex 163 | int -
+sockets: S S (2 sockets, 1 linked) | flags: [Fractured] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +25% (augmented)
+  Physical Damage = 381-705 (augmented)
+  Critical Hit Chance = 9.40% (augmented)
+  Attacks per Second = 1.15
+requirements inline: ["Level 78, 163 (unmet) Dex"]
+sockets: S S
+properties:
+  Item Level = 81
+modifiers:
+  Rune
+    36% increased Physical Damage <Rune> | rolls ["36"]
+modifiers:
+  Implicit [Implicit Modifier]
+    50% reduced Projectile Range | rolls ["50"]
+modifiers:
+  Fractured Prefix [Prefix Modifier "Flaring" Tier(1) ["Damage", "Physical", "Attack"]]
+    Adds 32 to 59 Physical Damage <Fractured> | rolls ["32[26..39]", "59[44..66]"]
+  Explicit Prefix [Prefix Modifier "Bloodthirsty" Tier(4) ["Damage", "Physical", "Attack"]]
+    134% increased Physical Damage | rolls ["134[110..134]"]
+  Explicit Prefix [Prefix Modifier "Champion's" Tier(4) ["Damage", "Physical", "Attack"]]
+    54% increased Physical Damage | rolls ["54[45..54]"]
+    +113 to Accuracy Rating | rolls ["113[98..123]"]
+  Explicit Suffix [Suffix Modifier "of the Essence" ["Speed"]]
+    20% chance to gain Onslaught on Killing Hits with this Weapon | rolls ["20[20..25]"]
+  Explicit Suffix [Suffix Modifier "of the Essence" ["Attack"]]
+    +3 to Level of all Attack Skills | rolls ["3"]
+  Explicit Suffix [Suffix Modifier "of Ruin" Tier(2) ["Attack", "Critical"]]
+    +4.4% to Critical Hit Chance | rolls ["4.4[3.81..4.4]"]
+flags: [Fractured]

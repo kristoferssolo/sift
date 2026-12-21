@@ -1,0 +1,12 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Uncut Spirit Gems | rarity: Currency | copy: Indistinguishable
+name: Uncut Spirit Gem (Level 16)
+base: -
+item level: - | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+text: 1 lines
+text: 1 lines

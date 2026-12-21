@@ -1,0 +1,7 @@
+Item Class: Kingsmarch Shipments
+Rarity: Cargo
+Crimson Iron Ore
+--------
+Stack Size: 1,250/10,000
+--------
+Used for shipping from Kingsmarch.

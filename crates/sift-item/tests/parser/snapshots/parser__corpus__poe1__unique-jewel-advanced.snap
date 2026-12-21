@@ -1,0 +1,25 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Jewels | rarity: Unique | copy: Advanced
+name: Watcher's Eye
+base: Prismatic Jewel
+item level: 86 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Limited to = 1
+properties:
+  Item Level = 86
+modifiers:
+  Explicit [Unique Modifier]
+    5% increased maximum Energy Shield | rolls ["5[4..6]"]
+  Explicit [Unique Modifier]
+    5% increased maximum Life | rolls ["5[4..6]"]
+  Explicit [Unique Modifier]
+    5% increased maximum Mana | rolls ["5[4..6]"]
+  Explicit [Unique Modifier ["Damage", "Physical"]]
+    +28% to Critical Strike Multiplier while affected by Precision | rolls ["28[20..30]"]
+text: 3 lines
+text: 1 lines

@@ -1,0 +1,31 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Boots | rarity: Rare | copy: Advanced
+name: Dusk Stride
+base: Two-Toned Boots
+item level: 86 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 70 | str 62 | dex - | int 62
+sockets: R-B-G-B (4 sockets, 4 linked) | flags: [Fractured, Influence(Crusader)] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Armour = 140
+  Energy Shield = 30
+requirements block: 3 lines
+sockets: R-B-G-B
+properties:
+  Item Level = 86
+modifiers:
+  Implicit [Implicit Modifier ["Elemental", "Fire", "Lightning", "Resistance"]]
+    +14% to Fire and Lightning Resistances | rolls ["14[8..12]"]
+  Implicit [Searing Exarch Implicit Modifier Named("Greater")]
+    12% chance to avoid being Stunned | rolls ["12"]
+modifiers:
+  Fractured Prefix [Fractured Prefix Modifier "Cheetah's" Tier(1) ["Speed"]]
+    35% increased Movement Speed <Fractured> | rolls ["35"]
+  Explicit Prefix [Prefix Modifier "Crusader's" Tier(1) ["Damage"]]
+    Nearby Enemies have -9% to Fire Resistance | rolls ["-9"]
+  Explicit Suffix [Suffix Modifier "of the Lightning" Tier(3) ["Elemental", "Lightning", "Resistance"]]
+    +38% to Lightning Resistance | rolls ["38[36..41]"]
+flags: [Fractured]
+flags: [Influence(Crusader)]

@@ -41,6 +41,8 @@ divan = "0.1"
 gungraun = "0.20"
 dhat = "0.3"
 libc = "0.2"
+insta = { version = "1.49", default-features = false }
+proptest = { version = "1.12", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unreachable_pub = "deny"

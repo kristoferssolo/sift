@@ -1,0 +1,42 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Bows | rarity: Rare | copy: Advanced
+name: Oblivion Branch
+base: Obliterator Bow
+item level: 80 | quality: 20 | gem level: - | map tier: - | stack: -
+requires: level 78 | str - | dex 163 | int -
+sockets: S S S (3 sockets, 1 linked) | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: -
+properties:
+  Quality = +20% (augmented)
+  Physical Damage = 288-534 (augmented)
+  Fire Damage = 47-92 (fire)
+  Critical Hit Chance = 8.45% (augmented)
+  Attacks per Second = 1.27 (augmented)
+requirements inline: ["Level 78, 163 Dex"]
+sockets: S S S
+properties:
+  Item Level = 80
+modifiers:
+  Rune
+    38% increased Physical Damage <Rune> | rolls ["38"]
+  Rune
+    Bow Attacks fire an additional Arrow <Rune> | rolls []
+modifiers:
+  Implicit [Implicit Modifier]
+    50% reduced Projectile Range | rolls ["50"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Cruel" Tier(3) ["Damage", "Physical", "Attack"]]
+    151% increased Physical Damage | rolls ["151[135..154]"]
+  Desecrated Prefix [Desecrated Prefix Modifier "Razor-sharp" Tier(3) ["Damage", "Physical", "Attack"]]
+    Adds 21 to 39 Physical Damage | rolls ["21[16..24]", "39[28..42]"]
+  Explicit Prefix [Prefix Modifier "Blasting" Tier(3) ["Damage", "Elemental", "Fire", "Attack"]]
+    Adds 47 to 92 Fire Damage | rolls ["47[47..59]", "92[74..97]"]
+  Explicit Suffix [Suffix Modifier "of Renown" Tier(2) ["Attack", "Speed"]]
+    15% increased Attack Speed | rolls ["15[14..16]"]
+  Explicit Suffix [Suffix Modifier "of the Vampire" Tier(1) ["Life", "Physical", "Attack"]]
+    Leeches 9.6% of Physical Damage as Life | rolls ["9.6[9..9.9]"]
+  Crafted Suffix [Crafted Suffix Modifier "of Calamity" Tier(3) ["Attack", "Critical"]]
+    +3.45% to Critical Hit Chance | rolls ["3.45[3.11..3.8]"]
+flags: [Corrupted]

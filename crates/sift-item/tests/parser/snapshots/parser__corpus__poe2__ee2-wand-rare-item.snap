@@ -1,0 +1,26 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Wands | rarity: Rare | copy: Advanced
+name: Doom Bite
+base: Withered Wand
+item level: 82 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 90 | str - | dex - | int 125
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: ~b/o 5 exalted
+requirements inline: ["Level 90 (unmet), 125 (augmented) Int"]
+properties:
+  Item Level = 82
+properties:
+  Grants Skill = Level 20 Chaos Bolt
+modifiers:
+  Explicit Prefix [Prefix Modifier "Malignant" Tier(4) ["Damage", "Chaos"]]
+    71% increased Chaos Damage | rolls ["71[65..74]"]
+  Explicit Prefix [Prefix Modifier "Frostbound" Tier(1) ["Damage", "Elemental", "Cold"]]
+    Gain 28% of Damage as Extra Cold Damage | rolls ["28[28..30]"]
+  Explicit Suffix [Suffix Modifier "of the Hearth" Tier(1) ["Mana"]]
+    22% increased Mana Regeneration Rate | rolls ["22[18..22]"]
+    15% increased Light Radius | rolls ["15"]
+  Explicit Suffix [Suffix Modifier "of the Apt" Tier(4)]
+    20% reduced Attribute Requirements | rolls ["20"]
+note: ~b/o 5 exalted

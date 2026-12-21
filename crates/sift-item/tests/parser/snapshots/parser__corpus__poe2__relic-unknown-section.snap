@@ -1,0 +1,19 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Relics | rarity: Magic | copy: Advanced
+name: Fortuitous Urn Relic of Enlightenment
+base: -
+item level: 70 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Item Level = 70
+modifiers:
+  Explicit Prefix [Prefix Modifier "Fortuitous"]
+    22% increased Honour restored | rolls ["22[20..25]"]
+  Explicit Suffix [Suffix Modifier "of Enlightenment"]
+    8% increased Merchant prices | rolls ["8[5..10]"]
+text: 1 lines
+text: 1 lines

@@ -1,0 +1,23 @@
+Item Class: Jewels
+Rarity: Unique
+Watcher's Eye
+Prismatic Jewel
+--------
+Limited to: 1
+--------
+Item Level: 86
+--------
+{ Unique Modifier }
+5(4-6)% increased maximum Energy Shield
+{ Unique Modifier }
+5(4-6)% increased maximum Life
+{ Unique Modifier }
+5(4-6)% increased maximum Mana
+{ Unique Modifier — Damage, Physical }
++28(20-30)% to Critical Strike Multiplier while affected by Precision
+--------
+One by one, they stood their ground against a creature
+they had no hope of understanding, let alone defeating,
+and one by one, they became a part of it.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

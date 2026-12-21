@@ -1,0 +1,26 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Rings | rarity: Rare | copy: Advanced
+name: Rune Loop
+base: Prismatic Ring
+item level: 79 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 45 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+requirements inline: ["Level 45"]
+properties:
+  Item Level = 79
+modifiers:
+  Implicit [Implicit Modifier ["Elemental", "Fire", "Cold", "Lightning", "Resistance"]]
+    +8% to all Elemental Resistances | rolls ["8[7..10]"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Vaporous" Tier(3) ["Defences"]]
+    +143 to Evasion Rating | rolls ["143[124..151]"]
+  Explicit Suffix [Suffix Modifier "of the Wrestler" Tier(7) ["Attribute"]]
+    +12 to Strength | rolls ["12[9..12]"]
+  Explicit Suffix [Suffix Modifier "of Warmth" Tier(3) ["Mana"]]
+    8% increased Mana Regeneration Rate | rolls ["8[8..12]"]
+    5% increased Light Radius | rolls ["5"]
+  Explicit Suffix [Suffix Modifier "of the Penguin" Tier(7) ["Elemental", "Cold", "Resistance"]]
+    +15% to Cold Resistance | rolls ["15[11..15]"]

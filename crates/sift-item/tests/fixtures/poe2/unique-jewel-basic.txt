@@ -1,0 +1,15 @@
+Item Class: Jewels
+Rarity: Unique
+From Nothing
+Diamond
+--------
+Limited to: 1
+Radius: Small
+--------
+Item Level: 81
+--------
+Passives in Radius of Chaos Inoculation can be Allocated without being connected to your tree
+--------
+Nothing can come from nothing.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

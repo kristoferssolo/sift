@@ -1,0 +1,28 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Tablet | rarity: Rare | copy: Advanced
+name: Planar Challenge
+base: Delirium Precursor Tablet
+item level: 84 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [Corrupted] | corrupted: true | mirrored: false | unidentified: false | note: ~b/o 1 exalted
+properties:
+  Item Level = 84
+modifiers:
+  Implicit [Implicit Modifier]
+    Adds a Mirror of Delirium to a Map | rolls []
+    17 uses remaining | rolls ["17"]
+modifiers:
+  Explicit Prefix [Prefix Modifier "Breeding"]
+    7% increased Pack Size in Map | rolls ["7[4..10]"]
+  Explicit Prefix [Prefix Modifier "Teeming"]
+    Map has 16% increased Magic Monsters | rolls ["16[25..70]"]
+  Explicit Suffix [Suffix Modifier "of the Simulacrum" Tier(1)]
+    6% increased Stack size of Simulacrum Splinters found in Map | rolls ["6[10..30]"]
+  Explicit Suffix [Suffix Modifier "of Phobia" Tier(1)]
+    Delirium Encounters in Map are 5% more likely to spawn Unique Bosses | rolls ["5[10..30]"]
+text: 1 lines
+flags: [Corrupted]
+note: ~b/o 1 exalted

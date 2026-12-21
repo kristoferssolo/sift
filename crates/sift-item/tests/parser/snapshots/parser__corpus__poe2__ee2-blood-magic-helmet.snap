@@ -1,0 +1,33 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Helmets | rarity: Unique | copy: Advanced
+name: Mask of the Sanguimancer
+base: Face Mask
+item level: 82 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 30 | str - | dex 10 | int 10
+sockets: S (1 sockets, 1 linked) | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Evasion Rating = 63 (augmented)
+  Energy Shield = 32 (augmented)
+requirements inline: ["Level 30, 10 Dex, 10 Int"]
+sockets: S
+properties:
+  Item Level = 82
+modifiers:
+  Rune
+    18% increased Armour, Evasion and Energy Shield <Rune> | rolls ["18"]
+modifiers:
+  Explicit [Unique Modifier ["Attribute"]]
+    +13 to Strength | rolls ["13[10..20]"]
+  Explicit [Unique Modifier ["Attribute"]]
+    +17 to Intelligence | rolls ["17[10..20]"]
+  Explicit [Unique Modifier ["Caster", "Critical"]]
+    21% increased Critical Hit Chance for Spells | rolls ["21[20..40]"]
+  Explicit [Unique Modifier ["Life", "Mana"]]
+    Blood Magic <unscalable> | rolls []
+  Explicit [Unique Modifier ["Evasion", "Energy Shield"]]
+    +21 to Evasion Rating | rolls ["21[20..25]"]
+    +11 to maximum Energy Shield | rolls ["11[10..15]"]
+text: 2 lines

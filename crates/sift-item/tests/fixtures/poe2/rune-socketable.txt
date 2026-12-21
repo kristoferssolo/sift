@@ -1,0 +1,11 @@
+Item Class: Socketable
+Rarity: Currency
+Greater Iron Rune
+--------
+Stack Size: 3/10
+--------
+Martial Weapon: 18% increased Physical Damage
+Armour: 18% increased Armour, Evasion and Energy Shield
+Caster: 18% increased Energy Shield
+--------
+Place into an empty Rune Socket in a Martial Weapon or Armour to apply its effect to that item. Once socketed it cannot be retrieved, but can be replaced by socketing another Rune.

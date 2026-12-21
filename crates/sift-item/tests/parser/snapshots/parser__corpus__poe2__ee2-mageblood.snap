@@ -1,0 +1,30 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Belts | rarity: Unique | copy: Advanced
+name: Mageblood
+base: Utility Belt
+item level: 81 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 55 | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+requirements inline: ["Level 55"]
+properties:
+  Item Level = 81
+modifiers:
+  Implicit [Implicit Modifier]
+    20% of Flask Recovery applied Instantly | rolls ["20"]
+  Implicit [Implicit Modifier ["Charm"]]
+    Has 2 Charm Slots | rolls ["2[1..2]"]
+modifiers:
+  Explicit [Unique Modifier]
+    Legacy of Gold(...) <unscalable> | rolls []
+  Explicit [Unique Modifier]
+    Legacy of Silver(...) <unscalable> | rolls []
+  Explicit [Unique Modifier]
+    Legacy of Quicksilver(...) <unscalable> | rolls []
+  Explicit [Unique Modifier]
+    Legacy of Jade(...) <unscalable> | rolls []
+  Explicit [Unique Modifier]
+    All Mage's Legacies have 39% increased effect per duplicate Mage's Legacy you have | rolls ["39[25..50]"]
+text: 2 lines

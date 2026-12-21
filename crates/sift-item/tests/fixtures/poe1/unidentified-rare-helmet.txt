@@ -1,0 +1,18 @@
+Item Class: Helmets
+Rarity: Rare
+Hubris Circlet
+--------
+Energy Shield: 145
+--------
+Requirements:
+Level: 69
+Int: 154
+--------
+Sockets: B-B G
+--------
+Item Level: 85
+--------
+Unidentified
+--------
+Searing Exarch Item
+Eater of Worlds Item

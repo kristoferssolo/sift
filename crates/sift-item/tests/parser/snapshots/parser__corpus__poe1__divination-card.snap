@@ -1,0 +1,14 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe1 | class: Divination Cards | rarity: DivinationCard | copy: Indistinguishable
+name: The Doctor
+base: -
+item level: - | quality: - | gem level: - | map tier: - | stack: 1/8
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Stack Size = 1/8
+text: 3 lines
+text: 1 lines

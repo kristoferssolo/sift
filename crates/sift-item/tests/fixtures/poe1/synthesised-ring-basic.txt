@@ -1,0 +1,15 @@
+Item Class: Rings
+Rarity: Magic
+Synthesised Sapphire Ring of the Penguin
+--------
+Requirements:
+Level: 30
+--------
+Item Level: 80
+--------
++12% to Global Critical Strike Multiplier (implicit)
++24% to Cold Resistance (implicit)
+--------
++44% to Cold Resistance
+--------
+Synthesised Item

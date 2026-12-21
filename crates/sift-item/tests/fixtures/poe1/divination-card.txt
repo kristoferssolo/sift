@@ -1,0 +1,11 @@
+Item Class: Divination Cards
+Rarity: Divination Card
+The Doctor
+--------
+Stack Size: 1/8
+--------
+Headhunter
+Leather Belt
+Corrupted
+--------
+"Ten thousand corpses. Ten thousand parts. A doctor rebuilds what the war tore apart."

@@ -1,0 +1,23 @@
+Item Class: Expedition Logbooks
+Rarity: Magic
+Bountiful Expedition Logbook
+--------
+Area Level: 83
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Bountiful" (Tier: 1) }
+25(20-25)% increased Quantity of Items found in this Area
+--------
+Kalguuran Ruins
+Druids of the Broken Circle
+--------
+Area contains an additional Underground Area
+50% increased number of Explosives
+--------
+Shoreline Excavation
+Knights of the Sun
+--------
+Area contains 2 additional Chest Markers
+--------
+Take this item to Dannig in your Hideout to open portals to an expedition.

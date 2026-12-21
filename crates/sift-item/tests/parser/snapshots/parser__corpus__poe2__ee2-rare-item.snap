@@ -1,0 +1,28 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Bows | rarity: Rare | copy: Advanced
+name: Oblivion Strike
+base: Rider Bow
+item level: 80 | quality: - | gem level: - | map tier: - | stack: -
+requires: level 51 | str - | dex 103 | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Physical Damage = 36-61
+  Elemental Damage = 27-36 (fire), 9-13 (cold), 5-82 (lightning)
+  Critical Hit Chance = 5.00%
+  Attacks per Second = 1.20
+requirements inline: ["Level 51, 103 (augmented) Dex"]
+properties:
+  Item Level = 80
+modifiers:
+  Explicit Prefix [Prefix Modifier "Shocking" Tier(4) ["Damage", "Elemental", "Lightning", "Attack"]]
+    Adds 5 to 82 Lightning Damage | rolls ["5[1..5]", "82[62..89]"]
+  Explicit Prefix [Prefix Modifier "Scorching" Tier(5) ["Damage", "Elemental", "Fire", "Attack"]]
+    Adds 27 to 36 Fire Damage | rolls ["27[20..30]", "36[31..46]"]
+  Explicit Prefix [Prefix Modifier "Icy" Tier(8) ["Damage", "Elemental", "Cold", "Attack"]]
+    Adds 9 to 13 Cold Damage | rolls ["9[6..9]", "13[10..15]"]
+  Explicit Suffix [Suffix Modifier "of Radiance" Tier(1) ["Attack"]]
+    +57 to Accuracy Rating | rolls ["57[41..60]"]
+    15% increased Light Radius | rolls ["15"]

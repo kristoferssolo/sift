@@ -1,0 +1,33 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Waystones | rarity: Rare | copy: Advanced
+name: Twisted Vector
+base: Waystone (Tier 14)
+item level: 82 | quality: - | gem level: - | map tier: 14 | stack: -
+requires: level - | str - | dex - | int -
+sockets: - | flags: [] | corrupted: false | mirrored: false | unidentified: false | note: -
+properties:
+  Monster Level = 78
+  Revives Available = 2 (augmented)
+  Item Rarity = +52% (augmented)
+  Pack Size = +9% (augmented)
+  Monster Rarity = +23% (augmented)
+  Waystone Drop Chance = +95% (augmented)
+properties:
+  Item Level = 82
+modifiers:
+  Explicit Prefix [Prefix Modifier "Tough" Tier(1)]
+    20% more Monster Life | rolls ["20[20..25]"]
+  Explicit Prefix [Prefix Modifier "Fleeting" Tier(1)]
+    Monsters have 10% increased Attack, Cast and Movement Speed | rolls ["10[10..15]"]
+  Explicit Prefix [Prefix Modifier "Profane" Tier(1)]
+    Monsters deal 17% of Damage as Extra Chaos | rolls ["17[15..19]"]
+  Explicit Suffix [Suffix Modifier "of the Prism" Tier(1)]
+    +31% Monster Elemental Resistances | rolls ["31[30..34]"]
+  Explicit Suffix [Suffix Modifier "of Erosion" Tier(1)]
+    Players are periodically Cursed with Elemental Weakness <unscalable> | rolls []
+  Explicit Suffix [Suffix Modifier "of Hexwarding" Tier(1)]
+    40% less effect of Curses on Monsters | rolls ["40[50..40]"]
+text: 1 lines

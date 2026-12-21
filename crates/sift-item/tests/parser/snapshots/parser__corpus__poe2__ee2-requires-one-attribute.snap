@@ -1,0 +1,16 @@
+---
+source: crates/sift-item/tests/parser/corpus.rs
+expression: summary(&item)
+---
+game: Poe2 | class: Boots | rarity: Rare | copy: Indistinguishable
+name: Dunerunner Sandals
+base: -
+item level: 68 | quality: - | gem level: - | map tier: - | stack: -
+requires: level - | str - | dex - | int 78
+sockets: - | flags: [Unidentified] | corrupted: false | mirrored: false | unidentified: true | note: -
+properties:
+  Energy Shield = 58
+requirements inline: ["78 (unmet) Intelligence"]
+properties:
+  Item Level = 68
+flags: [Unidentified]
