@@ -214,13 +214,15 @@ fn redact_secrets(input: &str) -> String {
         }
         let word_end = scan(hay, at, is_word);
         let word = hay.get(at..word_end).unwrap_or_default();
-        let value = if is_secret_key(word) {
-            assigned_value(hay, word_end)
-        } else if is_scheme(word) {
-            scheme_credential(hay, word_end)
-        } else {
-            None
-        };
+        // `Token` is both a secret key and a scheme: try the assignment, then the scheme
+        let value = is_secret_key(word)
+            .then(|| assigned_value(hay, word_end))
+            .flatten()
+            .or_else(|| {
+                is_scheme(word)
+                    .then(|| scheme_credential(hay, word_end))
+                    .flatten()
+            });
         let Some((start, end)) = value else {
             push_masking_hex(&mut out, word);
             at = word_end;
@@ -374,6 +376,14 @@ mod tests {
                 "session <redacted> expired",
             ),
             (
+                "sent Token ghp_ExampleCredential123 now".to_owned(),
+                "sent Token <redacted> now",
+            ),
+            (
+                "token=abc Token def456".to_owned(),
+                "token=<redacted> Token <redacted>",
+            ),
+            (
                 format!("saved capture-{SESSION}_v2.txt"),
                 "saved capture-<redacted>_v2.txt",
             ),
@@ -405,7 +415,7 @@ mod tests {
 
     #[test]
     fn harmless_text_is_untouched() {
-        let text = "parsed 3 mods in 12 µs; token count unknown, game=poe2";
+        let text = "parsed 3 mods in 12 µs; no tokens left, game=poe2";
         assert_eq!(redactor().text(text), text);
     }
 
