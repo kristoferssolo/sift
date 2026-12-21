@@ -1,10 +1,23 @@
-//! Layer 4 custom iced widgets and the `SiftTheme` catalogs
+//! Layer 4 custom iced widgets, wgpu primitives and the `SiftTheme` catalogs
+//!
+//! - [`ornament`]: atlas-textured 9-slice frames and separators
+//! - [`glow`]: Gaussian halos
+//! - [`widget`]: panels, separators, glowing content and the tracked [`widget::Label`]
+//! - [`fonts`]: the bundled OFL faces and their roles
+pub mod atlas;
+pub mod fonts;
+pub mod geometry;
+pub mod glow;
+pub mod gpu;
+pub mod ornament;
 pub mod theme;
+pub mod widget;
 
 use iced::advanced::{Layout, Renderer as _, Widget, layout, mouse, renderer, widget::Tree};
 use iced::{Color, Length, Rectangle, Renderer, Size, Theme};
-// Enable PNG and WebP decoding for iced's shared image dependency
-use image as _;
+
+/// An element styled by [`theme::SiftTheme`] on iced's wgpu renderer
+pub type Element<'a, Message> = iced::Element<'a, Message, theme::SiftTheme, Renderer>;
 
 pub struct Marker(pub Color);
 
