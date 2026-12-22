@@ -175,6 +175,15 @@ pub struct StatFilter {
     pub enabled: bool,
 }
 
+/// Item lines the search ignores
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnmatchedStat {
+    /// The clipboard lines
+    pub text: String,
+    /// How many of [`TradeQuery::stats`] come before these lines on the item
+    pub position: usize,
+}
+
 /// A trade search for one game
 #[derive(Clone, Debug, PartialEq)]
 pub struct TradeQuery {
@@ -188,8 +197,8 @@ pub struct TradeQuery {
     pub filters: Vec<Toggle<ItemFilter>>,
     pub stats: Vec<StatFilter>,
     /// Item lines the stat matcher could not tie to one trade stat; the
-    /// search ignores them, the UI can show them
-    pub unmatched: Vec<String>,
+    /// search ignores them, so the UI must show them
+    pub unmatched: Vec<UnmatchedStat>,
 }
 
 impl TradeQuery {

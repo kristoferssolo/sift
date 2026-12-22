@@ -48,7 +48,8 @@ impl Catalog for SiftTheme {
             Status::Active | Status::Hovered | Status::Focused { .. } => c.text,
         };
         Style {
-            background: Background::Color(color(c.surface_sunken)),
+            // Fields sit on sunken bands, such as the mod list
+            background: Background::Color(color(c.surface_raised)),
             border: Border {
                 color: edge.map_or(iced::Color::TRANSPARENT, color),
                 width,

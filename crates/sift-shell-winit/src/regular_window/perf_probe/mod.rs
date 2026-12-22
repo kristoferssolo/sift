@@ -16,7 +16,8 @@ use std::{
     time::Instant,
 };
 
-use iced::{Element, Subscription, Task, Theme, window};
+use iced::{Element, Subscription, Task, window};
+use sift_ui::SiftTheme;
 
 use crate::{
     executor::{SharedTokioExecutor, install_runtime},
@@ -24,7 +25,6 @@ use crate::{
         RegularWindow,
         host::{Host, Message},
         perf_probe::draw_counter::DrawCounter,
-        transparent_style,
     },
 };
 
@@ -53,23 +53,27 @@ impl RegularWindow {
 
         let _scope = install_runtime(runtime);
 
-        iced::daemon(
-            move || {
-                let (host, task) = Host::boot(core.clone(), shutdown.clone(), present);
-                (
-                    ProbeDaemonState::new(host, probe),
-                    task.map(ProbeMessage::Host),
-                )
-            },
-            ProbeDaemonState::update,
-            ProbeDaemonState::view,
-        )
-        .title("Sift")
-        .theme(Theme::Dark)
-        .style(transparent_style)
-        .subscription(ProbeDaemonState::subscription)
-        .executor::<SharedTokioExecutor>()
-        .run()
+        sift_ui::FONTS
+            .into_iter()
+            .fold(
+                iced::daemon(
+                    move || {
+                        let (host, task) = Host::boot(core.clone(), shutdown.clone(), present);
+                        (
+                            ProbeDaemonState::new(host, probe),
+                            task.map(ProbeMessage::Host),
+                        )
+                    },
+                    ProbeDaemonState::update,
+                    ProbeDaemonState::view,
+                ),
+                iced::Daemon::font,
+            )
+            .title("Sift")
+            .theme(ProbeDaemonState::theme)
+            .subscription(ProbeDaemonState::subscription)
+            .executor::<SharedTokioExecutor>()
+            .run()
     }
 }
 
@@ -173,7 +177,11 @@ impl ProbeDaemonState {
         Task::none()
     }
 
-    fn view(&self, window: window::Id) -> Element<'_, ProbeMessage> {
+    fn theme(&self, window: window::Id) -> SiftTheme {
+        self.host.theme(window)
+    }
+
+    fn view(&self, window: window::Id) -> Element<'_, ProbeMessage, SiftTheme> {
         let content = self.host.view(window).map(ProbeMessage::Host);
         match &self.kind {
             ProbeKindState::Idle {

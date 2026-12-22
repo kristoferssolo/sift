@@ -229,6 +229,19 @@ fn a_new_price_check_cancels_the_one_in_flight() {
 }
 
 #[test]
+fn the_last_call_wins_even_when_an_older_one_is_polled_later() {
+    let client = client(cassette("poe2-price-check.json"), Game::Poe2);
+    let league = league("Conquerors of Wraeclast");
+    let query = query(Game::Poe2, "Rider Bow");
+    block_on(async {
+        let older = client.price_check(&league, &query);
+        let newer = client.price_check(&league, &query);
+        assert!(matches!(older.await, Err(TradeError::Cancelled)));
+        assert_eq!(newer.await.unwrap().search.total, 3);
+    });
+}
+
+#[test]
 fn aborting_a_price_check_abandons_its_permit() {
     let (gated, on_wire) = Gated::new(cassette("poe2-price-check.json"));
     let client = Arc::new(client(gated, Game::Poe2));

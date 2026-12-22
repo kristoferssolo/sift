@@ -1,0 +1,72 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade2/search/Standard"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Dm2Rng4k\", \"complexity\": 6, \"result\": [\"75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24\", \"2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d\", \"938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40\", \"513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1\"], \"total\": 18, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade2/fetch/75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24,2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d,938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40,513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1?query=Dm2Rng4k"
+      },
+      "response": {
+        "status": 429,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "13:4:60,13:12:0"
+          ],
+          [
+            "Retry-After",
+            "60"
+          ]
+        ],
+        "body": "{\"error\": {\"code\": 3, \"message\": \"Rate limit exceeded\"}}"
+      }
+    }
+  ]
+}

@@ -188,18 +188,28 @@ impl<T: HttpTransport> TradeClient<T> {
 
     /// Search `league` for `query`, then fetch the first listings
     ///
-    /// Cancels the check in flight first. A search without matches sends
-    /// no fetch.
+    /// Cancels the check in flight as soon as it is called, not when the
+    /// returned future is first polled, so the last call wins however the
+    /// futures are scheduled. A search without matches sends no fetch.
     ///
     /// # Errors
     ///
     /// Returns a [`TradeError`]; no error is retried.
-    pub async fn price_check(
+    pub fn price_check(
         &self,
         league: &LeagueId,
         query: &TradeQuery,
+    ) -> impl Future<Output = Result<PriceCheck, TradeError>> {
+        let cancel = self.start();
+        self.run(league, query, cancel)
+    }
+
+    async fn run(
+        &self,
+        league: &LeagueId,
+        query: &TradeQuery,
+        mut cancel: Cancel,
     ) -> Result<PriceCheck, TradeError> {
-        let mut cancel = self.start();
         let request = self.api.search(league, query)?;
         let response = self.send(request, &mut cancel).await?;
         let search = SearchResult::parse(response.status, &response.body)?;

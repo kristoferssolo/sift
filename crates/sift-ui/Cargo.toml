@@ -14,12 +14,13 @@ workspace = true
 [dependencies]
 iced.workspace = true
 sift-core.workspace = true
+sift-filter.workspace = true
+sift-game.workspace = true
+sift-item.workspace = true
 sift-platform-api.workspace = true
 sift-theme.workspace = true
+sift-trade.workspace = true
 sift-widgets.workspace = true
-
-[dev-dependencies]
-sift-game.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 iced = { workspace = true, features = ["x11", "wayland"] }

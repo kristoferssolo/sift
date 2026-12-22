@@ -1,10 +1,13 @@
 //! Layer 3 command and snapshot boundary between services and views, and
 //! the services behind it
 pub mod capture;
+pub mod price_check;
 pub mod pricing;
 
 use sift_game::Game;
 use tokio::sync::{mpsc, watch};
+
+use crate::price_check::PriceCheckState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppSnapshot {
@@ -20,25 +23,34 @@ pub enum Command {
 pub struct CoreHandle {
     pub commands: mpsc::Sender<Command>,
     pub snapshot: watch::Receiver<AppSnapshot>,
+    /// The newest price check, published by a
+    /// [`PriceChecker`](price_check::PriceChecker)
+    pub price_check: watch::Receiver<PriceCheckState>,
 }
 
 pub struct CoreChannels {
     pub commands: mpsc::Receiver<Command>,
     pub snapshot: watch::Sender<AppSnapshot>,
+    /// Clone this into a [`PriceChecker`](price_check::PriceChecker) before
+    /// [`run`] takes the channels
+    pub price_check: watch::Sender<PriceCheckState>,
 }
 
 #[must_use]
 pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (commands, receiver) = mpsc::channel(16);
     let (snapshot, updates) = watch::channel(AppSnapshot { game });
+    let (price_check, price_checks) = watch::channel(PriceCheckState::Idle);
     (
         CoreHandle {
             commands,
             snapshot: updates,
+            price_check: price_checks,
         },
         CoreChannels {
             commands: receiver,
             snapshot,
+            price_check,
         },
     )
 }

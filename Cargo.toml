@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 sift-data = { path = "crates/sift-data" }
+sift-filter = { path = "crates/sift-filter" }
 sift-item = { path = "crates/sift-item" }
 sift-net = { path = "crates/sift-net" }
 sift-pricing = { path = "crates/sift-pricing" }

@@ -7,7 +7,8 @@ use sift_stats::ItemStat;
 use crate::{
     error::BuildError,
     query::{
-        ItemFilter, ListingStatus, Range, RarityFilter, Toggle, TradeQuery, category,
+        ItemFilter, ListingStatus, Range, RarityFilter, Toggle, TradeQuery, UnmatchedStat,
+        category,
         stats::{Matched, Tolerance, influence_filter},
     },
 };
@@ -89,7 +90,10 @@ impl TradeQuery {
         for stat in stats {
             match &stat.outcome {
                 Ok(found) => Matched::add(&mut matched, found.trade_id, stat, &found.rolls),
-                Err(_) => query.unmatched.push(stat.text.clone()),
+                Err(_) => query.unmatched.push(UnmatchedStat {
+                    text: stat.text.clone(),
+                    position: matched.len(),
+                }),
             }
         }
         // Uniques price by name and maps by tier

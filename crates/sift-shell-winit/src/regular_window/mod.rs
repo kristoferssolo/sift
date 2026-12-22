@@ -6,7 +6,6 @@ mod perf_probe;
 mod streams;
 mod windows;
 
-use iced::{Color, Theme, theme};
 use sift_core::CoreHandle;
 use sift_shell::Shell;
 use tokio::{runtime::Handle, sync::watch};
@@ -56,14 +55,6 @@ impl RegularWindow {
     }
 }
 
-/// Clears every window to transparent; views paint their own backgrounds
-fn transparent_style<S>(_state: &S, theme: &Theme) -> theme::Style {
-    theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: theme.palette().text,
-    }
-}
-
 impl Shell for RegularWindow {
     type Error = iced::Error;
 
@@ -77,17 +68,23 @@ impl Shell for RegularWindow {
 
         let _scope = install_runtime(runtime);
 
-        iced::daemon(
-            move || Host::boot(core.clone(), shutdown.clone(), present),
-            Host::update,
-            Host::view,
-        )
-        .title("Sift")
-        .theme(Theme::Dark)
-        .style(transparent_style)
-        .subscription(Host::subscription)
-        .executor::<SharedTokioExecutor>()
-        .run()
+        // `SiftTheme` clears every window to transparent; views paint their
+        // own backgrounds
+        sift_ui::FONTS
+            .into_iter()
+            .fold(
+                iced::daemon(
+                    move || Host::boot(core.clone(), shutdown.clone(), present),
+                    Host::update,
+                    Host::view,
+                ),
+                iced::Daemon::font,
+            )
+            .title("Sift")
+            .theme(Host::theme)
+            .subscription(Host::subscription)
+            .executor::<SharedTokioExecutor>()
+            .run()
     }
 }
 
@@ -106,8 +103,8 @@ mod tests {
     use crate::regular_window::{
         host::Message,
         streams::{
-            SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource, shutdown_stream,
-            snapshot_stream,
+            SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource, changes,
+            shutdown_stream,
         },
     };
 
@@ -132,7 +129,7 @@ mod tests {
         let (cancel_tx, mut cancel_rx) = iced::futures::channel::oneshot::channel::<()>();
 
         let mut snapshots = Box::pin(executor.enter(|| {
-            snapshot_stream(&WatchSource {
+            changes(&WatchSource {
                 id: SNAPSHOT_SUBSCRIPTION_ID,
                 rx: core_handle.snapshot.clone(),
             })

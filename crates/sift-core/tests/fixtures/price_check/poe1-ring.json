@@ -1,0 +1,68 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade/search/Standard"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Dm1Rng7q\", \"complexity\": 6, \"result\": [\"5c90eb2aa17bb7310af2f9706ff9175ed9e581ce22304a32b5c28a5313d94147\", \"830785312bb9ae08aab1538be226aa0e5acb81fef262f354fbd2ad0480ac3c28\", \"d0794dddb6f07f01d60326167c2395d84305b1f08b4c9208594c1698434e36c0\", \"3115defa71936e7bab63ee064a8f928501675c3719a49a93b4e78400054de8ed\"], \"total\": 18, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade/fetch/5c90eb2aa17bb7310af2f9706ff9175ed9e581ce22304a32b5c28a5313d94147,830785312bb9ae08aab1538be226aa0e5acb81fef262f354fbd2ad0480ac3c28,d0794dddb6f07f01d60326167c2395d84305b1f08b4c9208594c1698434e36c0,3115defa71936e7bab63ee064a8f928501675c3719a49a93b4e78400054de8ed?query=Dm1Rng7q"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:4:0,1:12:0"
+          ]
+        ],
+        "body": "{\"result\": [{\"id\": \"5c90eb2aa17bb7310af2f9706ff9175ed9e581ce22304a32b5c28a5313d94147\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T16:16:00Z\", \"stash\": {\"name\": \"1\", \"x\": 0, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 5, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-1#0001\", \"online\": {\"league\": \"Standard\"}}}, \"item\": {\"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"5c90eb2aa17bb7310af2f9706ff9175ed9e581ce22304a32b5c28a5313d94147\", \"name\": \"Doom Loop\", \"typeLine\": \"Two-Stone Ring\", \"baseType\": \"Two-Stone Ring\", \"rarity\": \"Rare\", \"ilvl\": 83, \"identified\": true, \"frameType\": 2}}, {\"id\": \"830785312bb9ae08aab1538be226aa0e5acb81fef262f354fbd2ad0480ac3c28\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T16:08:00Z\", \"stash\": {\"name\": \"2\", \"x\": 1, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 5, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-2#0002\", \"online\": null}}, \"item\": {\"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"830785312bb9ae08aab1538be226aa0e5acb81fef262f354fbd2ad0480ac3c28\", \"name\": \"Storm Coil\", \"typeLine\": \"Two-Stone Ring\", \"baseType\": \"Two-Stone Ring\", \"rarity\": \"Rare\", \"ilvl\": 85, \"identified\": true, \"frameType\": 2}}, {\"id\": \"d0794dddb6f07f01d60326167c2395d84305b1f08b4c9208594c1698434e36c0\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T15:31:00Z\", \"stash\": {\"name\": \"3\", \"x\": 2, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 6, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-3#0003\", \"online\": {\"league\": \"Standard\"}}}, \"item\": {\"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"d0794dddb6f07f01d60326167c2395d84305b1f08b4c9208594c1698434e36c0\", \"name\": \"Grim Band\", \"typeLine\": \"Two-Stone Ring\", \"baseType\": \"Two-Stone Ring\", \"rarity\": \"Rare\", \"ilvl\": 81, \"identified\": true, \"frameType\": 2}}, {\"id\": \"3115defa71936e7bab63ee064a8f928501675c3719a49a93b4e78400054de8ed\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T14:20:00Z\", \"stash\": {\"name\": \"4\", \"x\": 3, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 7, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-4#0004\", \"online\": null}}, \"item\": {\"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"3115defa71936e7bab63ee064a8f928501675c3719a49a93b4e78400054de8ed\", \"name\": \"Vortex Loop\", \"typeLine\": \"Two-Stone Ring\", \"baseType\": \"Two-Stone Ring\", \"rarity\": \"Rare\", \"ilvl\": 84, \"identified\": true, \"frameType\": 2}}]}"
+      }
+    }
+  ]
+}

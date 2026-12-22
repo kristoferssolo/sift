@@ -51,7 +51,7 @@ pub use crate::{
     },
     query::{
         BuildOptions, ItemFilter, ListingStatus, Range, RarityFilter, StatFilter, Toggle,
-        Tolerance, TradeQuery,
+        Tolerance, TradeQuery, UnmatchedStat,
     },
     response::{
         ApiErrorCode, FetchResult, ItemSummary, ListedAt, Listing, ListingError, ListingId,

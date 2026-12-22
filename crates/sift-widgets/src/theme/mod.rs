@@ -6,6 +6,7 @@ mod button;
 mod checkbox;
 mod container;
 mod rule;
+mod svg;
 mod text;
 mod text_input;
 
