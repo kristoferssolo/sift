@@ -117,9 +117,11 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - `sift-ui` exposes `view(state, surface)`, the current `SurfaceSpec` list and an `InteractiveRegions` operation. It never imports `iced::window` or shell crates.
 - Default layout is one overlay surface on the game's output with panels positioned relative to the game rectangle; panels have their own z-order and hit testing.
 - Keyboard focus is taken only on explicit interaction and released back to the game on dismissal.
+- Each tab of the window is a module under `sift_ui::tabs` with its own state, message and view; the window routes messages and knows nothing else about a tab. What a user action asks of the outside (a core command, a web page) leaves the UI as one typed `Effect`, which the shell runs once.
+- Shown ages and countdowns name the next second they read differently. The shell sets one timer for it, and none while the window is hidden or nothing counts.
 - The layout is tabbed ([mock](design/mocks/tabbed/index.html)): one compact window with a tab bar, a flat near-black panel and a warm accent, set in Source Sans 3, with mods inline and editable in the price check tab ([ADR 0011](adr/0011-design-system.md)).
 - Design tokens come from `tokens.toml`, generated into `sift-theme` and CSS for mocks. `SiftTheme` provides semantic classes per widget catalog; PoE1 and PoE2 differ only in tokens.
-- `sift-widgets` bundles the fonts and owns the custom widgets: the flat panel, hairline rules and tracked labels. It has no wgpu primitives or texture atlas of its own.
+- `sift-widgets` bundles the fonts and owns the custom widgets: the flat panel, the draggable window, hairline rules, tracked labels and Sift's own icons. It has no wgpu primitives or texture atlas of its own.
 
 ## Domain model
 
