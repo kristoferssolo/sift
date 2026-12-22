@@ -4,11 +4,12 @@
 //! the UI for its surfaces, applies only the differences to its windows and
 //! recollects interactive regions, which are logged when they change.
 //! Nothing polls: the host wakes for core snapshots, price checks, loot
-//! filter changes, shutdown, window events and, while a listing age or
-//! countdown shows, the moment it next reads differently.
-use iced::{Element, Subscription, Task, window};
+//! filter changes, search strings, shutdown, window events and, while a
+//! listing age or countdown shows, the moment it next reads differently.
+use iced::{Element, Subscription, Task, clipboard, widget::operation, window};
 use sift_core::{
     AppSnapshot, CoreHandle, filter_editor::FilterState, price_check::PriceCheckState,
+    regex::RegexState,
 };
 use sift_shell::{Surfaces, open_link};
 use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::price::reveal};
@@ -16,8 +17,9 @@ use tokio::sync::watch;
 
 use crate::regular_window::{
     streams::{
-        Deadline, FILTER_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID,
-        SNAPSHOT_SUBSCRIPTION_ID, WatchSource, changes, deadline_stream, shutdown_stream,
+        Deadline, FILTER_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID, REGEX_SUBSCRIPTION_ID,
+        SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource, changes, deadline_stream,
+        shutdown_stream,
     },
     windows::Windows,
 };
@@ -27,6 +29,7 @@ pub(super) enum Message {
     SnapshotChanged(AppSnapshot),
     PriceCheck(PriceCheckState),
     Filter(FilterState),
+    Regex(RegexState),
     Ui(sift_ui::Message),
     /// A shown age or countdown is due to change
     Tick,
@@ -59,6 +62,7 @@ impl Host {
         let mut ui = Ui::new(snapshot.game, now);
         ui.price_check(&core.price_check.borrow_and_update(), now);
         ui.filter(&core.filter.borrow_and_update(), now);
+        ui.regex(&core.regex.borrow_and_update());
         Self {
             core,
             shutdown,
@@ -95,6 +99,11 @@ impl Host {
             }
             Message::Filter(state) => {
                 self.ui.filter(&state, self.core.clock.now());
+                Task::none()
+            }
+            // The window keeps its size, so its regions stay as they are
+            Message::Regex(state) => {
+                self.ui.regex(&state);
                 Task::none()
             }
             Message::Ui(message) => {
@@ -136,6 +145,8 @@ impl Host {
                 }
             }
             Effect::Reveal => return reveal(),
+            Effect::Copy(text) => return clipboard::write(text),
+            Effect::Focus(id) => return operation::focus(id),
         }
         Task::none()
     }
@@ -199,6 +210,14 @@ impl Host {
             changes,
         )
         .map(Message::Filter);
+        let regex = Subscription::run_with(
+            WatchSource {
+                id: REGEX_SUBSCRIPTION_ID,
+                rx: self.core.regex.clone(),
+            },
+            changes,
+        )
+        .map(Message::Regex);
         let shutdown = Subscription::run_with(
             WatchSource {
                 id: SHUTDOWN_SUBSCRIPTION_ID,
@@ -215,6 +234,7 @@ impl Host {
             snapshots,
             price_checks,
             filters,
+            regex,
             shutdown,
             tick,
             window::close_requests().map(Message::CloseRequested),

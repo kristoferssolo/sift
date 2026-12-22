@@ -17,6 +17,9 @@
 //! folder, whose path is printed, so that you can change the file behind
 //! the editor's back. The folder goes when the demo quits.
 //!
+//! The Regex tab has the bundled mods of both games. Its presets go to a
+//! temporary folder that is deleted when the demo ends.
+//!
 //! ```text
 //! cargo run -p sift-app --example price_check -- poe1
 //! cargo run -p sift-app --example price_check -- poe2 --delay-ms 2000
@@ -43,6 +46,7 @@ use sift_core::{
     filter_editor::FilterEditor,
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
+    regex::RegexService,
 };
 use sift_game::{Game, LeagueId};
 use sift_net::{
@@ -52,6 +56,7 @@ use sift_net::{
 use sift_pricing::{PriceBook, PriceLine, Rates, Source};
 use sift_shell::Shell;
 use sift_shell_winit::RegularWindow;
+use sift_store::State;
 use sift_trade::{RateLimiter, TradeApi};
 use tokio::{
     runtime::Builder,
@@ -254,6 +259,12 @@ fn main() -> Result<()> {
     let checker = PriceChecker::new(channels.price_check.clone(), clock)
         .with_books(DemoBooks)
         .with_game(data, client);
+    let presets = tempfile::tempdir()?;
+    let store = runtime.block_on(State::open(presets.path()))?;
+    let (regex, searches) = mpsc::channel(16);
+    channels.services.regex = Some(regex);
+    let regexes = RegexService::new(channels.regex.clone(), store);
+    let regex_task = runtime.spawn(regexes.serve(searches));
     let core_task = runtime.spawn(sift_core::run(channels));
 
     let editor = runtime.spawn(editor.serve(filter_requests));
@@ -283,6 +294,7 @@ fn main() -> Result<()> {
 
     editor.abort();
     check.abort();
+    regex_task.abort();
     core_task.abort();
     runtime.shutdown_timeout(Duration::from_secs(1));
     Ok(())
