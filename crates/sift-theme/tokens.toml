@@ -86,17 +86,38 @@ body-family = ["Source Sans 3", "sans-serif"]
 numeric-family = ["Source Sans 3", "sans-serif"]
 value-weight = 700
 price-weight = 700
+estimate-size = "20px"
 
 [shared.card]
 width = "560px"
+height = "868px"
+
+# The plate behind the window's logo
+
+[shared.logo]
+size = "24px"
+backdrop = "#c9dbf0"
+
+# The item art beside the item's name and in a listing row
+
+[shared.art]
+well-width = "42px"
+well-height = "48px"
+item-width = "35px"
+item-height = "43px"
+row-width = "30px"
+row-height = "37px"
 
 [shared.panel]
+# At most this wide, the window drops art, labels and padding to fit
+compact-width = "500px"
 lg-width = "360px"
 sm-width = "240px"
 
 [shared.icon]
 sm = "14px"
 md = "18px"
+lg = "19px"
 baseline = "-0.08em"
 
 [shared.focus]
@@ -105,6 +126,7 @@ offset = "1px"
 
 [shared.listing]
 row-height = "47px"
+min-height = "144px"
 
 # PoE1: near-black neutral with an orange accent
 

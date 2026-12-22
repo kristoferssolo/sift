@@ -41,15 +41,28 @@
   --type-numeric-family: "Source Sans 3", sans-serif;
   --type-value-weight: 700;
   --type-price-weight: 700;
+  --type-estimate-size: 20px;
   --card-width: 560px;
+  --card-height: 868px;
+  --logo-size: 24px;
+  --logo-backdrop: #c9dbf0;
+  --art-well-width: 42px;
+  --art-well-height: 48px;
+  --art-item-width: 35px;
+  --art-item-height: 43px;
+  --art-row-width: 30px;
+  --art-row-height: 37px;
+  --panel-compact-width: 500px;
   --panel-lg-width: 360px;
   --panel-sm-width: 240px;
   --icon-sm: 14px;
   --icon-md: 18px;
+  --icon-lg: 19px;
   --icon-baseline: -0.08em;
   --focus-width: 2px;
   --focus-offset: 1px;
   --listing-row-height: 47px;
+  --listing-min-height: 144px;
 }
 
 [data-game="poe1"] {
