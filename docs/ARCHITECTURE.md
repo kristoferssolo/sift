@@ -4,8 +4,8 @@ Sift is a native Rust overlay for Path of Exile 1 and 2. This document describes
 
 ## Goals
 
-- **Surpass Scalpel** in accuracy, reliability, performance, aesthetics and extensibility, without inheriting its architecture. Scalpel is AGPL-3.0 and a behavior reference only ([ADR 0002](adr/0002-clean-room-licensing.md)).
-- **Calm and convenient:** a flat, minimal panel in Source Sans 3 with original artwork only, every price check control on the card, and PoE1 and PoE2 told apart by tokens ([ADR 0011](adr/0011-design-system.md)).
+- **Surpass Scalpel** in accuracy, reliability, performance, aesthetics and extensibility, without inheriting its architecture. Scalpel is AGPL-3.0 and a reference for features, flow and general layout only ([ADR 0002](adr/0002-clean-room-licensing.md)).
+- **Calm and convenient:** one compact tabbed window in Source Sans 3 with original artwork only, every price check control in one tab, and PoE1 and PoE2 told apart by tokens ([ADR 0011](adr/0011-design-system.md)).
 - **Cost nothing while idle:** zero windows and effectively zero CPU while the game is closed; no redraws while static ([ADR 0013](adr/0013-performance-budgets.md)).
 - **First-class Linux and Windows,** macOS-compatible architecture, GNOME out of scope.
 - **Long-lived:** enforced crate boundaries, explicit platform capabilities, a phased plugin API.
@@ -45,7 +45,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 1 | `sift-stats` | Mod line to trade stat matching with disambiguation, roll ranges | none |
 | 1 | `sift-trade` | Sans-IO trade client: query model, request builder, response parsing, rate-limit state machine | serde, serde_json |
 | 1 | `sift-pricing` | Economy models, price estimation, currency conversion, sans-IO feeds (Currency Exchange, poe.ninja, leagues): URL, cache policy and response parsing | serde, serde_json |
-| 1 | `sift-filter` | Lossless filter document and read-only matcher; edit operations and diff arrive with B1 | none |
+| 1 | `sift-filter` | Lossless filter document and read-only matcher; edit operations arrive with A9 | none |
 | 1 | `sift-regex` | Stash and map search regex generation | none |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
 | 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport; `TradeClient` price checks (search then fetch, each under a `sift-trade` limiter permit, with cancellation) | reqwest, rustls, tokio |
@@ -54,7 +54,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 2 | `sift-ipc` | Local socket protocol: single instance, `sift ctl`, external event stream | interprocess |
 | 3 | `sift-core` | App state, `Command`, `CoreEvent`, services, policies, extension registries | tokio, tokio-util |
 | 4 | `sift-theme` | Design tokens as plain values, generated from `tokens.toml` | none |
-| 4 | `sift-widgets` | Custom iced widgets and wgpu primitives, `SiftTheme` catalogs, bundled fonts, gallery example | iced, image |
+| 4 | `sift-widgets` | Custom iced widgets, `SiftTheme` catalogs, bundled fonts, gallery example | iced |
 | 4 | `sift-ui` | Screens, views, `AppMessage`, view models | iced |
 | 5 | `sift-platform` | Facade: backend selection, `FocusArbiter`, coordinate conversion, `regular-window` and `replay` backends | arboard |
 | 5 | `sift-platform-windows` | Win32 tracking, hotkeys, clipboard, `SendInput`, window styling | windows |
@@ -116,9 +116,9 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - `sift-ui` exposes `view(state, surface)`, the current `SurfaceSpec` list and an `InteractiveRegions` operation. It never imports `iced::window` or shell crates.
 - Default layout is one overlay surface on the game's output with panels positioned relative to the game rectangle; panels have their own z-order and hit testing.
 - Keyboard focus is taken only on explicit interaction and released back to the game on dismissal.
-- The visual direction is List ([mock](design/mocks/core-loop-list/index.html)): a flat, calm blue-grey panel without ornament, set in Source Sans 3, with mods inline and editable on the price card ([ADR 0011](adr/0011-design-system.md)).
+- The layout is tabbed ([mock](design/mocks/tabbed/index.html)): one compact window with a tab bar, a flat near-black panel and a warm accent, set in Source Sans 3, with mods inline and editable in the price check tab ([ADR 0011](adr/0011-design-system.md)).
 - Design tokens come from `tokens.toml`, generated into `sift-theme` and CSS for mocks. `SiftTheme` provides semantic classes per widget catalog; PoE1 and PoE2 differ only in tokens.
-- `sift-widgets` bundles the fonts and owns the custom primitives. The 9-slice frame, glow and texture atlas built in D3 for the earlier Reliquary direction are not part of the default look; D6 removes the ones List does not use or makes them optional.
+- `sift-widgets` bundles the fonts and owns the custom widgets: the flat panel, hairline rules and tracked labels. It has no wgpu primitives or texture atlas of its own.
 
 ## Domain model
 
@@ -132,7 +132,7 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 
 - One Tokio runtime owned by `sift-app`, shared with iced through a custom executor (pending PoC) ([ADR 0009](adr/0009-runtime-and-persistence.md)).
 - Services are Tokio tasks with cancellation tokens and bounded channels. The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
-- HTTP goes through `sift-net`. Price feeds are described by `sift-pricing`; `sift-core` will fetch and cache them in `cache.db`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
+- HTTP goes through `sift-net`. Price feeds are described by `sift-pricing`; `sift-core`'s pricing service fetches them on a schedule and caches them in `cache.db`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
 - Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state and `cache.db` holds disposable data. Each file has its own SQLx pool and embedded SQLx migrations on the shared Tokio runtime ([ADR 0014](adr/0014-sqlx-for-sqlite.md)).
 
 ## Observability
