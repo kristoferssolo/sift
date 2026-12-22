@@ -4,6 +4,7 @@ pub mod capture;
 pub mod filter_editor;
 pub mod price_check;
 pub mod pricing;
+pub mod regex;
 
 use std::{fmt, sync::Arc};
 
@@ -15,6 +16,7 @@ use crate::{
     filter_editor::{FilterRequest, FilterState},
     price_check::{PriceCheckState, Request},
     pricing::{SystemWallClock, WallClock},
+    regex::RegexState,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub enum Command {
     Filter(FilterRequest),
     /// Act on the game client
     Game(GameAction),
+    /// Build a search string or change the presets
+    Regex(regex::Request),
 }
 
 /// One action in the game client, sent once per click
@@ -84,6 +88,9 @@ pub struct CoreHandle {
     /// The loot filters being edited, published by a
     /// [`FilterEditor`](filter_editor::FilterEditor)
     pub filter: watch::Receiver<FilterState>,
+    /// Mod lists, search strings and presets, published by a
+    /// [`RegexService`](regex::RegexService)
+    pub regex: watch::Receiver<RegexState>,
     /// The clock views read ages and countdowns from
     pub clock: UnixClock,
 }
@@ -99,6 +106,8 @@ pub struct Services {
     pub filter: Option<mpsc::Sender<FilterRequest>>,
     /// Read by the platform layer, which I2 connects
     pub game: Option<mpsc::Sender<GameAction>>,
+    /// Read by [`RegexService::serve`](regex::RegexService::serve)
+    pub regex: Option<mpsc::Sender<regex::Request>>,
 }
 
 pub struct CoreChannels {
@@ -109,6 +118,9 @@ pub struct CoreChannels {
     pub price_check: watch::Sender<PriceCheckState>,
     /// Clone this into a [`FilterEditor`](filter_editor::FilterEditor)
     pub filter: watch::Sender<FilterState>,
+    /// Clone this into a [`RegexService`](regex::RegexService) before
+    /// [`run`] takes the channels
+    pub regex: watch::Sender<RegexState>,
     pub services: Services,
 }
 
@@ -118,12 +130,14 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (snapshot, updates) = watch::channel(AppSnapshot { game });
     let (price_check, price_checks) = watch::channel(PriceCheckState::Idle);
     let (filter, filters) = watch::channel(FilterState::default());
+    let (regex, regexes) = watch::channel(RegexState::default());
     (
         CoreHandle {
             commands,
             snapshot: updates,
             price_check: price_checks,
             filter: filters,
+            regex: regexes,
             clock: UnixClock::default(),
         },
         CoreChannels {
@@ -131,6 +145,7 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             snapshot,
             price_check,
             filter,
+            regex,
             services: Services::default(),
         },
     )
@@ -154,6 +169,7 @@ pub async fn run(mut channels: CoreChannels) {
             Command::Prices(request) => forward(channels.services.prices.as_ref(), request),
             Command::Filter(request) => forward(channels.services.filter.as_ref(), request),
             Command::Game(action) => forward(channels.services.game.as_ref(), action),
+            Command::Regex(request) => forward(channels.services.regex.as_ref(), request),
         }
     }
 }
