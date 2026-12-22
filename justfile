@@ -204,7 +204,7 @@ container-build:
 # Run the smoke test and the test suite in the Linux test image with Sway and Xvfb up
 [group("container")]
 container-test *ARGS:
-    {{ container-run }} sift-ci ci/session.sh bash -c 'ci/smoke.sh && just test {{ ARGS }}'
+    {{ container-run }} sift-ci ci/session.sh bash -c 'ci/smoke.sh && just test "${@@Q}"' -- {{ ARGS }}
 
 # Open a shell in the Linux test image with Sway and Xvfb up
 [group("container")]
