@@ -1,5 +1,4 @@
-//! Lossless loot filter documents and a read-only verdict for Path of Exile 1
-//! and 2
+//! Lossless loot filter documents, verdicts and edits for Path of Exile 1 and 2
 //!
 //! [`Document::parse`] reads `.filter` text for one [`Game`](sift_game::Game) into a concrete
 //! syntax tree that keeps comments, blank lines, indentation, unknown
@@ -28,6 +27,60 @@
 //! let verdict = filter.verdict(&item, &Context::new(Game::Poe1))?;
 //! assert_eq!(verdict.visibility(), Some(Visibility::Show));
 //! assert_eq!(verdict.span().map(|span| (span.first, span.last)), Some((1, 3)));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # Edits
+//!
+//! An [`Editor`] applies [`Edit`]s to a document and re-parses it. Edits
+//! rewrite only the text they concern, so comments, spacing, line endings and
+//! unknown keywords elsewhere keep their bytes. Every edit can be undone, and
+//! [`Editor::diff`] lists the lines that differ from the saved filter.
+//!
+//! - [`Block::tiers`] reads the `$type->` and `$tier->` tags `FilterBlade`
+//!   and `NeverSink` filters put on block headers. A base type moves between
+//!   blocks with the same `$type` that list base types the same way.
+//! - A block without a `BaseType` line would match every base, and the game
+//!   rejects a line without names. So taking out a block's last base type is
+//!   an error, or comments the block out when the caller asks for it with
+//!   [`LastBase::CommentOut`]. `FilterBlade` writes disabled tiers the same
+//!   way. A block that is commented out is no longer a tier to move to.
+//! - The game accepts `Hide` only in normal filters and `Minimal` only in
+//!   Ruthless ones, for both games. The text does not say which kind a filter
+//!   is, so an edit refuses the one when another block uses the other.
+//! - Setting a style value leaves one line for it in the block: an existing
+//!   line is rewritten in place, repeated ones are deleted, and a new line
+//!   goes after the block's last line, before a closing `Continue`. Deleting
+//!   a line keeps its comment.
+//! - A custom sound wins over an alert sound, so choosing an alert sound or
+//!   silence also writes `CustomAlertSound "None"` when an earlier `Continue`
+//!   block or an `Import` could supply a custom one.
+//! - An edit that changes nothing leaves no undo step.
+//!
+//! [`Verdict::label`] previews the label an item gets.
+//!
+//! ```
+//! use sift_filter::{Applied, Document, Edit, Editor, LastBase};
+//! use sift_game::Game;
+//!
+//! let text = concat!(
+//!     "Show # $type->currency $tier->t1\n\tBaseType == \"Divine Orb\" \"Chaos Orb\"\n",
+//!     "Show # $type->currency $tier->t2\n\tBaseType == \"Vaal Orb\"\n",
+//! );
+//! let mut editor = Editor::new(Document::parse(text, Game::Poe1));
+//! let from = editor.document().blocks().next().ok_or("no block")?;
+//! let tiers = from.tiers()?;
+//! let edit = Edit::MoveBase {
+//!     from: from.id(),
+//!     to: tiers.last().ok_or("no tier")?.block.id(),
+//!     base: "Chaos Orb".into(),
+//!     last: LastBase::Refuse,
+//! };
+//! assert_eq!(editor.apply(&edit)?, Applied::Changed);
+//! let diff = editor.diff();
+//! assert_eq!(diff[1].added, ["\tBaseType == \"Vaal Orb\" \"Chaos Orb\"\n"]);
+//! assert!(editor.undo());
+//! assert_eq!(editor.document().text(), text);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
@@ -82,6 +135,7 @@
 //! matcher does not read other files.
 
 mod diagnostic;
+mod edit;
 mod keyword;
 mod matcher;
 mod syntax;
@@ -91,11 +145,16 @@ use sift_item::Influence;
 
 pub use crate::{
     diagnostic::{Diagnostic, DiagnosticKind, EncodingError, Severity},
+    edit::{
+        AlertSound, Applied, BaseLineError, Beam, Color, CustomSound, Edit, EditError, Editor,
+        EffectColor, FontSize, Hunk, IconShape, IconSize, LabelStyle, LastBase, MinimapIcon,
+        Property, Setting, Sound, SoundFile, SoundId, Tier, TierError, TierTag, ValueError, Volume,
+    },
     keyword::{Action, Condition, Keyword, ValueKind, Visibility},
     matcher::{BaseTypes, Context, GameMismatch, Undecided, Verdict},
     syntax::{
-        Block, Document, Import, Line, LineEnding, LineKind, LineSpan, Rule, Span, Statement,
-        Token, TokenKind,
+        Block, BlockId, Document, Import, Line, LineEnding, LineKind, LineSpan, Rule, Span,
+        Statement, Token, TokenKind,
     },
     value::Operator,
 };

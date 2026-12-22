@@ -1,11 +1,6 @@
-use crate::Error;
+use crate::{Error, stage, sync_dir};
 use serde::{Deserialize, Serialize};
-use std::{
-    fs,
-    io::{ErrorKind, Write},
-    path::Path,
-};
-use tempfile::NamedTempFile;
+use std::{fs, io::ErrorKind, path::Path};
 use toml::Table;
 
 const CURRENT: i64 = 3;
@@ -88,21 +83,6 @@ const fn writable(schema: i64) -> Result<(), Error> {
     } else {
         Err(Error::ReadOnly(schema))
     }
-}
-
-fn stage(dir: &Path, bytes: &[u8]) -> Result<NamedTempFile, Error> {
-    let mut file = NamedTempFile::new_in(dir)?;
-    file.write_all(bytes)?;
-    file.as_file().sync_all()?;
-    Ok(file)
-}
-
-/// Make a finished rename durable. Windows offers no directory handle to flush.
-fn sync_dir(dir: &Path) -> Result<(), Error> {
-    if cfg!(unix) {
-        fs::File::open(dir)?.sync_all()?;
-    }
-    Ok(())
 }
 
 fn migrate(raw: &str) -> Result<Settings, Error> {

@@ -1,0 +1,77 @@
+# Sift PoE1 filter with FilterBlade style tier tags
+# Written by hand for sift-filter tests; the edit tests change it.
+
+#--- Currency ------------------------------------------------------------------
+
+Show # %D9 $type->currency $tier->t1 !currency_top
+	Class == "Stackable Currency"
+	BaseType == "Divine Orb"
+	SetFontSize 45
+	SetTextColor 255 0 0 255
+	SetBackgroundColor 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+# Everyday currency
+Show # %D7 $type->currency $tier->t2 !currency_mid
+	Class == "Stackable Currency"
+	BaseType   ==  "Exalted Orb"   "Chaos Orb" "Vaal Orb"  # keep an eye on these
+	# big stacks get their own rule
+	SetFontSize 40 # readable
+	SetBorderColor 200 180 120
+	FutureAction "left alone"
+	PlayAlertSound 2
+
+#Show # %D4 $type->currency $tier->t3 !currency_low
+#	Class == "Stackable Currency"
+#	BaseType == "Orb of Chance"
+#	SetFontSize 36
+
+Show # $type->currency $tier->t4 !currency_low
+	Class == "Stackable Currency"
+	BaseType == "Orb of Alteration" "Chromatic Orb"
+
+Show # $type->currency $tier->essence
+	BaseType "Essence of" "Remnant of"
+	SetFontSize 38
+
+Show # $type->currency $tier->rest
+	Class == "Stackable Currency"
+	SetFontSize 30
+
+#--- Decorators and gear -------------------------------------------------------
+
+Show # $type->decorator $tier->rare
+	Rarity Rare
+	BaseType == "Vaal Regalia" "Gold Ring"
+	SetBorderColor 255 255 119
+	MinimapIcon 2 Yellow Diamond
+	CustomAlertSound "rare.mp3" 150
+	Continue
+
+Show # $type->gear $tier->t1
+	ItemLevel >= 82
+	Rarity Rare
+	BaseType == "Vaal Regalia"
+	SetFontSize 42
+	SetBackgroundColor 20 20 0 255
+	Continue
+Show # $type->gear $tier->t2
+	Rarity Rare
+	BaseType == "Gold Ring" "Astral Plate"
+	SetFontSize 34
+
+Show # $type->gear $tier->excluded
+	BaseType ! "Astral Plate"
+	Rarity Rare
+
+Show # $type->gear $tier->both
+	BaseType "Plate"
+	BaseType "Astral"
+
+Show # no tag here
+	BaseType == "Gold Ring"
+
+Hide # $type->rest $tier->hide
+	Rarity Normal Magic
