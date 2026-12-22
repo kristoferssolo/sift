@@ -69,6 +69,14 @@ icons! {
     search = strokes!("M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0");
     /// An arrow out of a box: opens in the browser
     external = strokes!("M14 4h6v6M20 4 10 14M10 5H4v15h15v-6");
+    /// A page with a folded corner
+    file = strokes!("M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6m-6 4h6");
+    /// A floppy disk
+    save = strokes!("M4 4h13l3 3v13H4ZM8 4v6h8V4M8 20v-6h8v6");
+    /// An arrow that turns back
+    undo = strokes!("M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9");
+    /// An arrow that turns forward
+    redo = strokes!("m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h5");
     /// A speech bubble
     whisper = strokes!("M3 5h18v12H9l-6 4Z");
 }

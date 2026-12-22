@@ -8,6 +8,7 @@ mod container;
 mod pick_list;
 mod rule;
 mod scrollable;
+mod slider;
 mod svg;
 mod text;
 mod text_input;
@@ -19,12 +20,13 @@ use iced::{
 use sift_game::Game;
 use sift_theme::Tokens;
 
-pub use button::ButtonClass;
+pub use button::{ButtonClass, Tone};
 pub use checkbox::CheckboxClass;
 pub use container::ContainerClass;
 pub use pick_list::{MenuClass, PickListClass};
 pub use rule::RuleClass;
 pub use scrollable::ScrollableClass;
+pub use slider::SliderClass;
 pub use text::TextClass;
 pub use text_input::TextInputClass;
 

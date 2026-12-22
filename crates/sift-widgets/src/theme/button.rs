@@ -23,6 +23,20 @@ pub enum ButtonClass {
     Chip { on: bool },
     /// A whole row, such as a listing: raised while hovered or `open`
     Row { open: bool },
+    /// One of several choices side by side, such as Show and Hide: filled
+    /// in its tone while it is the chosen one
+    Segment { on: Option<Tone> },
+    /// A name in a list, such as a rule's base type: sunken, dim once it is
+    /// not `on`, and outlined when it is the one the view is about
+    Tag { on: bool, own: bool },
+}
+
+/// What a chosen segment says about its choice
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tone {
+    Accent,
+    Positive,
+    Negative,
 }
 
 /// Token colours for one class and status; `None` means transparent
@@ -48,22 +62,43 @@ impl SiftTheme {
                 };
             }
             ButtonClass::Primary => (Some(c.accent), c.on_accent),
-            ButtonClass::Secondary | ButtonClass::Sunken if hovered => (Some(c.frame), c.text),
+            ButtonClass::Secondary | ButtonClass::Sunken | ButtonClass::Segment { on: None }
+                if hovered =>
+            {
+                (Some(c.frame), c.text)
+            }
             ButtonClass::Secondary if pressed => (Some(c.surface_sunken), c.text),
             ButtonClass::Secondary => (Some(c.surface_raised), c.text),
-            ButtonClass::Sunken => (Some(c.surface_sunken), c.text_dim),
+            ButtonClass::Sunken | ButtonClass::Tag { on: false, .. } => {
+                (Some(c.surface_sunken), c.text_dim)
+            }
             ButtonClass::Ghost if hovered => (None, c.text),
             ButtonClass::Ghost if pressed => (None, c.accent_strong),
             ButtonClass::Chip { on: true } => (Some(c.surface_raised), c.accent),
-            ButtonClass::Ghost | ButtonClass::Chip { on: false } => (None, c.text_dim),
+            ButtonClass::Ghost
+            | ButtonClass::Chip { on: false }
+            | ButtonClass::Segment { on: None } => (None, c.text_dim),
             ButtonClass::Row { open } => (
                 (open || hovered || pressed).then_some(c.surface_raised),
                 c.text,
             ),
+            ButtonClass::Segment { on: Some(tone) } => {
+                let fill = match tone {
+                    Tone::Accent => c.accent,
+                    Tone::Positive => c.positive,
+                    Tone::Negative => c.negative,
+                };
+                (Some(fill), c.on_accent)
+            }
+            ButtonClass::Tag { own: true, .. } => (Some(c.surface_sunken), c.accent),
+            ButtonClass::Tag { .. } => (Some(c.surface_sunken), c.text),
         };
         let outline = match class {
             ButtonClass::Chip { on: true } => Some(c.accent),
-            ButtonClass::Chip { on: false } if hovered => Some(c.frame_highlight),
+            ButtonClass::Chip { .. } | ButtonClass::Tag { .. } if hovered => {
+                Some(c.frame_highlight)
+            }
+            ButtonClass::Tag { on: true, own } => own.then_some(c.accent),
             ButtonClass::Chip { on: false } => Some(c.frame),
             _ => None,
         };
@@ -108,13 +143,22 @@ mod tests {
     use super::*;
     use crate::theme::tests::THEMES;
 
-    const CLASSES: [ButtonClass; 6] = [
+    const CLASSES: [ButtonClass; 9] = [
         ButtonClass::Primary,
         ButtonClass::Secondary,
         ButtonClass::Sunken,
         ButtonClass::Ghost,
         ButtonClass::Chip { on: true },
         ButtonClass::Row { open: true },
+        ButtonClass::Segment { on: None },
+        ButtonClass::Tag {
+            on: true,
+            own: true,
+        },
+        ButtonClass::Tag {
+            on: false,
+            own: true,
+        },
     ];
 
     fn fill(theme: &SiftTheme, class: ButtonClass, status: Status) -> Option<Background> {
@@ -172,6 +216,30 @@ mod tests {
             };
             assert_eq!(outline(true), color(c.accent));
             assert_eq!(outline(false), color(c.frame));
+        }
+    }
+
+    #[test]
+    fn a_chosen_segment_is_filled_in_its_tone() {
+        for theme in THEMES {
+            let c = &theme.tokens().color;
+            let segment = |on| fill(&theme, ButtonClass::Segment { on }, Status::Active);
+            assert_eq!(segment(Some(Tone::Positive)), Some(token(c.positive)));
+            assert_eq!(segment(Some(Tone::Negative)), Some(token(c.negative)));
+            assert_eq!(segment(None), None);
+        }
+    }
+
+    #[test]
+    fn a_tag_is_outlined_while_it_names_the_item() {
+        for theme in THEMES {
+            let outline = |on, own| {
+                let class = ButtonClass::Tag { on, own };
+                Catalog::style(&theme, &class, Status::Active).border.color
+            };
+            assert_eq!(outline(true, true), color(theme.tokens().color.accent));
+            assert_eq!(outline(true, false), Color::TRANSPARENT);
+            assert_eq!(outline(false, true), Color::TRANSPARENT);
         }
     }
 }
