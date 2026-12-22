@@ -18,6 +18,7 @@ sift-filter.workspace = true
 sift-game.workspace = true
 sift-item.workspace = true
 sift-platform-api.workspace = true
+sift-regex.workspace = true
 sift-theme.workspace = true
 sift-trade.workspace = true
 sift-widgets.workspace = true
@@ -27,4 +28,5 @@ iced = { workspace = true, features = ["x11", "wayland"] }
 
 [dev-dependencies]
 proptest.workspace = true
+sift-data.workspace = true
 sift-pricing.workspace = true

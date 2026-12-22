@@ -8,8 +8,10 @@
 
 mod window;
 
-use iced::{Point, widget::space};
-use sift_core::{Command, filter_editor::FilterState, price_check::PriceCheckState};
+use iced::{Point, advanced::widget::Id, widget::space};
+use sift_core::{
+    Command, filter_editor::FilterState, price_check::PriceCheckState, regex::RegexState,
+};
 use sift_game::Game;
 use sift_platform_api::{
     InputMode, KeyboardMode, SurfaceId, SurfacePlacement, SurfaceRole, SurfaceSpec,
@@ -47,6 +49,10 @@ pub enum Effect {
     OpenLink(String),
     /// Run [`tabs::price::reveal`] once the view shows the new state
     Reveal,
+    /// Put this text on the clipboard, exactly as it is
+    Copy(String),
+    /// Focus the control with this id once the view shows the new state
+    Focus(Id),
 }
 
 /// The outcome of a message
@@ -119,6 +125,12 @@ impl Ui {
         changed
     }
 
+    /// Take the newest mod lists, search strings and presets from the core;
+    /// returns whether the view changed
+    pub fn regex(&mut self, state: &RegexState) -> bool {
+        self.tabs.regex.take(state) && self.open && self.tab == Tab::Regex
+    }
+
     /// Follow the game selected in the core; returns whether the view
     /// changed
     pub fn select_game(&mut self, game: Game) -> bool {
@@ -167,6 +179,8 @@ impl Ui {
             Action::Command(command) => Some(Effect::Command(command)),
             Action::OpenLink(url) => Some(Effect::OpenLink(url)),
             Action::Reveal => Some(Effect::Reveal),
+            Action::Copy(text) => Some(Effect::Copy(text)),
+            Action::Focus(id) => Some(Effect::Focus(id)),
             Action::Show(tab) => {
                 self.tab = tab;
                 None
