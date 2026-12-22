@@ -1,0 +1,180 @@
+//! Text every item of a tool can show besides its modifiers and name
+//!
+//! Fragments avoid all of it, so a search never matches a label or a help
+//! line. Numbers are `#`. Labels of the numeric properties live in
+//! `property`.
+
+use sift_game::Game;
+
+use crate::tool::Tool;
+
+const COMMON: &[&str] = &[
+    "Rarity: Normal",
+    "Rarity: Magic",
+    "Rarity: Rare",
+    "Rarity: Unique",
+    "Corrupted",
+    "Twice Corrupted",
+    "Unidentified",
+    "Mirrored",
+    "Split",
+    "Note: ~price # exalted",
+    "Note: ~price # divine",
+    "Note: ~price # chaos",
+    "Note: ~b/o # chaos",
+    // Headers and suffixes of advanced mod descriptions
+    "{ Prefix Modifier (Tier: #)",
+    "{ Suffix Modifier (Tier: #)",
+    "{ Rare-only Prefix Modifier (Tier: #)",
+    "{ Rare-only Suffix Modifier (Tier: #)",
+    "{ Implicit Modifier }",
+    "{ Corruption Implicit Modifier }",
+    "{ Enchant Modifier }",
+    "{ Corruption Enhancement }",
+    "Unscalable Value",
+    "(augmented)",
+    // Modifier tags in those headers
+    "Ailment",
+    "Armour",
+    "Attack",
+    "Aura",
+    "Bleed",
+    "Caster",
+    "Chaos",
+    "Charm",
+    "Cold",
+    "Critical",
+    "Curse",
+    "Damage",
+    "Defences",
+    "Elemental",
+    "Energy Shield",
+    "Evasion",
+    "Fire",
+    "Life",
+    "Lightning",
+    "Mana",
+    "Minion",
+    "Physical",
+    "Poison",
+    "Speed",
+];
+
+const POE1_MAPS: &[&str] = &[
+    "Item Class: Maps",
+    "Map (Tier #)",
+    "Map Tier: #",
+    "Monster Level: #",
+    "Blighted Map",
+    "Blight-ravaged Map",
+    "Area is influenced by The Shaper",
+    "Area is influenced by The Elder",
+    "Travel to this Map by using it in a personal Map Device. Maps can only be used once.",
+    "Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.",
+];
+
+const POE2_WAYSTONES: &[&str] = &[
+    "Item Class: Waystones",
+    "Waystone (Tier #)",
+    "Waystone Tier: #",
+    "Monster Level: #",
+    "Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.",
+];
+
+const POE1_FLASKS: &[&str] = &[
+    "Item Class: Life Flasks",
+    "Item Class: Mana Flasks",
+    "Item Class: Hybrid Flasks",
+    "Item Class: Utility Flasks",
+    "Recovers # Life over # Seconds",
+    "Recovers # Mana over # Seconds",
+    "Lasts # Seconds",
+    "Consumes # of # Charges on use",
+    "Currently has # Charges",
+    "Life Recovery occurs instantly",
+    "Mana Recovery occurs instantly",
+    "Requirements:",
+    "Level: #",
+    "Right click to drink. Can only hold charges while in belt. Refills as you kill monsters.",
+    // Effects of the utility flask bases
+    "+#% to Fire Resistance",
+    "+#% to Cold Resistance",
+    "+#% to Lightning Resistance",
+    "+#% to Chaos Resistance",
+    "+#% to all Elemental Resistances",
+    "#% less Fire Damage taken",
+    "#% less Cold Damage taken",
+    "#% less Lightning Damage taken",
+    "+# to Armour",
+    "+# to Evasion Rating",
+    "#% more Armour",
+    "#% increased Evasion Rating",
+    "#% increased Movement Speed",
+    "#% increased Damage",
+    "#% increased Rarity of Items found",
+    "#% increased Block and Stun Recovery",
+    "#% Chance to Avoid being Stunned",
+    "#% reduced Effect of Chill on you",
+    "+#% chance to Suppress Spell Damage",
+    "Your Critical Strike Chance is Lucky",
+    "Onslaught",
+    "Phasing",
+    "Taunts Enemies within # metres on use",
+    "Creates Chilled Ground on Use",
+    "Creates a Smoke Cloud on Use",
+    "Creates Consecrated Ground on Use",
+    "Restores Ward on use",
+];
+
+const POE2_FLASKS: &[&str] = &[
+    "Item Class: Life Flasks",
+    "Item Class: Mana Flasks",
+    "Item Class: Charms",
+    "Recovers # Life over # Seconds",
+    "Recovers # Mana over # Seconds",
+    "Lasts # Seconds",
+    "Consumes # of # Charges on use",
+    "Currently has # Charges",
+    "Requires: Level #",
+    "Right Click to drink. Can only hold charges while in belt. Refill at Wells or by killing monsters.",
+    // Effects and triggers of the charm bases
+    "+#% to Fire Resistance",
+    "+#% to Cold Resistance",
+    "+#% to Lightning Resistance",
+    "+#% to Chaos Resistance",
+    "Grants Immunity to Freeze",
+    "Grants Immunity to Bleeding",
+    "Grants Immunity to Poison",
+    "Grants Immunity to Ignite",
+    "Grants Immunity to Shock",
+    "Grants Immunity to Curses",
+    "Cannot be Stunned",
+    "Your speed is unaffected by Slows",
+    "#% increased Rarity of Items found",
+    "Used when you become Frozen",
+    "Used when you become Poisoned",
+    "Used when you become Ignited",
+    "Used when you become Shocked",
+    "Used when you become Stunned",
+    "Used when you become Cursed",
+    "Used when you start Bleeding",
+    "Used when you are affected by a Slow",
+    "Used when you take Fire damage from a Hit",
+    "Used when you take Cold damage from a Hit",
+    "Used when you take Lightning damage from a Hit",
+    "Used when you take Chaos damage from a Hit",
+    "Used when you kill a Rare or Unique enemy",
+    "Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.",
+];
+
+/// Fixed lines of a tool's items
+pub(super) fn lines(game: Game, tool: Tool) -> impl Iterator<Item = &'static str> {
+    let own = match (tool, game) {
+        (Tool::Maps, _) => POE1_MAPS,
+        (Tool::Waystones, _) => POE2_WAYSTONES,
+        (Tool::Flasks, Game::Poe1) => POE1_FLASKS,
+        (Tool::Flasks, Game::Poe2) => POE2_FLASKS,
+        (Tool::Custom, _) => &[],
+    };
+    COMMON.iter().chain(own).copied()
+}

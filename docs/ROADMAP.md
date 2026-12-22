@@ -99,7 +99,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | --- | --- | --- | --- |
 | B2 | Online filter sync | B1 | FilterBlade filters with intent-based replay of local edits |
 | B4 | Trade login | A4 | Optional logged-in session as Scalpel offers; webview login window or pasted id; OS keyring |
-| B5 | Regex generator | A1 | Sift's own generator for stash, maps and waystones |
+| B5 | Regex generator | A1 | Sift's own generator for stash, maps and waystones. Engine done in [#47](https://github.com/kristoferssolo/sift/pull/47) (`sift-regex`: `PoE1` maps, `PoE2` waystones, flasks and free text, with presets); the tab UI is open |
 | B7 | Client log | F1 | `sift-clientlog`: zones, level-ups, whispers; Steam and Proton path discovery |
 | B8 | Chat macros | I1 | One action per key press |
 | B9 | Cheat sheets | U1 | Prefabs and user images |

@@ -2,11 +2,14 @@
 use color_eyre::eyre::{ContextCompat, Result, WrapErr, ensure};
 use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
-use sift_data::{Base, Condition, Description, Modifier, Roll, Source, Tables, Text, Trade};
+use sift_data::{
+    Base, Condition, Description, Modifier, Roll, Search, Source, Tables, Text, Trade,
+};
 use sift_game::Game;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 mod local;
+mod pools;
 
 const REPOE: &str = "https://repoe-fork.github.io/";
 
@@ -18,6 +21,8 @@ struct Manifest {
 #[derive(Deserialize)]
 struct Pins {
     patch: String,
+    /// Characters the in-game item search accepts
+    search_limit: u16,
     bundle: String,
     bases: Pin,
     classes: Pin,
@@ -120,13 +125,23 @@ struct Item {
 #[derive(Deserialize)]
 struct Mod {
     name: String,
+    domain: String,
     generation_type: String,
     required_level: u32,
+    spawn_weights: Vec<SpawnWeight>,
     stats: Vec<Stat>,
+    text: Option<String>,
+}
+#[derive(Deserialize)]
+struct SpawnWeight {
+    tag: String,
+    weight: u32,
 }
 #[derive(Deserialize)]
 struct Stat {
     id: String,
+    min: i64,
+    max: i64,
 }
 #[derive(Deserialize)]
 struct Translation {
@@ -150,11 +165,11 @@ struct TradeStat {
 }
 
 #[derive(Default)]
-struct Pool {
+struct Strings {
     strings: Vec<String>,
     ids: BTreeMap<String, Text>,
 }
-impl Pool {
+impl Strings {
     fn intern(&mut self, value: &str) -> Result<Text> {
         if let Some(id) = self.ids.get(value) {
             return Ok(*id);
@@ -166,8 +181,8 @@ impl Pool {
     }
 }
 
-fn build(pins: &Pins) -> Result<Tables> {
-    let mut pool = Pool::default();
+fn build(game: Game, pins: &Pins) -> Result<Tables> {
+    let mut strings = Strings::default();
     let mut classes = Vec::new();
     let mut indices = BTreeMap::new();
     for (id, class) in pins.classes.fetch::<BTreeMap<String, Named>>()? {
@@ -177,7 +192,7 @@ fn build(pins: &Pins) -> Result<Tables> {
         } else {
             &class.name
         };
-        let text = pool.intern(name)?;
+        let text = strings.intern(name)?;
         indices.insert(id, u32::try_from(classes.len())?);
         classes.push(text);
     }
@@ -190,24 +205,25 @@ fn build(pins: &Pins) -> Result<Tables> {
             .get(&item.item_class)
             .wrap_err_with(|| format!("unknown class for {id}"))?;
         bases.push(Base {
-            id: pool.intern(&id)?,
-            name: pool.intern(&item.name)?,
+            id: strings.intern(&id)?,
+            name: strings.intern(&item.name)?,
             class,
         });
     }
     let mut modifiers = Vec::new();
-    for (id, m) in pins.mods.fetch::<BTreeMap<String, Mod>>()? {
+    let mods: BTreeMap<String, Mod> = pins.mods.fetch()?;
+    for (id, m) in &mods {
         modifiers.push(Modifier {
-            id: pool.intern(&id)?,
+            id: strings.intern(id)?,
             name: (!m.name.trim().is_empty())
-                .then(|| pool.intern(&m.name))
+                .then(|| strings.intern(&m.name))
                 .transpose()?,
-            generation_type: pool.intern(&m.generation_type)?,
+            generation_type: strings.intern(&m.generation_type)?,
             level: m.required_level,
             stats: m
                 .stats
                 .iter()
-                .map(|s| pool.intern(&s.id))
+                .map(|s| strings.intern(&s.id))
                 .collect::<Result<_>>()?,
         });
     }
@@ -220,15 +236,20 @@ fn build(pins: &Pins) -> Result<Tables> {
         ensure!(count > 0, "no local trade ids to restore from {url}");
         println!("restored local trade ids on {count} translations");
     }
-    let descriptions = translate(&mut pool, rows)?;
+    let search = Search {
+        limit: pins.search_limit,
+        pools: pools::build(game, &mut strings, &indices, &mods, &rows)?,
+    };
+    let descriptions = translate(&mut strings, rows)?;
     Ok(Tables {
         patch: pins.patch.clone(),
         sources: pins.sources(),
-        strings: pool.strings,
+        strings: strings.strings,
         classes,
         bases,
         modifiers,
         descriptions,
+        search,
     })
 }
 
@@ -248,7 +269,7 @@ pub fn run(check: bool) -> Result<()> {
         let bytes = if check {
             fs::read(&path)?
         } else {
-            build(&pins)?.encode(game)?
+            build(game, &pins)?.encode(game)?
         };
         let hash = digest(&bytes);
         println!("{name}: {} bytes, sha256 {hash}", bytes.len());
@@ -270,7 +291,7 @@ pub fn run(check: bool) -> Result<()> {
     Ok(())
 }
 
-fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>> {
+fn translate(strings: &mut Strings, rows: Vec<Translation>) -> Result<Vec<Description>> {
     let mut descriptions = Vec::new();
     for row in rows {
         for line in row.english {
@@ -286,7 +307,7 @@ fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>
                 line.string
             );
             descriptions.push(Description {
-                template: pool.intern(&line.string)?,
+                template: strings.intern(&line.string)?,
                 stats: row
                     .ids
                     .iter()
@@ -295,12 +316,12 @@ fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>
                     .zip(line.index_handlers)
                     .map(|(((id, condition), format), handlers)| {
                         Ok(Roll {
-                            id: pool.intern(id)?,
+                            id: strings.intern(id)?,
                             condition,
-                            format: pool.intern(&format)?,
+                            format: strings.intern(&format)?,
                             handlers: handlers
                                 .iter()
-                                .map(|h| pool.intern(h))
+                                .map(|h| strings.intern(h))
                                 .collect::<Result<_>>()?,
                         })
                     })
@@ -310,8 +331,8 @@ fn translate(pool: &mut Pool, rows: Vec<Translation>) -> Result<Vec<Description>
                     .iter()
                     .map(|t| {
                         Ok(Trade {
-                            id: pool.intern(&t.id)?,
-                            text: pool.intern(&t.text)?,
+                            id: strings.intern(&t.id)?,
+                            text: strings.intern(&t.text)?,
                         })
                     })
                     .collect::<Result<_>>()?,
@@ -340,12 +361,12 @@ mod tests {
             {"string":"{0}% reduced precision","condition":[{"max":-1}],"format":["#"],"index_handlers":[["negate"]]}
         ],"trade_stats":[{"id":"trade.1","text":"#% increased precision"}]}]"##).unwrap();
         let mut tables = sift_data::baseline(Game::Poe1).unwrap();
-        let mut pool = Pool {
+        let mut strings = Strings {
             strings: tables.strings,
-            ..Pool::default()
+            ..Strings::default()
         };
-        tables.descriptions = translate(&mut pool, rows).unwrap();
-        tables.strings = pool.strings;
+        tables.descriptions = translate(&mut strings, rows).unwrap();
+        tables.strings = strings.strings;
         let bytes = tables.encode(Game::Poe1).unwrap();
         let decoded = Tables::load(Game::Poe1, &bytes).unwrap();
         let up = &decoded.descriptions[0].stats[0];

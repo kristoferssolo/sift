@@ -42,6 +42,11 @@ layer = 1
 peers = ["sift-data", "sift-item"]
 external = ["divan", "proptest", "thiserror"]
 
+[sift-regex]
+layer = 1
+peers = ["sift-data"]
+external = ["divan", "proptest", "serde", "serde_json", "thiserror"]
+
 [sift-diag]
 layer = 2
 external = ["serde", "serde_json", "tempfile", "thiserror", "tracing", "tracing-appender", "tracing-subscriber"]
