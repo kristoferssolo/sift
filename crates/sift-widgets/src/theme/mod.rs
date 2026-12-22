@@ -5,7 +5,9 @@
 mod button;
 mod checkbox;
 mod container;
+mod pick_list;
 mod rule;
+mod scrollable;
 mod svg;
 mod text;
 mod text_input;
@@ -20,7 +22,9 @@ use sift_theme::Tokens;
 pub use button::ButtonClass;
 pub use checkbox::CheckboxClass;
 pub use container::ContainerClass;
+pub use pick_list::{MenuClass, PickListClass};
 pub use rule::RuleClass;
+pub use scrollable::ScrollableClass;
 pub use text::TextClass;
 pub use text_input::TextInputClass;
 
@@ -65,6 +69,17 @@ pub fn shadow(shadow: sift_theme::Shadow) -> Shadow {
         offset: Vector::new(shadow.x.0, shadow.y.0),
         blur_radius: shadow.blur.0,
     }
+}
+
+/// `from` moved towards `to` by `amount`, from 0 to 1
+fn mix(from: Color, to: Color, amount: f32) -> Color {
+    let channel = |from: f32, to: f32| (to - from).mul_add(amount, from);
+    Color::from_rgba(
+        channel(from.r, to.r),
+        channel(from.g, to.g),
+        channel(from.b, to.b),
+        channel(from.a, to.a),
+    )
 }
 
 impl Base for SiftTheme {

@@ -301,7 +301,7 @@ fn market(theme: &SiftTheme, matches: u32, online_only: bool) -> Element<'static
     let trade = button(container(trade).center_y(Length::Fill))
         .height(t.control.height.0)
         .padding([0.0, t.space.md.0])
-        .class(ButtonClass::Primary)
+        .class(ButtonClass::Secondary)
         .on_press(CardMessage::Pressed);
     row![count, online, space::horizontal(), trade]
         .spacing(t.space.xl.0)

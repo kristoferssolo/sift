@@ -1,9 +1,10 @@
 //! Container classes
-use crate::theme::{SiftTheme, color, shadow};
+use crate::theme::{SiftTheme, color, mix, shadow};
 use iced::{
-    Background,
+    Background, Border,
     widget::container::{Catalog, Style},
 };
+use sift_theme::Px;
 
 /// The surface a container draws behind its content
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -13,10 +14,31 @@ pub enum ContainerClass {
     Transparent,
     /// A floating overlay panel: flat surface and elevation, no frame
     Panel,
-    /// A raised band inside a panel, such as alternate listing rows
+    /// The tabbed window: a panel with a hairline edge and round corners
+    Window,
+    /// A raised band inside a panel, such as the item's name
     Raised,
-    /// A recessed band inside a panel, such as the header
+    /// A recessed band inside a panel, such as an open listing's details
     Sunken,
+    /// A recessed box with round corners, such as the mod list
+    Well,
+    /// Every second row of a list, a trace lighter than the panel
+    Stripe,
+    /// The light plate behind the logo
+    Logo,
+}
+
+/// How far a striped row is from the panel to the strongest accent
+///
+/// Mixed here rather than drawn translucent, because the renderer blends in
+/// linear light, where this little white already reads as a bright grey
+const STRIPE: f32 = 0.03;
+
+fn rounded(radius: Px) -> Border {
+    Border {
+        radius: radius.0.into(),
+        ..Border::default()
+    }
 }
 
 impl Catalog for SiftTheme {
@@ -38,6 +60,32 @@ impl Catalog for SiftTheme {
                     color(t.color.surface).scale_alpha(t.surface.alpha),
                 )),
                 shadow: shadow(t.elevation.overlay),
+                ..base
+            },
+            ContainerClass::Window => Style {
+                border: Border {
+                    color: color(t.color.frame),
+                    width: t.border.hairline.0,
+                    radius: t.radius.lg.0.into(),
+                },
+                ..Catalog::style(self, &ContainerClass::Panel)
+            },
+            ContainerClass::Well => Style {
+                background: fill(t.color.surface_sunken),
+                border: rounded(t.radius.md),
+                ..base
+            },
+            ContainerClass::Stripe => Style {
+                background: Some(Background::Color(mix(
+                    color(t.color.surface),
+                    color(t.color.accent_strong),
+                    STRIPE,
+                ))),
+                ..base
+            },
+            ContainerClass::Logo => Style {
+                background: fill(t.logo.backdrop),
+                border: rounded(t.radius.md),
                 ..base
             },
             ContainerClass::Raised => Style {

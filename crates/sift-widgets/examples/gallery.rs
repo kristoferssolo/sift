@@ -211,7 +211,13 @@ fn controls<'a>(theme: &SiftTheme, checked: bool, note: &'a str) -> Element<'a, 
     let buttons = row![
         pressable("Primary", ButtonClass::Primary),
         pressable("Secondary", ButtonClass::Secondary),
+        pressable("Sunken", ButtonClass::Sunken),
         pressable("Ghost", ButtonClass::Ghost),
+    ]
+    .spacing(t.space.md.0);
+    let more_buttons = row![
+        pressable("Chip on", ButtonClass::Chip { on: true }),
+        pressable("Chip off", ButtonClass::Chip { on: false }),
         button(text("Disabled").size(size).font(font)).class(ButtonClass::Primary),
     ]
     .spacing(t.space.md.0);
@@ -238,6 +244,7 @@ fn controls<'a>(theme: &SiftTheme, checked: bool, note: &'a str) -> Element<'a, 
         Label::title(theme, "Controls"),
         caption(theme, "Buttons".to_owned()),
         buttons,
+        more_buttons,
         caption(theme, "Checkboxes".to_owned()),
         checkboxes,
         caption(theme, "Text field".to_owned()),
