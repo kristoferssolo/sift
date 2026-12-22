@@ -3732,10 +3732,13 @@ dependencies = [
  "serde_json",
  "sift-core",
  "sift-diag",
+ "sift-filter",
  "sift-game",
+ "sift-net",
  "sift-shell",
  "sift-shell-winit",
  "sift-store",
+ "sift-trade",
  "tempfile",
  "tokio",
 ]
