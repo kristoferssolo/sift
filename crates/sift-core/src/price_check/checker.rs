@@ -190,9 +190,12 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         let engine = self.engine(query.game)?;
         let mut started = None;
         self.update(|check| {
-            let current = check.id == id && check.card.item.game() == query.game;
+            // A second click on Search must not cost a second request
+            let in_flight = check.prices == Prices::Loading && check.searched.same_search(query);
+            let current = check.id == id && check.card.item.game() == query.game && !in_flight;
             if current {
                 check.search = SearchId(check.search.0.wrapping_add(1));
+                check.searched.clone_from(query);
                 check.prices = Prices::Loading;
                 started = Some((check.search, check.league.clone()));
             }
@@ -339,6 +342,7 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
             *state = PriceCheckState::Active(Arc::new(PriceCheck {
                 id,
                 league,
+                searched: card.query.clone(),
                 card,
                 estimate: None,
                 search,

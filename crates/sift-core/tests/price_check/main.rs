@@ -1,6 +1,7 @@
 //! Price checks through the fixture transport and the real rate limiter
 #![cfg(test)]
 
+mod limits;
 mod paging;
 
 use std::{
@@ -404,6 +405,8 @@ fn searching_again_sends_the_edited_query_and_keeps_the_card() {
         let after = served.settle().await;
         assert_eq!(after.id, before.id);
         assert!(after.search > before.search);
+        assert_eq!(before.searched, before.card.query);
+        assert_eq!(after.searched, query, "the prices name their search");
         assert_eq!(listed(&after).listings.len(), 10);
         let sent = served.searches.lock().unwrap().clone();
         assert_eq!(

@@ -242,6 +242,36 @@ impl TradeQuery {
             }
         }
     }
+
+    /// Whether this search and `other` find the same listings
+    ///
+    /// Parts that are switched off in both do not count, so a bound of an
+    /// unused stat makes no difference.
+    #[must_use]
+    pub fn same_search(&self, other: &Self) -> bool {
+        self.game == other.game
+            && self.status == other.status
+            && used(self.name.as_ref()) == used(other.name.as_ref())
+            && used(self.base_type.as_ref()) == used(other.base_type.as_ref())
+            && self
+                .filters
+                .iter()
+                .filter_map(|filter| used(Some(filter)))
+                .eq(other.filters.iter().filter_map(|filter| used(Some(filter))))
+            && self.used_stats().eq(other.used_stats())
+    }
+
+    fn used_stats(&self) -> impl Iterator<Item = (&str, Range)> {
+        self.stats
+            .iter()
+            .filter(|stat| stat.enabled)
+            .map(|stat| (stat.trade_id.as_str(), stat.range))
+    }
+}
+
+/// The value of a part the search uses
+fn used<T>(part: Option<&Toggle<T>>) -> Option<&T> {
+    part.filter(|part| part.enabled).map(|part| &part.value)
 }
 
 #[cfg(test)]
@@ -263,5 +293,36 @@ mod tests {
         assert!(query.filters.iter().all(|filter| filter.enabled));
         query.set_base_enabled(true);
         assert!(!query.filters[0].enabled);
+    }
+
+    #[test]
+    fn only_parts_in_use_tell_searches_apart() {
+        let mut query = TradeQuery::new(Game::Poe2);
+        query.base_type = Some(Toggle::on("Soldier Cuirass".to_owned()));
+        query.filters = vec![Toggle::off(ItemFilter::ItemLevel(Range::at_least(80.0)))];
+        query.stats = vec![StatFilter {
+            trade_id: "explicit.stat_3299347043".to_owned(),
+            text: "+42 to maximum Life".to_owned(),
+            source: ModSource::Explicit,
+            value: Some(42.0),
+            range: Range::at_least(37.0),
+            enabled: false,
+        }];
+        let edited = |edit: fn(&mut TradeQuery)| {
+            let mut other = query.clone();
+            edit(&mut other);
+            query.same_search(&other)
+        };
+        assert!(edited(|_| {}));
+        assert!(edited(|other| other.stats[0].range.min = Some(40.0)));
+        assert!(!edited(|other| other.stats[0].enabled = true));
+        assert!(!edited(|other| other.filters[0].enabled = true));
+        assert!(!edited(|other| other.set_base_enabled(false)));
+        assert!(!edited(|other| other.status = ListingStatus::Any));
+
+        query.stats[0].enabled = true;
+        let mut other = query.clone();
+        other.stats[0].range.max = Some(50.0);
+        assert!(!query.same_search(&other));
     }
 }
