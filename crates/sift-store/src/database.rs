@@ -222,6 +222,31 @@ impl State {
         Ok(raw.map(|v| serde_json::from_slice(&v)).transpose()?)
     }
 
+    /// Every value whose key starts with `prefix`, by the rest of its key
+    ///
+    /// A value that does not decode is an error of its own, so one written by
+    /// a newer version hides no other.
+    ///
+    /// # Errors
+    /// Returns database errors.
+    pub async fn list<T: DeserializeOwned>(
+        &self,
+        prefix: &str,
+    ) -> Result<Vec<(String, Result<T, Error>)>, Error> {
+        let rows: Vec<(String, Vec<u8>)> = sqlx::query_as(
+            "SELECT substr(key, length(?1) + 1), value FROM state
+             WHERE substr(key, 1, length(?1)) = ?1
+             ORDER BY key",
+        )
+        .bind(prefix)
+        .fetch_all(&self.0)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(rest, value)| (rest, serde_json::from_slice(&value).map_err(Error::from)))
+            .collect())
+    }
+
     /// # Errors
     /// Returns database errors.
     pub async fn remove(&self, key: &str) -> Result<bool, Error> {
