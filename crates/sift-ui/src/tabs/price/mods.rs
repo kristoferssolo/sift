@@ -1,75 +1,73 @@
-//! The mod list as plain values: each stat's lines and its bounds as typed
+//! The mod list: each stat's lines and its bounds as typed, next to the
+//! query that filters by them
 
-use sift_trade::{StatFilter, TradeQuery};
+use sift_trade::{Range, StatFilter, TradeQuery};
 
-use crate::tabs::price::text::number;
+use crate::tabs::price::{
+    bounds::{Bounds, Side, Unusable},
+    line::{ModLine, add_up},
+};
 
-/// One line of mod text
+/// What the user did to one mod
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ModLine {
-    /// The emphasised roll, such as `+143`
-    pub(super) value: Option<String>,
-    /// The stat without its roll, such as `to Evasion Rating`
-    pub(super) text: String,
+pub enum ModChange {
+    /// Use the mod in the search or leave it out
+    Toggle,
+    /// The field of a bound got the keyboard, so its edit begins
+    Focus(Side),
+    /// A bound as typed so far
+    Type(Side, String),
+    /// Move a bound by this many steps
+    Step(Side, i32),
+    /// Undo the edit of the focused field
+    Cancel,
 }
 
-impl ModLine {
-    /// The lines of one stat's text
-    pub(super) fn all(text: &str) -> Vec<Self> {
-        text.lines().map(Self::new).collect()
-    }
-
-    /// `+143(124-151) to Evasion Rating` as `+143` and `to Evasion Rating`;
-    /// a line that starts with no roll keeps its text
-    fn new(line: &str) -> Self {
-        let line = without_ranges(line);
-        if let Some((value, rest)) = split_number(&line)
-            && let Some(rest) = rest.strip_prefix(' ')
-        {
-            return Self {
-                value: Some(value.to_owned()),
-                text: rest.to_owned(),
-            };
-        }
-        Self {
-            value: None,
-            text: line,
-        }
-    }
-}
-
-/// One stat filter of the card, with the edit buffers of its bounds
+/// One stat filter of the card
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ModRow {
     /// Usually one line; a stat such as a flask's double immunity has more
     pub(super) lines: Vec<ModLine>,
-    /// The minimum bound as typed; starts from the query
-    pub(super) min: String,
-    /// The maximum bound as typed; starts from the query
-    pub(super) max: String,
+    pub(super) bounds: Bounds,
+    /// Whether the mod has a number to put bounds on, unlike an influence
+    pub(super) rolls: bool,
 }
 
 impl ModRow {
-    pub(super) fn new(stat: &StatFilter) -> Self {
+    fn new(stat: &StatFilter) -> Self {
         let mut lines = ModLine::all(&stat.text);
         if let Some(sum) = stat.value {
             add_up(&mut lines, sum);
         }
         Self {
             lines,
-            min: stat.range.min.map_or_else(String::new, number),
-            max: stat.range.max.map_or_else(String::new, number),
+            bounds: Bounds::new(stat.range, &stat.text),
+            rolls: stat.value.is_some(),
         }
     }
 }
 
-/// The mods of one item, next to the query that filters by them
+/// A bound's field and how its mod was before the edit
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Edit {
+    index: usize,
+    side: Side,
+    text: String,
+    enabled: bool,
+}
+
+/// The mods of one item
+///
+/// The rows hold what shows; every change also goes to the stats of the
+/// query, which the list is always given with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ModList {
     /// One row per stat filter of the query, in the same order
-    pub(super) rows: Vec<ModRow>,
+    rows: Vec<ModRow>,
     /// The lines of each of the query's unmatched stats, in the same order
     unsearchable: Vec<Vec<ModLine>>,
+    /// The edit that Escape undoes
+    edit: Option<Edit>,
 }
 
 impl ModList {
@@ -78,7 +76,59 @@ impl ModList {
         Self {
             rows: query.stats.iter().map(ModRow::new).collect(),
             unsearchable: unmatched.map(|stat| ModLine::all(&stat.text)).collect(),
+            edit: None,
         }
+    }
+
+    /// Apply a change of the mod at `index` to its row and to `query`
+    ///
+    /// Changing a bound turns its mod on.
+    pub(super) fn change(&mut self, query: &mut TradeQuery, index: usize, change: ModChange) {
+        let Some((stat, row)) = query.stats.get_mut(index).zip(self.rows.get_mut(index)) else {
+            return;
+        };
+        match change {
+            ModChange::Toggle => stat.enabled = !stat.enabled,
+            ModChange::Focus(side) => {
+                self.edit = Some(Edit {
+                    index,
+                    side,
+                    text: row.bounds.text(side).to_owned(),
+                    enabled: stat.enabled,
+                });
+            }
+            ModChange::Type(side, text) => stat.enabled |= row.bounds.set(side, &text),
+            ModChange::Step(side, steps) => {
+                stat.enabled |= row.bounds.step(side, steps, stat.value);
+            }
+            ModChange::Cancel => {
+                if let Some(edit) = self.edit.as_ref().filter(|edit| edit.index == index) {
+                    row.bounds.text_mut(edit.side).clone_from(&edit.text);
+                    stat.enabled = edit.enabled;
+                }
+            }
+        }
+        // The query stays valid: `unusable` keeps a search from using a mod
+        // whose text is no range
+        stat.range = row.bounds.range().unwrap_or_else(|_| Range::default());
+    }
+
+    /// Keep the edit in progress: Escape now undoes only what follows
+    pub(super) fn commit(&mut self, query: &TradeQuery) {
+        let Some(edit) = &mut self.edit else {
+            return;
+        };
+        if let Some((stat, row)) = query.stats.get(edit.index).zip(self.rows.get(edit.index)) {
+            row.bounds.text(edit.side).clone_into(&mut edit.text);
+            edit.enabled = stat.enabled;
+        }
+    }
+
+    /// Why the search the rows show cannot run, if a mod it uses has bounds
+    /// that are no range
+    pub(super) fn unusable(&self, query: &TradeQuery) -> Option<Unusable> {
+        let mut used = query.stats.iter().zip(&self.rows);
+        used.find_map(|(stat, row)| row.bounds.range().err().filter(|_| stat.enabled))
     }
 
     /// Every mod in the item's order, with its state in `query`
@@ -101,9 +151,17 @@ impl ModList {
                     index,
                     included: stat.enabled,
                     row,
+                    edited: self.edited(index, stat, row),
                 });
             ignored.chain(filter)
         })
+    }
+
+    /// The bound of the mod at `index` whose edit changed something
+    fn edited(&self, index: usize, stat: &StatFilter, row: &ModRow) -> Option<Side> {
+        let edit = self.edit.as_ref().filter(|edit| edit.index == index)?;
+        let changed = edit.enabled != stat.enabled || edit.text != row.bounds.text(edit.side);
+        changed.then_some(edit.side)
     }
 }
 
@@ -116,88 +174,11 @@ pub(super) enum ModEntry<'a> {
         index: usize,
         included: bool,
         row: &'a ModRow,
+        /// The bound with an edit to undo
+        edited: Option<Side>,
     },
     /// A mod the search ignores, because it matches no single trade stat
     Unsearchable(&'a [ModLine]),
-}
-
-/// Replace a stat rolled by several modifiers, such as two lines of fire
-/// resistance, by one line with its `sum`
-///
-/// Lines that differ in more than their leading roll all stay: they are one
-/// stat of several lines, or say more than their sum.
-fn add_up(lines: &mut Vec<ModLine>, sum: f64) {
-    let [first, rest @ ..] = lines.as_mut_slice() else {
-        return;
-    };
-    let Some(value) = &first.value else {
-        return;
-    };
-    let same = |line: &ModLine| line.value.is_some() && line.text == first.text;
-    if !rest.is_empty() && rest.iter().all(same) {
-        first.value = Some(resign(value, sum));
-        lines.truncate(1);
-    }
-}
-
-/// A leading number with its sign and percent sign, and the rest
-fn split_number(text: &str) -> Option<(&str, &str)> {
-    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let digits = unsigned
-        .find(|c: char| !c.is_ascii_digit() && c != '.')
-        .unwrap_or(unsigned.len());
-    if digits == 0 || !unsigned.starts_with(|c: char| c.is_ascii_digit()) {
-        return None;
-    }
-    let sign = text.len().checked_sub(unsigned.len())?;
-    let mut end = sign.checked_add(digits)?;
-    if text.get(end..)?.starts_with('%') {
-        end = end.checked_add(1)?;
-    }
-    text.split_at_checked(end)
-}
-
-/// `line` without the `(min-max)` roll ranges of an advanced copy
-fn without_ranges(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(open) = rest.find('(') {
-        let (before, after) = rest.split_at(open);
-        out.push_str(before);
-        let range = after
-            .find(')')
-            .and_then(|close| after.get(1..close).map(|inner| (inner, close)))
-            .filter(|(inner, _)| is_range(inner) && before.ends_with(|c: char| c.is_ascii_digit()));
-        if let Some((_, close)) = range {
-            rest = after.get(close.saturating_add(1)..).unwrap_or_default();
-        } else {
-            out.push('(');
-            rest = after.get(1..).unwrap_or_default();
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// `124-151` or `7-7.9`
-fn is_range(text: &str) -> bool {
-    text.split_once('-')
-        .is_some_and(|(low, high)| is_decimal(low) && is_decimal(high))
-}
-
-fn is_decimal(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit() || c == '.')
-}
-
-/// `sum` written like `value`: with its leading `+` and trailing `%`
-fn resign(value: &str, sum: f64) -> String {
-    let plus = if value.starts_with('+') && sum >= 0.0 {
-        "+"
-    } else {
-        ""
-    };
-    let percent = if value.ends_with('%') { "%" } else { "" };
-    format!("{plus}{}{percent}", number(sum))
 }
 
 #[cfg(test)]
@@ -210,73 +191,96 @@ mod tests {
 
     use super::*;
 
+    const FLASK: &str =
+        include_str!("../../../../sift-item/tests/fixtures/poe1/magic-life-flask-advanced.txt");
+
+    /// The flask's query and mods; the first mod is a negative roll
+    fn flask() -> (TradeQuery, ModList) {
+        let data = GameData::baseline(Game::Poe1).unwrap();
+        let query = data.prepare(FLASK).unwrap().query;
+        let mods = ModList::new(&query);
+        (query, mods)
+    }
+
     #[test]
-    fn mod_lines_split_into_roll_and_stat() {
-        let cases = [
-            (
-                "+143(124-151) to Evasion Rating",
-                Some("+143"),
-                "to Evasion Rating",
-            ),
-            (
-                "+8(7-10)% to all Elemental Resistances",
-                Some("+8%"),
-                "to all Elemental Resistances",
-            ),
-            (
-                "Adds 10(1-16) to 273(239-300) Lightning Damage",
-                None,
-                "Adds 10 to 273 Lightning Damage",
-            ),
-            (
-                "Leeches 7.59(7-7.9)% of Physical Damage as Mana",
-                None,
-                "Leeches 7.59% of Physical Damage as Mana",
-            ),
-            ("Has Shaper Influence", None, "Has Shaper Influence"),
-            ("Gain (a-b) nothing", None, "Gain (a-b) nothing"),
+    fn a_changed_bound_turns_its_mod_on() {
+        let changes = [
+            ModChange::Type(Side::Min, "-60".to_owned()),
+            ModChange::Type(Side::Max, "-40".to_owned()),
+            ModChange::Type(Side::Min, String::new()),
+            ModChange::Step(Side::Min, 1),
+            ModChange::Step(Side::Max, -1),
         ];
-        for (line, value, text) in cases {
-            let got = ModLine::new(line);
-            assert_eq!(got.value.as_deref(), value, "{line}");
-            assert_eq!(got.text, text, "{line}");
+        for change in changes {
+            let (mut query, mut mods) = flask();
+            mods.change(&mut query, 0, ModChange::Toggle);
+            assert!(!query.stats[0].enabled);
+            mods.change(&mut query, 0, ModChange::Focus(Side::Min));
+            assert!(!query.stats[0].enabled, "focus alone changes nothing");
+            mods.change(&mut query, 0, change.clone());
+            assert!(query.stats[0].enabled, "{change:?}");
         }
+        let (mut query, mut mods) = flask();
+        mods.change(&mut query, 0, ModChange::Toggle);
+        let refused = ModChange::Type(Side::Min, "abc".to_owned());
+        mods.change(&mut query, 0, refused);
+        assert!(!query.stats[0].enabled, "nothing changed");
     }
 
     #[test]
-    fn summed_values_keep_the_first_lines_decoration() {
-        assert_eq!(resign("+20%", 45.0), "+45%");
-        assert_eq!(resign("12", 30.0), "30");
-    }
-
-    #[test]
-    fn only_equal_lines_of_plain_rolls_add_up() {
-        let summed = |lines: &[&str], sum| {
-            let mut lines: Vec<_> = lines.iter().copied().map(ModLine::new).collect();
-            add_up(&mut lines, sum);
-            lines
-                .into_iter()
-                .map(|line| format!("{} {}", line.value.unwrap_or_default(), line.text))
-                .collect::<Vec<_>>()
+    fn unusable_text_stays_and_blocks_only_while_its_mod_is_on() {
+        let (mut query, mut mods) = flask();
+        let min = query.stats[0].range.min;
+        mods.change(&mut query, 0, ModChange::Type(Side::Max, "-90".to_owned()));
+        assert_eq!(mods.unusable(&query), Some(Unusable::Inverted));
+        assert_eq!(mods.rows[0].bounds.max, "-90");
+        assert!(query.to_body().is_ok(), "the query itself stays valid");
+        mods.change(&mut query, 0, ModChange::Toggle);
+        assert_eq!(mods.unusable(&query), None);
+        mods.change(&mut query, 0, ModChange::Type(Side::Max, "-9".to_owned()));
+        assert_eq!(mods.unusable(&query), None);
+        let expected = Range {
+            min,
+            max: Some(-9.0),
         };
-        assert_eq!(
-            summed(
-                &["+20% to Fire Resistance", "+25% to Fire Resistance"],
-                45.0
-            ),
-            ["+45% to Fire Resistance"]
-        );
-        assert_eq!(
-            summed(
-                &["10% increased Attack Speed", "4% reduced Attack Speed"],
-                6.0
-            ),
-            ["10% increased Attack Speed", "4% reduced Attack Speed"]
-        );
-        assert_eq!(
-            summed(&["Adds 1 to 3 Fire Damage", "Adds 2 to 4 Fire Damage"], 5.0),
-            [" Adds 1 to 3 Fire Damage", " Adds 2 to 4 Fire Damage"]
-        );
+        assert_eq!(query.stats[0].range, expected);
+    }
+
+    #[test]
+    fn cancel_restores_the_bound_and_the_mod() {
+        let (mut query, mut mods) = flask();
+        mods.change(&mut query, 1, ModChange::Toggle);
+        let before = (query.clone(), mods.rows.clone());
+        mods.change(&mut query, 1, ModChange::Focus(Side::Min));
+        mods.change(&mut query, 1, ModChange::Type(Side::Min, "9".to_owned()));
+        mods.change(&mut query, 1, ModChange::Step(Side::Min, 1));
+        let edited = |mods: &ModList, query: &TradeQuery| {
+            mods.entries(query).any(|entry| {
+                matches!(
+                    entry,
+                    ModEntry::Filter {
+                        edited: Some(Side::Min),
+                        index: 1,
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(edited(&mods, &query));
+        mods.change(&mut query, 1, ModChange::Cancel);
+        assert!(!edited(&mods, &query), "nothing is left to undo");
+        assert_eq!((query, mods.rows), before);
+    }
+
+    #[test]
+    fn a_search_keeps_the_edit_before_it() {
+        let (mut query, mut mods) = flask();
+        mods.change(&mut query, 1, ModChange::Focus(Side::Min));
+        mods.change(&mut query, 1, ModChange::Type(Side::Min, "100".to_owned()));
+        mods.commit(&query);
+        mods.change(&mut query, 1, ModChange::Type(Side::Min, "50".to_owned()));
+        mods.change(&mut query, 1, ModChange::Cancel);
+        assert_eq!(query.stats[1].range.min, Some(100.0));
     }
 
     #[test]
@@ -290,6 +294,10 @@ mod tests {
                 let path = file.unwrap().path();
                 let card = data.prepare(&fs::read_to_string(&path).unwrap()).unwrap();
                 let list = ModList::new(&card.query);
+                for (stat, row) in card.query.stats.iter().zip(&list.rows) {
+                    let shown = row.bounds.range();
+                    assert_eq!(shown, Ok(stat.range), "{}: {}", path.display(), stat.text);
+                }
                 let shown: Vec<&str> = list
                     .entries(&card.query)
                     .flat_map(|entry| match entry {

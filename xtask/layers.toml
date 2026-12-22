@@ -67,7 +67,7 @@ external = ["divan", "iced"]
 [sift-ui]
 layer = 4
 peers = ["sift-theme", "sift-widgets"]
-external = ["iced"]
+external = ["iced", "proptest"]
 
 [sift-platform]
 layer = 5

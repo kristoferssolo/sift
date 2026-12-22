@@ -1,5 +1,7 @@
 //! Price checks for the window tests
 
+pub mod screen;
+
 use std::sync::Arc;
 
 use sift_core::price_check::{
@@ -31,10 +33,12 @@ pub fn check(id: u64, game: Game, prices: Prices) -> PriceCheck {
     };
     let filter = Document::parse("Show\n", game);
     let data = GameData::baseline(game).unwrap().with_filter(filter);
+    let card = data.prepare(text).unwrap();
     PriceCheck {
         id: CheckId(id),
         league: LeagueId("Standard".to_owned()),
-        card: data.prepare(text).unwrap(),
+        searched: card.query.clone(),
+        card,
         estimate: Some(Estimate {
             price: Price::new(38.0, "Chaos Orb"),
             credit: "poe.ninja",

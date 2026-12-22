@@ -2,12 +2,18 @@
 //! the search, and the listings
 //!
 //! The tab renders from the item as soon as a check starts and takes its
-//! prices when they arrive. Toggling mods and editing their bounds arrives
-//! with U2, so those messages change nothing yet.
+//! prices when they arrive.
+//!
+//! Changing a chip or a mod sends nothing: the trade API allows about one
+//! search every ten seconds over time and locks a client out for up to half
+//! an hour beyond that. The listings are marked as out of date instead, until
+//! Search or Enter runs the search that the controls show.
 
+mod bounds;
 mod card;
 mod chips;
 mod clock;
+mod line;
 mod listing;
 mod metrics;
 mod mods;
@@ -15,24 +21,27 @@ mod text;
 mod view;
 
 use iced::widget::{keyed_column, responsive};
-use sift_core::price_check::PriceCheckState;
+use sift_core::price_check::{CheckId, PriceCheckState};
 use sift_trade::ListingId;
 use sift_widgets::Element;
 
-pub use crate::tabs::price::{chips::ChipFilter, view::reveal};
+pub use crate::tabs::price::{bounds::Side, chips::ChipFilter, mods::ModChange, view::reveal};
 use crate::tabs::{Action, Context, TabModule, note, price::card::Card};
 
 /// What the user did in the tab
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// Use or leave out the part of the search behind a chip
-    ToggleChip(ChipFilter),
-    /// Include or leave out the mod at this index of the query's stats
-    ToggleMod(usize),
-    /// The minimum bound of a mod as typed
-    Min(usize, String),
-    /// The maximum bound of a mod as typed
-    Max(usize, String),
+    /// Use or leave out the part of a check's search behind a chip
+    ToggleChip(CheckId, ChipFilter),
+    /// Change the mod at `index` of the query's stats
+    ///
+    /// Edits name their check, so one made while a new item arrives never
+    /// changes that item.
+    Mod {
+        check: CheckId,
+        index: usize,
+        change: ModChange,
+    },
     /// Search again with the query the controls show
     Search,
     /// Open that query on the official trade site

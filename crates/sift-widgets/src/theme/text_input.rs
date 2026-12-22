@@ -16,12 +16,14 @@ pub enum TextInputClass {
     Min,
     /// The upper bound of a min and max pair: right corners rounded
     Max,
+    /// A standalone field whose value cannot be used: outlined as a warning
+    Invalid,
 }
 
 impl TextInputClass {
     fn radius(self, value: f32) -> Radius {
         match self {
-            Self::Field => border::radius(value),
+            Self::Field | Self::Invalid => border::radius(value),
             Self::Min => border::left(value),
             Self::Max => border::right(value),
         }
@@ -39,6 +41,12 @@ impl Catalog for SiftTheme {
         let t = self.tokens;
         let c = &t.color;
         let (edge, width) = match status {
+            Status::Active | Status::Hovered if *class == TextInputClass::Invalid => {
+                (Some(c.warning), t.border.hairline.0)
+            }
+            Status::Focused { .. } if *class == TextInputClass::Invalid => {
+                (Some(c.warning), t.focus.width.0)
+            }
             Status::Active | Status::Disabled => (None, 0.0),
             Status::Hovered => (Some(c.frame_highlight), t.border.hairline.0),
             Status::Focused { .. } => (Some(c.focus), t.focus.width.0),
@@ -89,6 +97,18 @@ mod tests {
             let border = Catalog::style(&theme, &TextInputClass::Field, focused).border;
             assert_eq!(border.color, color(t.color.focus));
             assert!((border.width - t.focus.width.0).abs() < f32::EPSILON);
+        }
+    }
+
+    #[test]
+    fn an_unusable_value_is_outlined_with_and_without_focus() {
+        for theme in THEMES {
+            let warning = color(theme.tokens().color.warning);
+            for status in [Status::Active, Status::Focused { is_hovered: false }] {
+                let border = Catalog::style(&theme, &TextInputClass::Invalid, status).border;
+                assert_eq!(border.color, warning);
+                assert!(border.width > 0.0);
+            }
         }
     }
 }

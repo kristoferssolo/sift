@@ -14,7 +14,7 @@ use iced::{
 ///
 /// The widget fills its surface and never lets the content leave it. While a
 /// drag runs, the widget tracks the pointer itself, wherever it goes, and
-/// reports the position once at the end.
+/// reports the position once at the end. Escape reaches the content first.
 pub struct Floating<'a, Message, Theme, Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     position: Point,
@@ -137,16 +137,6 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        // Before the content, because a focused text field keeps Escape
-        if let Event::Keyboard(keyboard::Event::KeyPressed {
-            key: keyboard::Key::Named(Named::Escape),
-            ..
-        }) = event
-        {
-            shell.publish(self.on_escape.clone());
-            shell.capture_event();
-            return;
-        }
         let Some((child, content)) = tree.children.first_mut().zip(layout.children().next()) else {
             return;
         };
@@ -160,6 +150,16 @@ where
         let bounds = content.bounds();
         let surface = layout.bounds();
         match event {
+            // Only what the content leaves: a field with an edit to cancel
+            // keeps Escape, and holding the key does not go on to close
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(Named::Escape),
+                repeat: false,
+                ..
+            }) => {
+                shell.publish(self.on_escape.clone());
+                shell.capture_event();
+            }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 let grip = Rectangle {
                     height: self.grip,
@@ -392,17 +392,20 @@ mod tests {
     }
 
     #[test]
-    fn escape_is_reported_without_reaching_the_content() {
-        let escape = Event::Keyboard(keyboard::Event::KeyPressed {
-            key: keyboard::Key::Named(Named::Escape),
-            modified_key: keyboard::Key::Named(Named::Escape),
-            physical_key: key::Physical::Code(key::Code::Escape),
-            location: Location::Standard,
-            modifiers: Modifiers::empty(),
-            text: None,
-            repeat: false,
-        });
-        let (messages, _) = Window::new().send(&[(escape, Point::ORIGIN)]);
-        assert_eq!(messages, [Message::Escaped]);
+    fn an_escape_the_content_leaves_is_reported() {
+        let escape = |repeat| {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(Named::Escape),
+                modified_key: keyboard::Key::Named(Named::Escape),
+                physical_key: key::Physical::Code(key::Code::Escape),
+                location: Location::Standard,
+                modifiers: Modifiers::empty(),
+                text: None,
+                repeat,
+            })
+        };
+        let press = |repeat| Window::new().send(&[(escape(repeat), Point::ORIGIN)]).0;
+        assert_eq!(press(false), [Message::Escaped]);
+        assert_eq!(press(true), [], "held since an edit was cancelled");
     }
 }

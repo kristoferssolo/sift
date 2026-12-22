@@ -63,6 +63,9 @@ pub struct PriceCheck {
     pub estimate: Option<Estimate>,
     /// The search `prices` belong to
     pub search: SearchId,
+    /// What that search asked for, so a view can tell when its own query has
+    /// moved on and the prices are out of date
+    pub searched: TradeQuery,
     pub prices: Prices,
 }
 
@@ -103,7 +106,8 @@ pub enum More {
 /// What the card asks of the price checker, one request per user action
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-    /// Search again with an edited query of this check
+    /// Search again with an edited query of this check; does nothing while
+    /// the same search is still in flight
     Search { check: CheckId, query: TradeQuery },
     /// Fetch the next page of listings of this search
     More(SearchId),

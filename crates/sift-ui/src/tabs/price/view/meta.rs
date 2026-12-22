@@ -1,7 +1,7 @@
-//! The line above the listings: their count, the league and the order
+//! The line above the listings: their count or what is wrong with it, the
+//! league and the order
 
 use iced::{Alignment, Length, alignment::Horizontal, widget::row};
-use sift_core::price_check::Prices;
 use sift_widgets::{
     Element,
     fonts::FontRole,
@@ -9,25 +9,25 @@ use sift_widgets::{
     widget::Label,
 };
 
-use crate::tabs::price::{Message, text};
+use crate::tabs::price::{Message, card::Card, text};
 
-/// The listing count, then the league and the listings' order
-pub(super) fn meta<'a>(theme: &SiftTheme, prices: &Prices, league: &str) -> Element<'a, Message> {
+/// The status, then the league and the listings' order
+pub(super) fn meta<'a>(theme: &SiftTheme, card: &Card) -> Element<'a, Message> {
     let t = theme.tokens();
     let size = t.typography.label_size.0;
-    let count = text::count(prices)
-        .map(|count| Label::new(theme, FontRole::Value, size, count).class(TextClass::Body));
+    let status = text::status(card)
+        .map(|(status, class)| Label::new(theme, FontRole::Value, size, status).class(class));
     let order = Label::new(
         theme,
         FontRole::Body,
         size,
-        format!("{league} · Lowest price first"),
+        format!("{} · Lowest price first", card.league.0),
     )
     .class(TextClass::Dim)
     .width(Length::Fill)
     .align(Horizontal::Right)
     .wrapping();
-    row![count, order]
+    row![status, order]
         .spacing(t.space.md.0)
         .align_y(Alignment::Center)
         .into()

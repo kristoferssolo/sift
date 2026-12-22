@@ -246,10 +246,12 @@ mod tests {
 
     fn check(prices: Prices) -> PriceCheckState {
         let data = GameData::baseline(Game::Poe1).expect("embedded baseline");
+        let card = data.prepare(RING).expect("a ring");
         PriceCheckState::Active(Arc::new(PriceCheck {
             id: CheckId(1),
             league: LeagueId("Standard".to_owned()),
-            card: data.prepare(RING).expect("a ring"),
+            searched: card.query.clone(),
+            card,
             estimate: None,
             search: SearchId(1),
             prices,

@@ -26,4 +26,5 @@ sift-widgets.workspace = true
 iced = { workspace = true, features = ["x11", "wayland"] }
 
 [dev-dependencies]
+proptest.workspace = true
 sift-pricing.workspace = true

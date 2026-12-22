@@ -44,13 +44,14 @@ pub(super) fn listings<'a>(
     now: u64,
 ) -> Element<'a, Message> {
     let t = theme.tokens();
-    if let Some((text, class)) = text::notice(&card.prices, now) {
+    if let Some((text, class)) = text::notice(card, now) {
         let text = Label::new(theme, FontRole::Body, t.typography.label_size.0, text);
         return container(text.class(class).wrapping())
             .center_x(Length::Fill)
             .padding([t.space.xxl.0, t.space.md.0])
             .into();
     }
+    let stale = card.is_stale();
     let rows = card.listings().enumerate().map(|(index, listing)| {
         let open = card.open.as_ref() == Some(&listing.id);
         let class = if index % 2 == 0 {
@@ -58,7 +59,14 @@ pub(super) fn listings<'a>(
         } else {
             ContainerClass::Stripe
         };
-        let row = container(listing_row(theme, metrics, listing, open, now)).class(class);
+        let row = container(listing_row(
+            theme,
+            metrics,
+            listing,
+            Look { open, stale },
+            now,
+        ))
+        .class(class);
         if open {
             container(column![row, details(theme, listing)])
                 .id(reveal::OPEN_LISTING)
@@ -85,13 +93,22 @@ fn scrolled(viewport: Viewport, row_height: f32) -> Message {
     }
 }
 
+/// How a listing's row shows
+#[derive(Clone, Copy)]
+struct Look {
+    /// Its full item shows below
+    open: bool,
+    /// It is from another search than the controls show, so it is greyed out
+    stale: bool,
+}
+
 /// Price, seller, age and the button that asks the seller to trade; the rest
 /// of the row opens the full item
 fn listing_row<'a>(
     theme: &SiftTheme,
     metrics: Metrics,
     listing: &Listing,
-    open: bool,
+    Look { open, stale }: Look,
     now: u64,
 ) -> Element<'a, Message> {
     let t = theme.tokens();
@@ -101,10 +118,11 @@ fn listing_row<'a>(
     } else {
         icons::chevron_right()
     };
+    let tint = |class| if stale { TextClass::Disabled } else { class };
     let art = (!metrics.compact).then(|| icons::art(t.art.row_width, t.art.row_height));
     let cost = listing.price.as_ref().map_or_default(text::price);
     let cost = Label::new(theme, FontRole::Price, ty.title_size.0, cost)
-        .class(TextClass::Accent)
+        .class(tint(TextClass::Accent))
         .wrapping();
     let seller = Label::new(
         theme,
@@ -112,10 +130,10 @@ fn listing_row<'a>(
         ty.label_size.0,
         listing.seller.account.as_str(),
     )
-    .class(TextClass::Body)
+    .class(tint(TextClass::Body))
     .wrapping();
     let age = age(listing.listed.unix_seconds(), now);
-    let age = Label::new(theme, FontRole::Body, ty.caption_size.0, age).class(TextClass::Dim);
+    let age = Label::new(theme, FontRole::Body, ty.caption_size.0, age).class(tint(TextClass::Dim));
     let from: Element<'a, Message> = if metrics.compact {
         column![seller, age].width(Length::Fill).into()
     } else {

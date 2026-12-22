@@ -5,7 +5,13 @@
 //! transport, and shows the window in the regular-window host. Replies
 //! arrive after a delay, so the loading state shows first. Search, more
 //! listings and the rate limit work as with the live site; a whisper is
-//! printed instead of sent, once per click.
+//! printed instead of sent, once per click. The listings are fixtures, so a
+//! changed search finds the same ones.
+//!
+//! Click a mod to use it or leave it out, and a bound to type a new one. The
+//! wheel and the arrow keys step a bound, Tab moves on, Space switches the
+//! mod, Enter searches and Escape undoes the edit. Edits mark the listings
+//! as out of date and send nothing.
 //!
 //! ```text
 //! cargo run -p sift-app --example price_check -- poe1
