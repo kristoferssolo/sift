@@ -69,8 +69,8 @@ fn describe(query: &TradeQuery) -> String {
         )
         .unwrap();
     }
-    for line in &query.unmatched {
-        writeln!(out, "unmatched: {}", line.replace('\n', " / ")).unwrap();
+    for stat in &query.unmatched {
+        writeln!(out, "unmatched: {}", stat.text.replace('\n', " / ")).unwrap();
     }
     let body: serde_json::Value = serde_json::from_str(&query.to_body().unwrap()).unwrap();
     out.push_str(&serde_json::to_string_pretty(&body).unwrap());
