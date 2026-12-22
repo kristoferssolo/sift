@@ -1,4 +1,5 @@
-//! Trade site hosts, endpoint URLs and the requests a price check sends
+//! Trade site hosts, endpoint URLs, the requests a price check sends and
+//! links to the site itself
 //!
 //! `PoE1` trade lives at `www.pathofexile.com/api/trade`. `PoE2` trade lives
 //! at `www.pathofexile.com/api/trade2`, which answered anonymous requests on
@@ -131,7 +132,7 @@ impl TradeApi {
         }
         let body = query.to_body()?;
         let mut url = format!("{}/search/", self.base_url());
-        push_path_segment(&mut url, &league.0);
+        push_encoded(&mut url, &league.0);
         Ok(ApiRequest {
             endpoint: SEARCH,
             method: ApiMethod::Post,
@@ -167,12 +168,33 @@ impl TradeApi {
     }
 }
 
-/// Append `segment` percent-encoded as one URL path segment
+/// The trade site page that shows `query` in `league`
+///
+/// The site takes the JSON its own API takes in `?q=`, so a link needs no
+/// search request of its own.
+///
+/// # Errors
+///
+/// Returns a [`QueryError`] when the site would reject the query.
+pub fn search_page(league: &LeagueId, query: &TradeQuery) -> Result<String, QueryError> {
+    let base = match query.game {
+        Game::Poe1 => "https://www.pathofexile.com/trade/search/",
+        Game::Poe2 => "https://www.pathofexile.com/trade2/search/poe2/",
+    };
+    let body = query.to_body()?;
+    let mut url = base.to_owned();
+    push_encoded(&mut url, &league.0);
+    url.push_str("?q=");
+    push_encoded(&mut url, &body);
+    Ok(url)
+}
+
+/// Append `text` percent-encoded as one URL path segment or query value
 ///
 /// League names hold spaces and could hold `/`, `?` or `#`; only RFC 3986
 /// unreserved characters stay literal.
-fn push_path_segment(url: &mut String, segment: &str) {
-    for byte in segment.bytes() {
+fn push_encoded(url: &mut String, text: &str) {
+    for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             url.push(char::from(byte));
         } else {
@@ -185,6 +207,7 @@ fn push_path_segment(url: &mut String, segment: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::query::Toggle;
 
     fn league(name: &str) -> LeagueId {
         LeagueId(name.to_owned())
@@ -193,11 +216,47 @@ mod tests {
     #[test]
     fn league_names_are_one_encoded_path_segment() {
         let mut url = String::new();
-        push_path_segment(&mut url, "Conquerors of Wraeclast");
+        push_encoded(&mut url, "Conquerors of Wraeclast");
         assert_eq!(url, "Conquerors%20of%20Wraeclast");
         url.clear();
-        push_path_segment(&mut url, "a/b?c#d%é");
+        push_encoded(&mut url, "a/b?c#d%é");
         assert_eq!(url, "a%2Fb%3Fc%23d%25%C3%A9");
+    }
+
+    /// The path and the decoded query of a link
+    fn parts(url: &str) -> (String, String) {
+        let (path, query) = url.split_once("?q=").unwrap();
+        let mut bytes = Vec::new();
+        let mut rest = query.bytes();
+        while let Some(byte) = rest.next() {
+            if byte == b'%' {
+                let hex: String = rest.by_ref().take(2).map(char::from).collect();
+                bytes.push(u8::from_str_radix(&hex, 16).unwrap());
+            } else {
+                bytes.push(byte);
+            }
+        }
+        (path.to_owned(), String::from_utf8(bytes).unwrap())
+    }
+
+    #[test]
+    fn a_link_carries_the_query_to_its_games_site() {
+        for (game, path) in [
+            (
+                Game::Poe1,
+                "https://www.pathofexile.com/trade/search/HC%20Standard",
+            ),
+            (
+                Game::Poe2,
+                "https://www.pathofexile.com/trade2/search/poe2/HC%20Standard",
+            ),
+        ] {
+            let mut query = TradeQuery::new(game);
+            query.base_type = Some(Toggle::on("Maelström Staff & more".to_owned()));
+            let url = search_page(&LeagueId("HC Standard".to_owned()), &query).unwrap();
+            assert!(url.is_ascii());
+            assert_eq!(parts(&url), (path.to_owned(), query.to_body().unwrap()));
+        }
     }
 
     #[test]

@@ -7,12 +7,15 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use sift_item::Rarity;
 use thiserror::Error;
 
 use crate::{
     error::ResponseError,
-    response::{ListingId, check, time::ListedAt},
+    response::{
+        ListingId, check,
+        item::{ItemSummary, RawItem},
+        time::ListedAt,
+    },
 };
 
 /// One fetch's listings, in the order the request named them
@@ -45,6 +48,9 @@ pub struct Listing {
     pub listed: ListedAt,
     /// Bought at once from the seller's merchant tab, without a whisper
     pub instant_buyout: bool,
+    /// The message that asks the seller to trade in person; missing for
+    /// instant buyouts, which the API gives no message for
+    pub whisper: Option<Whisper>,
     pub item: ItemSummary,
 }
 
@@ -54,6 +60,27 @@ pub struct Price {
     /// Trade currency id, such as `chaos`, `divine` or `exalted`
     pub currency: String,
     pub kind: PriceKind,
+}
+
+/// A chat line to a seller, as the trade API words it
+///
+/// Starts with `@` and holds no control characters, so typing it into the
+/// chat can neither run a chat command nor send more than one message.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct Whisper(String);
+
+impl Whisper {
+    /// `None` when `text` is not one direct message
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        let direct = text.starts_with('@') && !text.contains(char::is_control);
+        direct.then(|| Self(text.to_owned()))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// The note prefix of a price
@@ -82,24 +109,6 @@ pub enum Presence {
     Offline,
 }
 
-/// What a listing's item is, enough to show it in a result row
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ItemSummary {
-    /// Unique or rare name; `None` for items without one
-    pub name: Option<String>,
-    /// Full type line, with magic affixes
-    pub type_line: String,
-    pub base_type: Option<String>,
-    pub rarity: Option<Rarity>,
-    pub item_level: Option<u32>,
-    pub identified: bool,
-    pub corrupted: bool,
-    pub stack_size: Option<u32>,
-    /// Icon URL on GGG's CDN
-    pub icon: Option<String>,
-    pub note: Option<String>,
-}
-
 #[derive(Deserialize)]
 struct RawFetch {
     result: Vec<Option<Value>>,
@@ -120,6 +129,7 @@ struct RawListing {
     price: Option<RawPrice>,
     account: RawAccount,
     fee: Option<Value>,
+    whisper: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -141,26 +151,6 @@ struct RawAccount {
 #[derive(Deserialize)]
 struct RawOnline {
     status: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawItem {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    type_line: String,
-    base_type: Option<String>,
-    rarity: Option<String>,
-    frame_type: Option<u32>,
-    ilvl: Option<u32>,
-    #[serde(default)]
-    identified: bool,
-    #[serde(default)]
-    corrupted: bool,
-    stack_size: Option<u32>,
-    icon: Option<String>,
-    note: Option<String>,
 }
 
 impl FetchResult {
@@ -228,62 +218,17 @@ impl Listing {
                 presence,
             },
             listed,
+            whisper: listing.whisper.as_deref().and_then(Whisper::new),
             instant_buyout: listing.fee.is_some_and(|fee| !fee.is_null()),
             item: ItemSummary::from(raw.item),
         }))
     }
 }
 
-impl From<RawItem> for ItemSummary {
-    fn from(raw: RawItem) -> Self {
-        let rarity = match (raw.rarity, raw.frame_type) {
-            (Some(rarity), _) => Some(named_rarity(rarity)),
-            (None, Some(frame)) => frame_rarity(frame),
-            (None, None) => None,
-        };
-        Self {
-            name: Some(raw.name).filter(|name| !name.is_empty()),
-            type_line: raw.type_line,
-            base_type: raw.base_type,
-            rarity,
-            item_level: raw.ilvl,
-            identified: raw.identified,
-            corrupted: raw.corrupted,
-            stack_size: raw.stack_size,
-            icon: raw.icon,
-            note: raw.note,
-        }
-    }
-}
-
-/// `PoE2` items name their rarity
-fn named_rarity(rarity: String) -> Rarity {
-    match rarity.as_str() {
-        "Normal" => Rarity::Normal,
-        "Magic" => Rarity::Magic,
-        "Rare" => Rarity::Rare,
-        "Unique" => Rarity::Unique,
-        _ => Rarity::Other(rarity),
-    }
-}
-
-/// `PoE1` items give a frame type only
-const fn frame_rarity(frame: u32) -> Option<Rarity> {
-    Some(match frame {
-        0 => Rarity::Normal,
-        1 | 12 => Rarity::Magic,
-        2 | 13 => Rarity::Rare,
-        3 | 9 | 14 => Rarity::Unique,
-        4 => Rarity::Gem,
-        5 => Rarity::Currency,
-        6 => Rarity::DivinationCard,
-        7 => Rarity::Quest,
-        _ => return None,
-    })
-}
-
 #[cfg(test)]
 mod tests {
+    use sift_item::Rarity;
+
     use super::*;
 
     const ENTRY: &str = r#"{"id":"a1","listing":{"indexed":"2026-12-20T10:00:00Z",
@@ -326,5 +271,25 @@ mod tests {
             FetchResult::parse(200, b"[]"),
             Err(ResponseError::Json(_))
         ));
+    }
+
+    #[test]
+    fn only_one_direct_message_is_a_whisper() {
+        for (text, valid) in [
+            ("@Someone Hi, I would like to buy your ring", true),
+            ("/kick Someone", false),
+            ("@Someone Hi\n/kick Someone", false),
+            ("", false),
+        ] {
+            assert_eq!(Whisper::new(text).is_some(), valid, "{text:?}");
+        }
+        let entry = ENTRY.replace(r#""indexed""#, r#""whisper":"@Someone Hi","indexed""#);
+        let body = format!(r#"{{"result":[{entry},{ENTRY}]}}"#);
+        let listings = FetchResult::parse(200, body.as_bytes()).unwrap().listings;
+        let whispers: Vec<_> = listings
+            .iter()
+            .map(|listing| listing.whisper.as_ref().map(Whisper::as_str))
+            .collect();
+        assert_eq!(whispers, [Some("@Someone Hi"), None]);
     }
 }

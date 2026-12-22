@@ -215,4 +215,53 @@ impl TradeQuery {
             unmatched: Vec::new(),
         }
     }
+
+    /// Whether the search still finds items of this kind without its base
+    /// type: by name, category or map tier
+    #[must_use]
+    pub fn base_is_optional(&self) -> bool {
+        let narrows = |filter: &Toggle<ItemFilter>| {
+            matches!(
+                filter.value,
+                ItemFilter::Category(_) | ItemFilter::MapTier(_)
+            )
+        };
+        self.base_type.is_some() && (self.name.is_some() || self.filters.iter().any(narrows))
+    }
+
+    /// Search for the base type, or for any base of the item's category
+    pub fn set_base_enabled(&mut self, enabled: bool) {
+        let Some(base) = &mut self.base_type else {
+            return;
+        };
+        base.enabled = enabled;
+        // The category stands in for a base the search leaves open
+        for filter in &mut self.filters {
+            if let ItemFilter::Category(_) = filter.value {
+                filter.enabled = !enabled;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_category_stands_in_for_an_open_base() {
+        let mut query = TradeQuery::new(Game::Poe1);
+        query.base_type = Some(Toggle::on("Vaal Regalia".to_owned()));
+        assert!(!query.base_is_optional(), "nothing else names the item");
+        query.filters = vec![
+            Toggle::off(ItemFilter::Category("armour.chest")),
+            Toggle::on(ItemFilter::Corrupted(false)),
+        ];
+        assert!(query.base_is_optional());
+        query.set_base_enabled(false);
+        assert!(query.base_type.as_ref().is_some_and(|base| !base.enabled));
+        assert!(query.filters.iter().all(|filter| filter.enabled));
+        query.set_base_enabled(true);
+        assert!(!query.filters[0].enabled);
+    }
 }

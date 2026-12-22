@@ -2,8 +2,8 @@
 //!
 //! This crate is pure and synchronous: it never touches the network or a
 //! runtime. It builds trade searches from parsed items ([`TradeQuery`]),
-//! turns them into requests for one game's trade API ([`TradeApi`]) and
-//! parses the responses ([`SearchResult`], [`FetchResult`]). Its rate
+//! turns them into requests for one game's trade API ([`TradeApi`]) or a
+//! link to the trade site ([`search_page`]) and parses the responses ([`SearchResult`], [`FetchResult`]). Its rate
 //! limiter follows
 //! [ADR 0008](https://github.com/kristoferssolo/sift/blob/main/docs/adr/0008-trade-and-external-services.md):
 //! state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped
@@ -54,8 +54,9 @@ pub use crate::{
         Tolerance, TradeQuery, UnmatchedStat,
     },
     response::{
-        ApiErrorCode, FetchResult, ItemSummary, ListedAt, Listing, ListingError, ListingId,
-        Presence, Price, PriceKind, QueryId, SearchResult, Seller, check,
+        ApiErrorCode, FetchResult, ItemDetails, ItemSummary, ListedAt, ListedMod, Listing,
+        ListingError, ListingId, Presence, Price, PriceKind, QueryId, SearchResult, Seller,
+        Whisper, check,
     },
-    site::{ApiMethod, ApiRequest, FETCH, FETCH_LIMIT, SEARCH, TradeApi, TradeHost},
+    site::{ApiMethod, ApiRequest, FETCH, FETCH_LIMIT, SEARCH, TradeApi, TradeHost, search_page},
 };
