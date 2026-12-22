@@ -48,13 +48,8 @@ pub(super) fn listings<'a>(theme: &SiftTheme, prices: &Prices) -> Element<'a, Ca
     let rows = f32::from(u8::try_from(LISTING_ROWS).unwrap_or(u8::MAX));
     container(content)
         .width(Length::Fill)
-        .height(row_height(theme) * rows)
+        .height(t.listing.row_height.0 * rows)
         .into()
-}
-
-fn row_height(theme: &SiftTheme) -> f32 {
-    let t = theme.tokens();
-    t.listing.row_height.0 + t.space.md.0
 }
 
 /// Price, item level and age, 40%, 30% and 30% wide
@@ -67,7 +62,7 @@ fn listing_row<'a>(theme: &SiftTheme, listing: ListingRow) -> Element<'a, CardMe
     let level = Label::new(theme, FontRole::Numeric, ty.label_size.0, listing.level);
     let age = Label::new(theme, FontRole::Body, ty.label_size.0, listing.age).class(TextClass::Dim);
     row![cell(price, 4), cell(level, 3), cell(age, 3)]
-        .height(row_height(theme))
+        .height(t.listing.row_height.0)
         .align_y(Alignment::Center)
         .padding([0.0, t.space.md.0])
         .into()
