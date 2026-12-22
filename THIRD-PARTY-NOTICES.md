@@ -84,7 +84,7 @@ Grinding Gear Games trade filters.
 | --- | --- | --- |
 | Source Sans 3 Regular and Bold, 3.052R | Copyright 2010-2022 Adobe (http://www.adobe.com/), with Reserved Font Name "Source". Source is a trademark of Adobe in the United States and/or other countries. | `assets/fonts/source-sans-3/` |
 
-The List design mock, [`docs/design/mocks/core-loop-list/index.html`](docs/design/mocks/core-loop-list/index.html), embeds the same two faces unmodified as WOFF data under the same licence. The copyright line and full licence text are in the mock's stylesheet.
+The tabbed design mock, [`docs/design/mocks/tabbed/index.html`](docs/design/mocks/tabbed/index.html), embeds the same two faces unmodified as WOFF data under the same licence. The copyright line and full licence text are in the mock's stylesheet.
 
 ## Stat data
 

@@ -1,6 +1,6 @@
 # 0011. Design system, tokens and assets
 
-- Status: Accepted, amended 2026-12-21 (List direction replaces Reliquary)
+- Status: Accepted, amended 2026-12-21 (List direction replaces Reliquary) and 2026-12-22 (tabbed layout replaces List)
 - Date: 2026-12-21
 - Deciders: coordinator, user (visual selection)
 
@@ -28,7 +28,7 @@ The UI should feel like a native extension of Path of Exile with original artwor
 
 ## Amendment: List replaces Reliquary (2026-12-21)
 
-D1 selected Reliquary, an ornamental direction with gilt frames, Marcellus SC and EB Garamond, and D2 and D3 built tokens and widgets for it. The user then rejected it, along with every earlier core-loop layout, and selected **List** as both the visual direction and the core-loop layout ([mock](../design/mocks/core-loop-list/index.html), [design record](../design/README.md)).
+D1 selected Reliquary, an ornamental direction with gilt frames, Marcellus SC and EB Garamond, and D2 and D3 built tokens and widgets for it. The user then rejected it, along with every earlier core-loop layout, and selected **List** as both the visual direction and the core-loop layout ([mock](https://github.com/kristoferssolo/sift/blob/10f3f926f3708b98d4251feb062e6e270f9d4ed3/docs/design/mocks/core-loop-list/index.html), [design record](../design/README.md)).
 
 Decision:
 
@@ -43,6 +43,22 @@ Consequences:
 - The 9-slice frame, glow and atlas ornament from D3 is no longer part of the default look. Primitives the List look does not use are removed or made optional.
 - The bundled fonts change: Source Sans 3 replaces Marcellus SC and EB Garamond, with the licence files and third-party notices updated.
 - D6 carries out these changes; until it lands, the code still renders Reliquary.
+
+## Amendment: tabbed layout replaces List (2026-12-22)
+
+The user wants Sift to be a native tool that looks and works like Scalpel, within the limits of [ADR 0002](0002-clean-room-licensing.md). They chose the tabbed mock's variant "A · Close" ([mock](../design/mocks/tabbed/index.html), [design record](../design/README.md)) as the layout and colour reference in place of List.
+
+Decision:
+
+- Sift is one compact window with a tab bar: price check, filter editor, economy audit, regex, history and settings. Unfinished tabs are clearly marked.
+- The panel is near-black with a warm accent: a neutral grey and orange in PoE1, a blue-black and paler amber in PoE2. The accent marks the open tab, the main action, included mod values and prices.
+- List's inline mod rows, min and max fields and Source Sans 3 carry over, as does its lack of ornament. PoE1 and PoE2 still differ only in tokens.
+- Where this amendment conflicts with the sections above, this amendment applies.
+
+Consequences:
+
+- `tokens.toml` takes its values from the mock for both games. The token names, codegen, freshness check and WCAG AA contrast tests stay, and the contrast tests also cover the pressed Show and Hide buttons.
+- D7 changes the tokens and leaves the widget classes alone. U1 builds the price card, U3 the tabbed window and the remaining price check controls, and B1 the filter editor tab.
 
 ## Alternatives considered
 
