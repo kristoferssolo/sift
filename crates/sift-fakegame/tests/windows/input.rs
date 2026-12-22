@@ -8,10 +8,11 @@ use sift_platform_api::{
 };
 use sift_platform_windows::WindowsBackend;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, VK_CONTROL, VK_F11, VK_MENU, VK_SHIFT,
+    GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, VK_CONTROL, VK_F11, VK_MENU, VK_RETURN,
+    VK_SHIFT,
 };
 
-use crate::{FakeGame, Recorder, focus, send, serial, wait_until};
+use crate::{FakeGame, Recorder, focus, send, serial, tap, wait_until};
 
 /// Starts tracking and waits until the fake game is attached and focused
 fn focused_game(args: &[&str]) -> (WindowsBackend, std::sync::Arc<Recorder>, FakeGame) {
@@ -189,6 +190,63 @@ fn hotkeys_fire_only_while_the_game_is_focused() {
         sink.wait(Duration::from_millis(500), &mut hotkey).is_none(),
         "a hotkey fired while another application had focus"
     );
+}
+
+/// The test hotkey on a key without modifiers
+const fn plain(key: Key) -> HotkeyBinding {
+    HotkeyBinding {
+        id: HotkeyId(7),
+        chord: Chord {
+            modifiers: Modifiers::NONE,
+            key,
+        },
+    }
+}
+
+#[test]
+fn chat_reaches_the_game_while_enter_is_a_hotkey() {
+    let _serial = serial();
+    let (mut backend, sink, game) = focused_game(&[]);
+    backend.bind(&[plain(Key::Enter)]).unwrap();
+    tap(VK_RETURN);
+    let press = sink.expect("hotkey press", hotkey);
+
+    sink.clear();
+    backend
+        .inject(Injection::ChatText("/hideout".into()), KeyPress::new(press))
+        .unwrap();
+    assert_eq!(game.line(), "chat /hideout");
+    assert!(
+        sink.wait(Duration::from_millis(300), &mut hotkey).is_none(),
+        "injected input fired a hotkey"
+    );
+    tap(VK_RETURN);
+    sink.expect("a press after the injection", hotkey);
+}
+
+#[test]
+fn a_hotkey_held_through_an_injection_fires_once() {
+    let _serial = serial();
+    let (mut backend, sink, game) = focused_game(&[]);
+    backend.bind(&[plain(Key::Function(11))]).unwrap();
+    send(&[(VK_F11, true)]);
+    let press = sink.expect("hotkey press", hotkey);
+
+    sink.clear();
+    backend
+        .inject(Injection::CopyItem, KeyPress::new(press))
+        .unwrap();
+    assert_eq!(game.line(), "copy basic");
+    wait_until("the injected Ctrl is up", || !key_down(VK_CONTROL));
+    // What the keyboard sends while the key stays down
+    send(&[(VK_F11, true), (VK_F11, true), (VK_F11, true)]);
+    assert!(
+        sink.wait(Duration::from_millis(300), &mut hotkey).is_none(),
+        "auto-repeat counted as a new press"
+    );
+    send(&[(VK_F11, false)]);
+    tap(VK_F11);
+    sink.expect("a new press", hotkey);
 }
 
 #[test]

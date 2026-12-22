@@ -48,6 +48,9 @@ const WM_COMMAND_READY: u32 = WM_APP + 1;
 /// Stops the thread
 const WM_STOP: u32 = WM_APP + 2;
 
+/// Pause between the last injected stroke and restoring its hotkeys
+const REARM_DELAY: Duration = Duration::from_millis(10);
+
 /// How long `bind` waits for the input thread
 const BIND_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -403,7 +406,8 @@ impl InputState {
             .last
             .filter(|(last, _)| *last == sequence)
             .map(|(_, chord)| chord);
-        // Bindings on the injected chord would swallow the keystroke
+        // Bindings on the injected chord would swallow the keystroke and
+        // report it as a press
         let suspended: Vec<usize> = (0..self.bindings.len())
             .filter(|index| {
                 self.bindings
@@ -422,7 +426,9 @@ impl InputState {
         let _ = self
             .executor
             .run(&plan(injection, trigger, &held()), &mut keyboard);
-        if self.scope {
+        if self.scope && !suspended.is_empty() {
+            // `SendInput` returns before Windows matches hotkeys
+            thread::sleep(REARM_DELAY);
             for index in suspended {
                 self.register(index);
             }
@@ -430,7 +436,8 @@ impl InputState {
     }
 }
 
-/// Whether `injection` types `chord`, the copy shortcut with or without Alt
+/// Whether `injection` types `chord`: the copy shortcut with or without Alt,
+/// or the Enter that opens and sends chat
 fn injects(injection: &Injection, chord: Chord) -> bool {
     use sift_platform_api::{Key, Modifiers};
     let copy = Key::Character('c');
@@ -439,6 +446,6 @@ fn injects(injection: &Injection, chord: Chord) -> bool {
         Injection::CopyItemAdvanced => {
             chord.key == copy && chord.modifiers == (Modifiers::CTRL | Modifiers::ALT)
         }
-        Injection::ChatText(_) => false,
+        Injection::ChatText(_) => chord.key == Key::Enter && chord.modifiers == Modifiers::NONE,
     }
 }

@@ -1,6 +1,6 @@
 //! The Win32 window of the fake game
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     io::{self, Write as _},
     ptr, thread,
     time::Duration,
@@ -15,11 +15,12 @@ use windows_sys::Win32::{
         Ole::CF_UNICODETEXT,
     },
     UI::{
-        Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU},
+        Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_RETURN},
         WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, KillTimer, MSG,
             PostQuitMessage, RegisterClassExW, SW_SHOW, SetTimer, ShowWindow, TranslateMessage,
-            WM_DESTROY, WM_KEYDOWN, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+            WM_CHAR, WM_DESTROY, WM_KEYDOWN, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW,
+            WS_OVERLAPPEDWINDOW,
         },
     },
 };
@@ -33,6 +34,8 @@ thread_local! {
     static LATENCY_MS: Cell<u32> = const { Cell::new(0) };
     /// Whether the pending copy is advanced
     static PENDING: Cell<Option<bool>> = const { Cell::new(None) };
+    /// The line typed so far while chat is open
+    static CHAT: RefCell<Option<Vec<u16>>> = const { RefCell::new(None) };
 }
 
 /// Opens the window and pumps messages until it closes
@@ -111,6 +114,14 @@ unsafe extern "system" fn window_proc(
             }
             0
         }
+        WM_KEYDOWN if wparam == usize::from(VK_RETURN) => {
+            toggle_chat();
+            0
+        }
+        WM_CHAR => {
+            type_into_chat(wparam);
+            0
+        }
         WM_TIMER if wparam == COPY_TIMER => {
             // SAFETY: the timer set above
             unsafe { KillTimer(window, COPY_TIMER) };
@@ -125,6 +136,23 @@ unsafe extern "system" fn window_proc(
         // SAFETY: default handling for this window's message
         _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
+}
+
+/// Opens chat, or sends the typed line and closes it
+fn toggle_chat() {
+    match CHAT.take() {
+        Some(line) => say(&format!("chat {}", String::from_utf16_lossy(&line))),
+        None => CHAT.set(Some(Vec::new())),
+    }
+}
+
+/// Adds a printable character while chat is open
+fn type_into_chat(character: WPARAM) {
+    CHAT.with_borrow_mut(|line| {
+        if let (Some(line), Ok(unit @ 0x20..)) = (line, u16::try_from(character)) {
+            line.push(unit);
+        }
+    });
 }
 
 fn held(key: u16) -> bool {
