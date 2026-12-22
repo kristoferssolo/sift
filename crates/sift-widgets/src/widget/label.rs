@@ -54,6 +54,7 @@ pub struct Label {
     shadow: Option<TextShadow>,
     width: Length,
     align: Horizontal,
+    wraps: bool,
 }
 
 impl Label {
@@ -72,6 +73,7 @@ impl Label {
             shadow: None,
             width: Length::Shrink,
             align: Horizontal::Left,
+            wraps: false,
         }
     }
 
@@ -137,6 +139,14 @@ impl Label {
         self
     }
 
+    /// Breaks text wider than the available width into lines instead of
+    /// clipping it
+    #[must_use]
+    pub const fn wrapping(mut self) -> Self {
+        self.wraps = true;
+        self
+    }
+
     /// Horizontal placement of the text when the label is wider than it
     #[must_use]
     pub const fn align(mut self, align: Horizontal) -> Self {
@@ -148,14 +158,26 @@ impl Label {
 /// The shaped buffer and its measured size
 struct State {
     key: Option<Key>,
+    /// The width the lines break at; `None` keeps the text on one line
+    wrap: Option<f32>,
     buffer: Arc<Buffer>,
     size: Size,
 }
 
 impl State {
-    /// Shapes `key` unless the buffer already holds it
-    fn shape(&mut self, key: &Key) {
-        if self.key.as_ref() == Some(key) {
+    fn empty() -> Self {
+        Self {
+            key: None,
+            wrap: None,
+            buffer: Arc::new(Buffer::new_empty(Metrics::new(1.0, 1.0))),
+            size: Size::ZERO,
+        }
+    }
+
+    /// Shapes `key`, breaking lines at `wrap`, unless the buffer already
+    /// holds it
+    fn shape(&mut self, key: &Key, wrap: Option<f32>) {
+        if self.key.as_ref() == Some(key) && self.wrap == wrap {
             return;
         }
         let Ok(mut system) = font_system().write() else {
@@ -164,7 +186,7 @@ impl State {
         let raw = system.raw();
         let line_height = key.size * key.line_height;
         let mut buffer = Buffer::new(raw, Metrics::new(key.size, line_height));
-        buffer.set_size(raw, None, None);
+        buffer.set_size(raw, wrap, None);
         let mut features = FontFeatures::new();
         if key.small_caps {
             features.enable(FeatureTag::SMALL_CAPS);
@@ -189,6 +211,7 @@ impl State {
         self.size = Size::new((width - trailing).max(0.0), height.max(line_height));
         self.buffer = Arc::new(buffer);
         self.key = Some(key.clone());
+        self.wrap = wrap;
     }
 }
 
@@ -222,11 +245,7 @@ impl<Message> Widget<Message, SiftTheme, Renderer> for Label {
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State {
-            key: None,
-            buffer: Arc::new(Buffer::new_empty(Metrics::new(1.0, 1.0))),
-            size: Size::ZERO,
-        })
+        tree::State::new(State::empty())
     }
 
     fn size(&self) -> Size<Length> {
@@ -240,7 +259,9 @@ impl<Message> Widget<Message, SiftTheme, Renderer> for Label {
         limits: &layout::Limits,
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<State>();
-        state.shape(&self.key);
+        let available = limits.max().width;
+        let wrap = (self.wraps && available.is_finite()).then_some(available);
+        state.shape(&self.key, wrap);
         layout::Node::new(limits.resolve(self.width, Length::Shrink, state.size))
     }
 
@@ -297,12 +318,8 @@ mod tests {
 
     fn shaped(label: &Label) -> State {
         crate::fonts::load();
-        let mut state = State {
-            key: None,
-            buffer: Arc::new(Buffer::new_empty(Metrics::new(1.0, 1.0))),
-            size: Size::ZERO,
-        };
-        state.shape(&label.key);
+        let mut state = State::empty();
+        state.shape(&label.key, None);
         state
     }
 
@@ -349,8 +366,23 @@ mod tests {
         let label = Label::display(&theme, "Gale Tread");
         let mut state = shaped(&label);
         let buffer = Arc::clone(&state.buffer);
-        state.shape(&label.key);
+        state.shape(&label.key, None);
         assert!(Arc::ptr_eq(&buffer, &state.buffer));
+    }
+
+    #[test]
+    fn wrapped_text_keeps_every_word_within_the_width() {
+        let theme = SiftTheme::new(Game::Poe1);
+        let text = "Rate limited, retry in 60 s";
+        let label = Label::new(&theme, FontRole::Body, 14.0, text);
+        let mut state = shaped(&label);
+        let line = state.size;
+        let width = line.width * 0.6;
+        state.shape(&label.key, Some(width));
+        assert!(state.size.width <= width);
+        assert!(line.height.mul_add(-2.0, state.size.height).abs() < 0.01);
+        state.shape(&label.key, Some(line.width * 2.0));
+        assert_eq!(state.size, line, "text that fits keeps its size");
     }
 
     #[test]
