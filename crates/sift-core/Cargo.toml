@@ -21,6 +21,7 @@ sift-store.workspace = true
 sift-trade.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tracing.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

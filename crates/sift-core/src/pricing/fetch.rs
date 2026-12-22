@@ -283,16 +283,24 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             match error {
                 // GGG counts 4xx as invalid requests: never repeat one unasked
                 PricingError::Status { completion, .. } if !completion.allows_automatic_retry() => {
+                    tracing::warn!(key, %error, "pricing source rejected the request; held until retried");
                     self.keys.hold(key);
                 }
                 // Waiting never passes a challenge; the user must
-                PricingError::RateLimited(Denied::Challenged) => self.keys.hold(key),
+                PricingError::RateLimited(Denied::Challenged) => {
+                    tracing::warn!(
+                        key,
+                        "pricing source asks for a browser challenge; held until retried"
+                    );
+                    self.keys.hold(key);
+                }
                 // Try again once the limiter opens, not before
                 PricingError::RateLimited(Denied::Wait { until: opens, .. }) => {
                     until = until.max(unix_at(now, *opens));
                 }
                 _ => {}
             }
+            tracing::debug!(key, %error, retry_at = until, "pricing refresh failed");
             self.keys.cool(key, until, now);
         }
         result

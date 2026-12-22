@@ -134,6 +134,7 @@ async fn run<T: HttpTransport + 'static, W: WallClock>(
             continue;
         }
         let wake = due.map(|due| due.max(service.fetcher.now().saturating_add(MIN_PAUSE)));
+        tracing::debug!(wake, "pricing refresh cycle done");
         let sleep = async {
             match wake {
                 Some(at) => service.fetcher.clock().sleep_until(at).await,
