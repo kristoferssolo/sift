@@ -23,6 +23,7 @@ sha2 = "0.11"
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 zstd = { version = "0.14", default-features = false }
 sift-platform-api = { path = "crates/sift-platform-api" }
+sift-platform = { path = "crates/sift-platform" }
 sift-game = { path = "crates/sift-game" }
 sift-core = { path = "crates/sift-core" }
 sift-theme = { path = "crates/sift-theme" }

@@ -17,6 +17,7 @@ perf-probe = []
 [dependencies]
 iced.workspace = true
 sift-core.workspace = true
+sift-platform.workspace = true
 sift-platform-api.workspace = true
 sift-shell.workspace = true
 sift-ui.workspace = true
