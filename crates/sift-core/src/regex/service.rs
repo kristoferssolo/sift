@@ -191,6 +191,8 @@ impl RegexService {
             .ok();
         self.state.send_modify(|state| {
             let saved = saved.or_else(|| state.presets(game)?.saved.clone());
+            // A view may not have seen how its change ended yet
+            let last = last.or_else(|| state.presets(game)?.last);
             state.set_presets(game, Presets { saved, last });
         });
     }
