@@ -26,6 +26,18 @@ under Test fixtures below.
 | `crates/sift-platform/src/focus_arbiter.rs` | `FocusArbiter` |
 | `crates/sift-platform/src/coords/x11.rs` | `x11BoundsToLogical` |
 
+The Windows game window tracker is ported from `src/lib/windows.c` of
+[SnosMe/electron-overlay-window](https://github.com/SnosMe/electron-overlay-window),
+read at commit `0c5fdd4cbb6b17dadeecbc7405b6b97a95b92ae2`. Same license and
+copyright line as above. The port keeps the foreground false-positive check,
+the hung-window filter, the per-thread move, destroy and name-change hooks
+and the fallback timer, restructured as a sans-IO state machine.
+
+| Sift path | Derived from |
+| --- | --- |
+| `crates/sift-platform-windows/src/tracker/mod.rs` | WinEvent hook handlers and window checks in `windows.c` |
+| `crates/sift-platform-windows/src/native/tracker.rs` | Hook installation and the message loop in `windows.c` |
+
 ## Test fixtures
 
 ### Exiled Exchange 2

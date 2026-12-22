@@ -66,7 +66,12 @@ external = ["iced"]
 
 [sift-platform]
 layer = 5
+peers = ["sift-platform-windows"]
 external = ["divan", "gungraun", "proptest", "thiserror"]
+
+[sift-platform-windows]
+layer = 5
+external = ["windows-sys"]
 
 [sift-shell]
 layer = 6

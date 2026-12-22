@@ -3848,6 +3848,7 @@ dependencies = [
  "proptest",
  "sift-game",
  "sift-platform-api",
+ "sift-platform-windows",
  "thiserror 2.0.21",
 ]
 
@@ -3858,6 +3859,14 @@ dependencies = [
  "divan",
  "gungraun",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sift-platform-windows"
+version = "0.1.0"
+dependencies = [
+ "sift-platform-api",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
