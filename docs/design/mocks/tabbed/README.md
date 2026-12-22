@@ -8,7 +8,7 @@ One compact window, at most 560 px wide, with the Sift logo, a game selector, a 
 
 - **Price check:** the item with its filter verdict and price estimate; chips for links or sockets, quality, item level and base type; the item's mods inline with checkboxes and editable min and max bounds; Search and Open in Trade; and scrolling listings that expand to the full item, each with a Whisper or Hideout button.
 - **Filter editor:** the matching rule's tier, Show or Hide, conditions and base types, a label preview with font size and colours, and effects.
-- **Economy audit, Regex, History and Settings:** tabs only; their content reads "Not mocked yet".
+- **Economy audit, Regex, History and Settings:** tabs only; their content reads "Not mocked yet". They are mocked separately in [`tabs/`](../tabs/README.md).
 
 The game selector switches between a PoE1 and a PoE2 body armour. The window narrows to phone width.
 

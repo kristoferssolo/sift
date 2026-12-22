@@ -22,8 +22,8 @@ Status legend: `done`, `review` (PR open), `active` (thread running), `ready` (d
 | M0 Foundation | Workspace, CI, supply chain, Linux test container, visual direction chosen | F1, F2, F3 merged; D1 selected |
 | M1 Building blocks | Domain crates, platform contracts, shell seam, design system foundation, storage, diagnostics, benchmarks, all on macOS | A1 to A9, P1, P2, D2, D3, S1, Q1 to Q3, I1 merged |
 | M2 Overlays | X11, Wayland and Windows overlay backends behind the shared shell | P3 to P6 merged; G1 passed on Linux |
-| M3 Core loop | Hotkey to priced item card with filter verdict on PoE1 and PoE2, in a tabbed window with a filter editor | U1, U2, U3, B1, I2 merged; G2 passed on Linux |
-| M4 Parity and depth | Settings, trade login, regex, audit, client log, plugins, packaging | Per backlog item |
+| M3 Core loop | Hotkey to priced item card with filter verdict on PoE1 and PoE2, in a tabbed window with filter editor, economy audit, regex, history and settings tabs | U1 to U5, B1, B3, B6, I2 merged; G2 passed on Linux |
+| M4 Parity and depth | Trade login, regex engine, client log, plugins, packaging | Per backlog item |
 
 Repository visibility: the user chose to make the repository public after M0's workspace scaffold and CI land. The coordinator confirms with the user before the switch.
 
@@ -81,10 +81,15 @@ Repository visibility: the user chose to make the repository public after M0's w
 | D4 | Core loop mocks | D1, D2, A2 | macOS | done | [#33](https://github.com/kristoferssolo/sift/pull/33) | Done: the user selected List as the core-loop layout ([mock](https://github.com/kristoferssolo/sift/blob/10f3f926f3708b98d4251feb062e6e270f9d4ed3/docs/design/mocks/core-loop-list/index.html)): a small filter verdict, mods inline with checkboxes and editable min and max bounds, then four listings with price, item level and age. Acceptance: distinct static mocks of the price card with filter verdict and the mod filter panel, using real parsed items for both games; user selects one |
 | D6 | Adopt the List direction | D4 | macOS | done | [#37](https://github.com/kristoferssolo/sift/pull/37) | `tokens.toml` values taken from the List mock's token sheet for both games, with codegen and the freshness check updated; Source Sans 3 bundled under OFL in place of Marcellus SC and EB Garamond, with `assets/fonts`, `THIRD-PARTY-NOTICES.md` and `docs/DATA-SOURCES.md` updated; ornament primitives the List look does not use removed or made optional, and the gallery updated; WCAG AA contrast tests kept |
 | D7 | Tabbed layout | D6 | macOS | done | [#42](https://github.com/kristoferssolo/sift/pull/42) | The user-selected tabbed [mock](design/mocks/tabbed/index.html) committed as the layout and colour reference in place of List; `tokens.toml` values taken from it for both games, with codegen, the freshness check and the WCAG AA contrast tests kept; ADR 0011 and the design record amended |
+| D8 | Tab mocks | D7 | macOS | done | [#45](https://github.com/kristoferssolo/sift/pull/45) | The user-approved [mocks](design/mocks/tabs/README.md) for the economy audit, regex, history and settings tabs committed, each a self-contained page for both games that meets WCAG AA text contrast |
 | U1 | Price check overlay UI | D3, D4, D6, A5, A6, A7 | macOS, then all | done | [#41](https://github.com/kristoferssolo/sift/pull/41) | Chosen mock ([tabbed](design/mocks/tabbed/index.html)) implemented in `sift-ui`; item card renders immediately; prices stream in; filter verdict shown; no focus loss |
 | U2 | Mod filter controls | U1 | macOS, then all | planned | | Toggle mods, edit roll ranges, re-query with live result counts, keyboard navigation |
 | U3 | Tabbed window and price check controls | U1, D7 | macOS, then all | planned | | The [mock](design/mocks/tabbed/index.html)'s tab bar with unfinished tabs clearly marked; chips for links or sockets, quality, item level and base type; Search and Open in Trade; scrolling listings that expand to the full item; whisper and hideout buttons that each send one action per click |
 | B1 | Filter editor | A9, U3 | macOS, then all | planned | | The filter editor tab of the [mock](design/mocks/tabbed/index.html) on A9's edit operations: tier, Show or Hide, base types, label colours, font size and effects, with a live label preview; persisted undo journal, backups and concurrent edit detection |
+| B6 | Economy audit | A6, A8, A9, U3 | macOS, then all | planned | | The [mock](design/mocks/tabs/audit/index.html): retier filter blocks by current prices, grouped into raises and lowers; only raises start ticked, since lowering can hide items; the count and Apply button follow the selection; undo |
+| U4 | Regex tab | B5, U3 | macOS, then all | planned | | The [mock](design/mocks/tabs/regex/index.html) on B5's engine: Want and Avoid per mod in the Show and Hide colours with labels, mod search, the search string with its length limit, copy, and saved presets |
+| U5 | History tab | U3, S1 | macOS, then all | planned | | The [mock](design/mocks/tabs/history/index.html): recent price checks kept locally, searchable, and reopened in the price check tab |
+| B3 | Settings, profiles and layout | S1, U3 | macOS, then all | planned | | The [mock](design/mocks/tabs/settings/index.html) on S1's store: profiles and per-game settings that save immediately; hotkeys; overlay size; the overlay placed by dragging, with offscreen recovery |
 | I2 | Core loop integration | U1, I1, A8, G1, P5, P6, S1 | all backends | planned | | Hotkey to priced card end to end on X11, Wayland and Windows backends, Windows on the host strategy chosen in P6; limiter penalties persist across restarts; latency spans recorded against [ADR 0013](adr/0013-performance-budgets.md) budgets |
 | G2 | Gate 2: live core loop | I2, U2 | ghost seat (user) | planned | | User confirms copy, parse, filter verdict, price check and refiltering over live PoE1 and PoE2. Windows portion pending hardware |
 
@@ -93,10 +98,8 @@ Repository visibility: the user chose to make the repository public after M0's w
 | ID | Task | Deps | Notes |
 | --- | --- | --- | --- |
 | B2 | Online filter sync | B1 | FilterBlade filters with intent-based replay of local edits |
-| B3 | Settings, profiles and layout | G2 | Settings and profile screens on S1's store; per-game settings; draggable panels; offscreen recovery; approved mocks |
 | B4 | Trade login | A4 | Optional logged-in session as Scalpel offers; webview login window or pasted id; OS keyring |
 | B5 | Regex generator | A1 | Sift's own generator for stash, maps and waystones |
-| B6 | Economy audit | A6, A7 | Retier filter blocks by current prices |
 | B7 | Client log | F1 | `sift-clientlog`: zones, level-ups, whispers; Steam and Proton path discovery |
 | B8 | Chat macros | I1 | One action per key press |
 | B9 | Cheat sheets | U1 | Prefabs and user images |
@@ -114,7 +117,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 
 | Now on macOS | Needs Linux (ghost containers or seat) | Needs Windows |
 | --- | --- | --- |
-| F1, F2 (CI), D1 to D7, P1, P2, S1, Q1 to Q3, I1, A1 to A9, U1 to U3, B1, most of M4 | F3, P3, P4, G1, G2, Linux idle measurements | P5 integration tests (CI runners), Windows live gate (hardware, pending) |
+| F1, F2 (CI), D1 to D8, P1, P2, S1, Q1 to Q3, I1, A1 to A9, U1 to U5, B1, B3, B6, most of M4 | F3, P3, P4, G1, G2, Linux idle measurements | P5 integration tests (CI runners), Windows live gate (hardware, pending) |
 
 ## Proofs of concept
 
@@ -195,3 +198,4 @@ Repository visibility: the user chose to make the repository public after M0's w
 - 2026-12-21: Implementation moves to Opus 5.5 at high effort, reviews stay on Sol and Gemini Neon is limited to short prose. Feature threads are top-level, live in one T3 group and squash-merge their own PRs. D5 assets landed in #6; the window icon remains. Thread ledger refreshed from PR states.
 - 2026-12-21: The user rejected Reliquary and selected the List direction as both the visual direction and the core-loop layout: D1 redone, D4 done, ADR 0011 amended. New D6 (D5 already names the brand assets) adopts List in tokens, fonts and widgets before U1. New A8 fetches and caches the A6 feeds in `sift-core` for I2. Q1 waits only on the coordinator-owned bench CI job.
 - 2026-12-22: The user selected the tabbed layout, variant "A · Close", replacing List as the layout and colour reference: D7 done, ADR 0011 amended. New U3 builds the tabbed window and new A9 the filter edit operations; B1 moves from the backlog into M3. ADR 0002 corrected on Scalpel's relicensing history. Implementation moves to Opus 5.6.
+- 2026-12-22: The user approved mocks for the economy audit, regex, history and settings tabs: D8 done. The audit (B6) and settings (B3) move from the backlog into M3, and new U4 and U5 build the regex and history tabs; B5 stays in the backlog as the regex engine.
