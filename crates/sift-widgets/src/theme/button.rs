@@ -21,6 +21,9 @@ pub enum ButtonClass {
     /// A pill that switches a filter: outlined, and raised with an accent
     /// outline while `on`
     Chip { on: bool },
+    /// A control that stays pressed: a raised fill, with accent text and an
+    /// accent outline while `on`
+    Toggle { on: bool },
     /// A whole row, such as a listing: raised while hovered or `open`
     Row { open: bool },
     /// One of several choices side by side, such as Show and Hide: filled
@@ -62,19 +65,26 @@ impl SiftTheme {
                 };
             }
             ButtonClass::Primary => (Some(c.accent), c.on_accent),
-            ButtonClass::Secondary | ButtonClass::Sunken | ButtonClass::Segment { on: None }
+            ButtonClass::Secondary
+            | ButtonClass::Sunken
+            | ButtonClass::Segment { on: None }
+            | ButtonClass::Toggle { on: false }
                 if hovered =>
             {
                 (Some(c.frame), c.text)
             }
             ButtonClass::Secondary if pressed => (Some(c.surface_sunken), c.text),
-            ButtonClass::Secondary => (Some(c.surface_raised), c.text),
+            ButtonClass::Secondary | ButtonClass::Toggle { on: false } => {
+                (Some(c.surface_raised), c.text)
+            }
             ButtonClass::Sunken | ButtonClass::Tag { on: false, .. } => {
                 (Some(c.surface_sunken), c.text_dim)
             }
             ButtonClass::Ghost if hovered => (None, c.text),
             ButtonClass::Ghost if pressed => (None, c.accent_strong),
-            ButtonClass::Chip { on: true } => (Some(c.surface_raised), c.accent),
+            ButtonClass::Chip { on: true } | ButtonClass::Toggle { on: true } => {
+                (Some(c.surface_raised), c.accent)
+            }
             ButtonClass::Ghost
             | ButtonClass::Chip { on: false }
             | ButtonClass::Segment { on: None } => (None, c.text_dim),
@@ -94,7 +104,7 @@ impl SiftTheme {
             ButtonClass::Tag { .. } => (Some(c.surface_sunken), c.text),
         };
         let outline = match class {
-            ButtonClass::Chip { on: true } => Some(c.accent),
+            ButtonClass::Chip { on: true } | ButtonClass::Toggle { on: true } => Some(c.accent),
             ButtonClass::Chip { .. } | ButtonClass::Tag { .. } if hovered => {
                 Some(c.frame_highlight)
             }
@@ -207,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chip_shows_its_state_by_its_outline() {
+    fn chips_and_toggles_show_their_state_by_their_outline() {
         for theme in THEMES {
             let c = &theme.tokens().color;
             let outline = |on| {
@@ -216,6 +226,12 @@ mod tests {
             };
             assert_eq!(outline(true), color(c.accent));
             assert_eq!(outline(false), color(c.frame));
+            let toggle = |on| {
+                let class = ButtonClass::Toggle { on };
+                Catalog::style(&theme, &class, Status::Active).border.color
+            };
+            assert_eq!(toggle(true), color(c.accent));
+            assert_eq!(toggle(false), Color::TRANSPARENT);
         }
     }
 

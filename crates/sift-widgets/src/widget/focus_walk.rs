@@ -22,24 +22,27 @@ const RING_ROOM: f32 = 4.0;
 ///
 /// Tab and Shift+Tab visit every one in order and wrap around. The arrow
 /// keys that a focused control leaves move to its neighbour in the row or
-/// column. Enter in any of them sends a message. The control moved to is
-/// scrolled into view and its text selected. Nothing gets the focus by
-/// itself.
+/// column. The control moved to is scrolled into view and its text selected.
+/// Nothing gets the focus by itself.
 pub struct FocusWalk<'a, Message, Theme, Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
-    on_submit: Message,
+    on_submit: Option<Message>,
 }
 
 impl<'a, Message, Theme, Renderer> FocusWalk<'a, Message, Theme, Renderer> {
     #[must_use]
-    pub fn new(
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
-        on_submit: Message,
-    ) -> Self {
+    pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self {
             content: content.into(),
-            on_submit,
+            on_submit: None,
         }
+    }
+
+    /// Send `message` for an Enter that the focused control leaves
+    #[must_use]
+    pub fn on_submit(mut self, message: Message) -> Self {
+        self.on_submit = Some(message);
+        self
     }
 }
 
@@ -322,9 +325,10 @@ where
             return;
         }
         // Holding the key submits once
-        let submit = *key == keyboard::Key::Named(Named::Enter) && !repeat;
+        let enter = *key == keyboard::Key::Named(Named::Enter) && !repeat;
+        let submit = self.on_submit.as_ref().filter(|_| enter);
         let direction = Move::of(key, *modifiers);
-        if !submit && direction.is_none() {
+        if submit.is_none() && direction.is_none() {
             return;
         }
         let mut survey = Survey::default();
@@ -336,8 +340,8 @@ where
         let Some((target, stop)) = target.and_then(|at| Some((at, survey.stops.get(at)?))) else {
             return;
         };
-        if submit {
-            shell.publish(self.on_submit.clone());
+        if let Some(message) = submit {
+            shell.publish(message.clone());
         } else {
             let scroll = stop.scrollable.and_then(|frame| {
                 let shown = stop.bounds.expand(RING_ROOM);

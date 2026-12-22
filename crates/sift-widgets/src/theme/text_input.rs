@@ -12,6 +12,8 @@ pub enum TextInputClass {
     /// A standalone field with every corner rounded
     #[default]
     Field,
+    /// A standalone field on the panel rather than on a sunken band
+    Sunken,
     /// The lower bound of a min and max pair: left corners rounded
     Min,
     /// The upper bound of a min and max pair: right corners rounded
@@ -23,7 +25,7 @@ pub enum TextInputClass {
 impl TextInputClass {
     fn radius(self, value: f32) -> Radius {
         match self {
-            Self::Field | Self::Invalid => border::radius(value),
+            Self::Field | Self::Sunken | Self::Invalid => border::radius(value),
             Self::Min => border::left(value),
             Self::Max => border::right(value),
         }
@@ -55,9 +57,16 @@ impl Catalog for SiftTheme {
             Status::Disabled => c.text_disabled,
             Status::Active | Status::Hovered | Status::Focused { .. } => c.text,
         };
+        let background = match class {
+            TextInputClass::Sunken => c.surface_sunken,
+            // These sit on sunken bands, such as the mod list
+            TextInputClass::Field
+            | TextInputClass::Min
+            | TextInputClass::Max
+            | TextInputClass::Invalid => c.surface_raised,
+        };
         Style {
-            // Fields sit on sunken bands, such as the mod list
-            background: Background::Color(color(c.surface_raised)),
+            background: Background::Color(color(background)),
             border: Border {
                 color: edge.map_or(iced::Color::TRANSPARENT, color),
                 width,

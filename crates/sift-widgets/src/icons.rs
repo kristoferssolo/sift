@@ -77,6 +77,10 @@ icons! {
     undo = strokes!("M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9");
     /// An arrow that turns forward
     redo = strokes!("m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h5");
+    /// Two sheets of paper
+    copy = strokes!("M9 8h11v13H9zM15 5V3H4v13h2");
+    /// A bin
+    delete = strokes!("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5");
     /// A speech bubble
     whisper = strokes!("M3 5h18v12H9l-6 4Z");
 }

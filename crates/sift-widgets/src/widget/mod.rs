@@ -3,6 +3,7 @@
 mod fill;
 mod floating;
 mod focus_walk;
+mod focusable;
 mod label;
 mod number_field;
 mod panel;
@@ -12,6 +13,7 @@ mod switch_row;
 pub use fill::Fill;
 pub use floating::Floating;
 pub use focus_walk::FocusWalk;
+pub use focusable::Focusable;
 pub use label::{Label, TextShadow};
 pub use number_field::{FieldActions, NumberField};
 pub use panel::{hairline, padding as panel_padding, panel};

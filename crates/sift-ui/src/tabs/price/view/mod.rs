@@ -64,5 +64,7 @@ pub(super) fn card<'a>(
         .padding(Padding::from([0.0, metrics.pad_x]).bottom(t.space.md.0));
     let content = Fill::new(top, listings, size.height, t.listing.min_height.0);
     // Around the scrollable, so a mod reached by key scrolls into view
-    FocusWalk::new(scroll(theme, content), Message::Search).into()
+    FocusWalk::new(scroll(theme, content))
+        .on_submit(Message::Search)
+        .into()
 }
