@@ -40,9 +40,8 @@ impl Card {
     }
 
     fn layout(&self, theme: &SiftTheme, metrics: Metrics) -> Element<'_, CardMessage> {
-        let included = self.query.stats.iter().map(|stat| stat.enabled);
         let body = column![
-            mods(theme, metrics, included.zip(&self.mods)),
+            mods(theme, metrics, self.mod_entries()),
             meta(theme, &self.prices, &self.league.0),
             listings(theme, &self.prices),
         ]

@@ -17,7 +17,7 @@ use sift_game::{Game, LeagueId};
 use sift_trade::TradeQuery;
 use sift_widgets::theme::TextClass;
 
-use crate::card::model::ModRow;
+use crate::card::model::{ModEntry, ModLine, ModRow};
 
 /// What the user did on the card
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +53,8 @@ pub struct Card {
     query: TradeQuery,
     /// One row per stat filter of `query`, in the same order
     mods: Vec<ModRow>,
+    /// The lines of each of `query`'s unmatched stats, in the same order
+    unsearchable: Vec<Vec<ModLine>>,
     prices: Prices,
 }
 
@@ -62,6 +64,11 @@ impl Card {
         let item = &check.card.item;
         let query = check.card.query.clone();
         let mods = query.stats.iter().map(ModRow::new).collect();
+        let unsearchable = query
+            .unmatched
+            .iter()
+            .map(|stat| ModLine::all(&stat.text))
+            .collect();
         Self {
             id: check.id,
             game: item.game(),
@@ -72,6 +79,7 @@ impl Card {
             verdict: check.card.verdict,
             query,
             mods,
+            unsearchable,
             prices: check.prices.clone(),
         }
     }
@@ -96,6 +104,30 @@ impl Card {
         true
     }
 
+    /// Every mod of the item in its order, searchable or not
+    fn mod_entries(&self) -> impl Iterator<Item = ModEntry<'_>> {
+        (0..=self.mods.len()).flat_map(move |index| {
+            let ignored = self
+                .query
+                .unmatched
+                .iter()
+                .zip(&self.unsearchable)
+                .filter(move |(stat, _)| stat.position == index)
+                .map(|(_, lines)| ModEntry::Unsearchable(lines));
+            let filter =
+                self.query
+                    .stats
+                    .get(index)
+                    .zip(self.mods.get(index))
+                    .map(|(stat, row)| ModEntry::Filter {
+                        index,
+                        included: stat.enabled,
+                        row,
+                    });
+            ignored.chain(filter)
+        })
+    }
+
     /// Apply a message; the controls U2 brings to life change nothing yet
     pub const fn update(&mut self, message: &CardMessage) -> Option<Action> {
         match message {
@@ -110,9 +142,10 @@ impl Card {
 
 #[cfg(test)]
 mod tests {
-    use std::{fmt::Write as _, time::Duration};
+    use std::{fmt::Write as _, fs, time::Duration};
 
     use sift_core::price_check::{Failure, GameData, Results};
+    use sift_item::{Modifier, Section};
     use sift_trade::FetchResult;
 
     use super::*;
@@ -122,6 +155,9 @@ mod tests {
         include_str!("../../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
     const POE2_RING: &str =
         include_str!("../../../sift-item/tests/fixtures/poe2/ee2-rare-with-implicit.txt");
+    const POE1_BOOTS: &str = include_str!(
+        "../../../sift-item/tests/fixtures/poe1/influenced-fractured-boots-advanced.txt"
+    );
     const POE1_FLASK: &str =
         include_str!("../../../sift-item/tests/fixtures/poe1/magic-life-flask-advanced.txt");
     /// 2026-12-21 16:20 UTC
@@ -182,9 +218,8 @@ mod tests {
         let verdict = card.verdict.map_or("", |v| v.name());
         let base = card.base.as_deref().unwrap_or_default();
         let _ = writeln!(out, "{} / {base} | {verdict}", card.name);
-        for (index, line) in card.mods.iter().enumerate() {
-            let text: Vec<String> = line
-                .lines
+        let text = |lines: &[ModLine]| {
+            let lines: Vec<String> = lines
                 .iter()
                 .map(|line| {
                     line.value.as_ref().map_or_else(
@@ -193,14 +228,22 @@ mod tests {
                     )
                 })
                 .collect();
-            let _ = writeln!(
-                out,
-                "{} {} | {} | {}",
-                check(card.query.stats[index].enabled),
-                text.join(" / "),
-                line.min,
-                line.max
-            );
+            lines.join(" / ")
+        };
+        for entry in card.mod_entries() {
+            let _ = match entry {
+                ModEntry::Filter { included, row, .. } => writeln!(
+                    out,
+                    "{} {} | {} | {}",
+                    check(included),
+                    text(&row.lines),
+                    row.min,
+                    row.max
+                ),
+                ModEntry::Unsearchable(lines) => {
+                    writeln!(out, "{} | Not searchable", text(lines))
+                }
+            };
         }
         let _ = writeln!(
             out,
@@ -283,6 +326,72 @@ Grants Immunity to Corrupted Blood for 13 seconds if used while affected by Corr
 Rate limited, retry in 60 s
 "
         );
+    }
+
+    #[test]
+    fn a_mod_the_search_ignores_keeps_its_place_on_the_item() {
+        let card = Card::new(&check_item(Game::Poe1, POE1_BOOTS, Prices::Loading));
+        assert_eq!(
+            outline(&card),
+            "\
+PoE 1 | ×
+Dusk Stride / Two-Toned Boots | Show
+[x] +14% to Fire and Lightning Resistances | 12 | 
+[x] 12% chance to avoid being Stunned | 10 | 
+[x] 35% increased Movement Speed | 31 | 
+Nearby Enemies have -9% to Fire Resistance | Not searchable
+[x] +38% to Lightning Resistance | 34 | 
+[x] Has Crusader Influence |  | 
+Searching… | Standard
+"
+        );
+    }
+
+    #[test]
+    fn every_mod_of_every_fixture_item_is_on_its_card() {
+        let mut mods = 0_usize;
+        for (game, dir) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+            let data = GameData::baseline(game).unwrap();
+            let root = env!("CARGO_MANIFEST_DIR");
+            let dir = format!("{root}/../sift-item/tests/fixtures/{dir}");
+            for file in fs::read_dir(dir).unwrap() {
+                let path = file.unwrap().path();
+                let card = data.prepare(&fs::read_to_string(&path).unwrap()).unwrap();
+                let card = PriceCheck {
+                    id: CheckId(0),
+                    league: LeagueId("Standard".to_owned()),
+                    card,
+                    prices: Prices::Loading,
+                };
+                let shown = Card::new(&card);
+                let shown: Vec<&str> = shown
+                    .mod_entries()
+                    .flat_map(|entry| match entry {
+                        ModEntry::Filter { row, .. } => row.lines.as_slice(),
+                        ModEntry::Unsearchable(lines) => lines,
+                    })
+                    .map(|line| line.text.as_str())
+                    .collect();
+                for section in card.card.item.sections() {
+                    let Section::Modifiers(modifiers) = section else {
+                        continue;
+                    };
+                    let lines = modifiers.iter().flat_map(Modifier::lines);
+                    for line in lines.filter(|line| !line.is_reminder()) {
+                        // Lines of one stat show once, with the sum of their rolls
+                        let [line] = ModLine::all(line.text()).try_into().unwrap();
+                        assert!(
+                            shown.contains(&line.text.as_str()),
+                            "{}: {}",
+                            path.display(),
+                            line.text
+                        );
+                        mods += 1;
+                    }
+                }
+            }
+        }
+        assert!(mods > 100, "only {mods} mods checked");
     }
 
     #[test]

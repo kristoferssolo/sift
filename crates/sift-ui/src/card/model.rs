@@ -23,6 +23,11 @@ pub(super) struct ModLine {
 }
 
 impl ModLine {
+    /// The lines of one stat's text
+    pub(super) fn all(text: &str) -> Vec<Self> {
+        text.lines().map(Self::new).collect()
+    }
+
     /// `+143(124-151) to Evasion Rating` as `+143` and `to Evasion Rating`;
     /// a line that starts with no roll keeps its text
     fn new(line: &str) -> Self {
@@ -55,7 +60,7 @@ pub(super) struct ModRow {
 
 impl ModRow {
     pub(super) fn new(stat: &StatFilter) -> Self {
-        let mut lines: Vec<ModLine> = stat.text.lines().map(ModLine::new).collect();
+        let mut lines = ModLine::all(&stat.text);
         if let Some(sum) = stat.value {
             add_up(&mut lines, sum);
         }
@@ -65,6 +70,20 @@ impl ModRow {
             max: stat.range.max.map_or_else(String::new, number),
         }
     }
+}
+
+/// One entry of the mod list
+#[derive(Clone, Copy, Debug)]
+pub(super) enum ModEntry<'a> {
+    /// A stat the search can filter by
+    Filter {
+        /// Index into the query's stats
+        index: usize,
+        included: bool,
+        row: &'a ModRow,
+    },
+    /// A mod the search ignores, because it matches no single trade stat
+    Unsearchable(&'a [ModLine]),
 }
 
 /// Replace a stat rolled by several modifiers, such as two lines of fire
