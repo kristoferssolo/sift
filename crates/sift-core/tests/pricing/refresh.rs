@@ -4,7 +4,10 @@
 //! The [`TestClock`](crate::TestClock) records each sleep the refresher
 //! starts and wakes it only when the test moves the clock, so every cycle is
 //! observable and nothing depends on real time passing.
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use sift_core::pricing::{Age, PricingService, Refresher};
 use sift_game::{Game, LeagueId};
@@ -227,12 +230,15 @@ fn a_full_bucket_defers_the_request_instead_of_sending_it() {
             ok(&ninja_poe2("Runes"), "ninja-poe2-runes.json"),
         ]);
         let (_service, refresher) = start(&harness, &replay).await;
+        let started = Instant::now();
         refresher.watch(Game::Poe1, covens());
         refresher.watch(Game::Poe2, wraeclast());
 
         let due = harness.clock.sleeping(1).await;
+        // The bucket drains in real time while the test clock stands still
+        let earliest = NOW + 2 * MINUTE - started.elapsed().as_secs();
         assert!(
-            (NOW + 2 * MINUTE..=NOW + 2 * MINUTE + 1).contains(&due),
+            (earliest..=NOW + 2 * MINUTE + 1).contains(&due),
             "{due} is not when the bucket frees"
         );
         assert!(!replay.urls().iter().any(|url| url == LEAGUES_POE2));
