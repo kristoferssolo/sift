@@ -18,7 +18,7 @@ use sift_game::{Game, LeagueId};
 use sift_net::HttpTransport;
 use tokio::{runtime::Handle, sync::watch, task::JoinHandle};
 
-use crate::pricing::{PricingService, WallClock};
+use crate::pricing::{PricingService, WallClock, switch::Switch};
 
 /// The shortest pause between cycles, so a due time in the past cannot spin
 const MIN_PAUSE: u64 = 1;
@@ -40,7 +40,7 @@ impl Targets {
 #[derive(Debug)]
 pub struct Refresher {
     targets: watch::Sender<Targets>,
-    closed: watch::Sender<bool>,
+    switch: Switch,
     task: JoinHandle<()>,
 }
 
@@ -75,7 +75,7 @@ impl Refresher {
     }
 
     fn stop(&self) {
-        self.closed.send_replace(true);
+        self.switch.close();
         self.task.abort();
     }
 }
@@ -95,12 +95,12 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
     #[must_use]
     pub fn start(self: &Arc<Self>, runtime: &Handle) -> Refresher {
         let (targets, receiver) = watch::channel(Targets::default());
-        let closed = self.fetcher.closer();
-        closed.send_replace(false);
+        let switch = self.fetcher.switch();
+        switch.open();
         let task = runtime.spawn(run(Arc::clone(self), receiver));
         Refresher {
             targets,
-            closed,
+            switch,
             task,
         }
     }

@@ -127,23 +127,30 @@ fn fresh_cached_feeds_send_nothing_after_a_restart() {
 }
 
 #[test]
-fn a_failed_refresh_is_retried_after_its_cooldown() {
+fn a_failed_feed_is_not_tried_again_within_its_fresh_window() {
     runtime().block_on(async {
         let harness = Harness::new();
         let replay = Replay::new(vec![
-            ok(LEAGUES_POE1, "leagues-poe1.json"),
-            respond(NINJA_POE1, 503, ""),
+            respond(LEAGUES_POE1, 503, ""),
             ok(NINJA_POE1, "ninja-poe1-dense.json"),
+            ok(NINJA_POE1, "ninja-poe1-dense.json"),
+            ok(LEAGUES_POE1, "leagues-poe1.json"),
         ]);
-        let (_service, refresher) = start(&harness, &replay).await;
+        let (service, refresher) = start(&harness, &replay).await;
         refresher.watch(Game::Poe1, covens());
 
-        // poe.ninja failures cool down for a minute
+        // The league list failed; poe.ninja is due first
         let due = harness.clock.sleeping(1).await;
-        assert_eq!(due, NOW + MINUTE);
+        assert_eq!(due, NOW + 10 * MINUTE);
+        // Its cycle leaves the failed list alone: scheduled attempts stay a
+        // fresh window (an hour) apart, past its one minute cooldown
         harness.clock.advance_to(due);
-        assert_eq!(harness.clock.sleeping(2).await, NOW + 11 * MINUTE);
+        assert_eq!(harness.clock.sleeping(2).await, NOW + 20 * MINUTE);
         assert_eq!(replay.urls(), [LEAGUES_POE1, NINJA_POE1, NINJA_POE1]);
+
+        // A read the user starts still retries after the cooldown
+        assert!(service.leagues(Game::Poe1).await.is_ok());
+        assert_eq!(replay.0.remaining(), 0);
     });
 }
 
@@ -274,6 +281,36 @@ fn the_exchange_waits_for_the_next_hour_boundary() {
 }
 
 #[test]
+fn a_cold_start_after_the_stream_ended_requests_no_other_hour() {
+    runtime().block_on(async {
+        let harness = Harness::new();
+        // 17:10, nothing cached, and the 16:00 hour is not published yet
+        let ten_past_five = NOW + 50 * MINUTE;
+        harness.clock.advance_to(ten_past_five);
+        let replay = Replay::new(vec![
+            ok(LEAGUES_POE1, "leagues-poe1.json"),
+            ok(NINJA_POE1, "ninja-poe1-dense.json"),
+            ok(EXCHANGE_POE1_16, "exchange-poe1-1797868800.json"),
+        ]);
+        let service = Arc::new(
+            harness
+                .service(&replay)
+                .await
+                .with_item_names(Game::Poe1, names(Game::Poe1)),
+        );
+        let refresher = service.start(&Handle::current());
+        refresher.watch(Game::Poe1, covens());
+        assert_eq!(harness.clock.sleeping(1).await, ten_past_five + 10 * MINUTE);
+
+        // The 15:00 hour is never requested; poe.ninja rates stand in until
+        // 18:00
+        let rates = service.currency_rates(Game::Poe1, &covens()).await.unwrap();
+        assert_eq!(rates.source, Source::PoeNinja);
+        assert_eq!(replay.urls(), [LEAGUES_POE1, NINJA_POE1, EXCHANGE_POE1_16]);
+    });
+}
+
+#[test]
 fn an_idle_refresher_never_wakes() {
     runtime().block_on(async {
         let harness = Harness::new();
@@ -344,5 +381,27 @@ fn shutdown_stops_background_revalidation() {
         assert_eq!(stale.age, Age::Stale);
         tokio::time::sleep(Duration::from_millis(20)).await;
         assert_eq!(empty.urls(), Vec::<String>::new());
+    });
+}
+
+#[test]
+fn a_restart_still_stops_an_earlier_revalidation() {
+    runtime().block_on(async {
+        let harness = Harness::new();
+        let replay = Replay::new(vec![ok(NINJA_POE1, "ninja-poe1-dense.json")]);
+        let first = harness.service(&replay).await;
+        first.price_book(Game::Poe1, &covens()).await.unwrap();
+        drop(first);
+
+        harness.clock.advance(11 * MINUTE);
+        let hang = Hang::new(Replay::new(Vec::new()));
+        let (service, refresher) = start(&harness, &hang).await;
+        service.price_book(Game::Poe1, &covens()).await.unwrap();
+        until(|| hang.is_hung()).await;
+
+        // Stop and start again before the revalidation task runs
+        drop(refresher);
+        let _restarted = service.start(&Handle::current());
+        until(|| hang.was_abandoned()).await;
     });
 }

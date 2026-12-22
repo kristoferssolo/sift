@@ -27,6 +27,8 @@ pub(super) struct Keys {
     memo: Mutex<HashMap<String, Memo>>,
     flights: Mutex<HashMap<String, Flight>>,
     cooldowns: Mutex<HashMap<String, u64>>,
+    /// When the refresher may try a key again after a failure
+    deferrals: Mutex<HashMap<String, u64>>,
     /// Keys whose last refresh answered 4xx: no background refresh until
     /// released
     held: Mutex<HashSet<String>>,
@@ -91,18 +93,39 @@ impl Keys {
 
     /// Until when `key` cools down, if it still does at `now`
     pub(super) fn cooling(&self, key: &str, now: u64) -> Option<u64> {
-        lock(&self.cooldowns)
-            .get(key)
-            .copied()
-            .filter(|until| *until > now)
+        pending(&self.cooldowns, key, now)
     }
 
     /// Hold back requests for `key` until `until`, dropping past cooldowns
     pub(super) fn cool(&self, key: &str, until: u64, now: u64) {
-        let mut cooldowns = lock(&self.cooldowns);
-        cooldowns.retain(|_, until| *until > now);
-        cooldowns.insert(key.to_owned(), until);
+        set(&self.cooldowns, key, until, now);
     }
+
+    /// Until when the refresher leaves `key` alone, if it still does at `now`
+    pub(super) fn deferred(&self, key: &str, now: u64) -> Option<u64> {
+        pending(&self.deferrals, key, now)
+    }
+
+    /// Keep the refresher from trying `key` again before `until`, dropping
+    /// past deferrals; reads the user starts are not affected
+    pub(super) fn defer(&self, key: &str, until: u64, now: u64) {
+        set(&self.deferrals, key, until, now);
+    }
+}
+
+/// The deadline of `key` in `deadlines`, if it is still ahead at `now`
+fn pending(deadlines: &Mutex<HashMap<String, u64>>, key: &str, now: u64) -> Option<u64> {
+    lock(deadlines)
+        .get(key)
+        .copied()
+        .filter(|until| *until > now)
+}
+
+/// Set the deadline of `key`, dropping deadlines already past at `now`
+fn set(deadlines: &Mutex<HashMap<String, u64>>, key: &str, until: u64, now: u64) {
+    let mut deadlines = lock(deadlines);
+    deadlines.retain(|_, until| *until > now);
+    deadlines.insert(key.to_owned(), until);
 }
 
 fn lock<V>(mutex: &Mutex<V>) -> MutexGuard<'_, V> {

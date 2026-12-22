@@ -36,9 +36,8 @@ use sift_net::{HttpRequest, HttpTransport, TokioClock};
 use sift_pricing::{CachePolicy, Feed, Source};
 use sift_store::Cache;
 use sift_trade::{Denied, Endpoint};
-use tokio::sync::watch;
 
-use crate::pricing::{PricingError, keys::Keys, limit::Limiters};
+use crate::pricing::{PricingError, keys::Keys, limit::Limiters, switch::Switch};
 
 /// Unix seconds; injectable so tests can age the cache and drive the
 /// refresh schedule
@@ -116,8 +115,8 @@ pub(super) struct Fetcher<T, W> {
     clock: W,
     limiters: Limiters,
     keys: Keys,
-    /// Set once the service shuts down; background refreshes stop
-    closed: watch::Sender<bool>,
+    /// Stops background refreshes when the refresher stops
+    switch: Switch,
 }
 
 impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
@@ -128,7 +127,7 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             clock,
             limiters,
             keys: Keys::default(),
-            closed: watch::Sender::new(false),
+            switch: Switch::default(),
         }
     }
 
@@ -141,27 +140,25 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         self.keys.release_all();
     }
 
-    /// Whether the value of `key` is in memory
-    pub(super) fn has_value(&self, key: &str) -> bool {
-        self.keys.value(key).is_some()
-    }
-
     pub(super) const fn clock(&self) -> &W {
         &self.clock
     }
 
-    /// The switch that stops background refreshes in flight and starts no
-    /// new ones while set
-    pub(super) fn closer(&self) -> watch::Sender<bool> {
-        self.closed.clone()
+    pub(super) fn switch(&self) -> Switch {
+        self.switch.clone()
     }
 
     /// Bring the feed's value up to date for a scheduled refresh
     ///
     /// Returns the Unix time the key next needs a refresh: when its value
-    /// leaves the fresh window, or when its cooldown ends after a failure.
-    /// Returns `None` while a 4xx holds the key, since only the user may
-    /// repeat such a request.
+    /// leaves the fresh window, or after a failure when the next scheduled
+    /// attempt may start. Scheduled requests are at least one fresh window
+    /// apart even when they fail, as the sources ask; only reads the user
+    /// starts retry after the shorter [`CachePolicy::retry`]. A request the
+    /// limiter or a cooldown held back was never sent, so it is tried again
+    /// as soon as they allow. Returns `None`
+    /// while a 4xx holds the key, since only the user may repeat such a
+    /// request.
     pub(super) async fn renew<F>(&self, feed: &F) -> Option<u64>
     where
         F: Feed + Sync,
@@ -177,6 +174,9 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         if self.keys.is_held(&key) {
             return None;
         }
+        if let Some(until) = self.keys.deferred(&key, self.now()) {
+            return Some(until);
+        }
         let flight = self.keys.flight(&key);
         let _only = flight.lock().await;
         let result = self.refresh(feed, &key).await;
@@ -185,14 +185,27 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         }
         let now = self.now();
         // A failure or an uncacheable response cooled the key down
-        let due = self
-            .keys
-            .cooling(&key, now)
-            .unwrap_or_else(|| match result {
-                Ok(found) => self.fresh_until(found.fetched_at, policy),
-                Err(_) => now.saturating_add(policy.retry.as_secs()),
-            });
-        Some(due)
+        let cooling = self.keys.cooling(&key, now);
+        let error = match result {
+            Ok(found) => {
+                return Some(cooling.unwrap_or_else(|| self.fresh_until(found.fetched_at, policy)));
+            }
+            Err(error) => error,
+        };
+        let retry = now.saturating_add(policy.retry.as_secs());
+        match error {
+            // Nothing was sent: try again once the limiter or cooldown allows
+            PricingError::RateLimited(_) | PricingError::CoolingDown { .. } => {
+                Some(cooling.unwrap_or(retry))
+            }
+            _ => {
+                let until = cooling
+                    .unwrap_or(now)
+                    .max(now.saturating_add(policy.fresh.as_secs()));
+                self.keys.defer(&key, until, now);
+                Some(until)
+            }
+        }
     }
 
     /// When a value fetched at `fetched_at` leaves the fresh window, at most
@@ -200,6 +213,15 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
     fn fresh_until(&self, fetched_at: u64, policy: CachePolicy) -> u64 {
         let fresh = policy.fresh.as_secs();
         fetched_at.min(self.now()).saturating_add(fresh)
+    }
+
+    /// The feed's value from memory or the cache, without a request
+    pub(super) async fn cached<F>(&self, feed: &F) -> Option<Fetched<F::Output>>
+    where
+        F: Feed + Sync,
+        F::Output: Send + Sync + 'static,
+    {
+        self.lookup(feed, &feed.cache_key()).await
     }
 
     /// The feed's value: fresh from the cache, stale while it revalidates,
@@ -234,12 +256,12 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
         F: Feed + Send + Sync + 'static,
         F::Output: Send + Sync + 'static,
     {
-        if *self.closed.borrow()
-            || self.keys.cooling(&key, self.now()).is_some()
-            || self.keys.is_held(&key)
-        {
+        if self.keys.cooling(&key, self.now()).is_some() || self.keys.is_held(&key) {
             return;
         }
+        let Some(closed) = self.switch.on_close() else {
+            return;
+        };
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
@@ -247,13 +269,12 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             return;
         };
         let this = Arc::clone(self);
-        let mut closed = self.closed.subscribe();
         // The result lands in the cache; a failure already started the
         // cooldown and the stale value keeps being served. Closing the
         // service drops the refresh, which abandons its request.
         runtime.spawn(async move {
             tokio::select! {
-                _ = closed.wait_for(|closed| *closed) => {}
+                () = closed => {}
                 _ = this.refresh(&feed, &key) => {}
             }
             drop(only);
