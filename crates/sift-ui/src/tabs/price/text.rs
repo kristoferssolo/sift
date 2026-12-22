@@ -5,19 +5,22 @@ use sift_item::Rarity;
 use sift_theme::Rarity as RarityToken;
 use sift_widgets::theme::TextClass;
 
-use crate::tabs::price::clock;
+use crate::tabs::price::{bounds::Unusable, card::Card, clock};
 
 /// A bound or amount: whole numbers without decimals, others with at most
 /// two
 pub(super) fn number(value: f64) -> String {
-    let mut text = format!("{value:.2}");
-    while text.ends_with('0') {
-        text.pop();
-    }
-    if text.ends_with('.') {
-        text.pop();
-    }
-    if text == "-0" { "0".to_owned() } else { text }
+    decimal(value, 2)
+}
+
+/// `value` with at most `places` decimals and none that are needless
+pub(super) fn decimal(value: f64, places: usize) -> String {
+    let text = format!("{value:.places$}");
+    let text = match text.split_once('.') {
+        Some(_) => text.trim_end_matches('0').trim_end_matches('.'),
+        None => &text,
+    };
+    if text == "-0" { "0" } else { text }.to_owned()
 }
 
 /// The colour of an item name; rarities without a token use body text
@@ -57,8 +60,27 @@ fn currency(id: &str) -> String {
     })
 }
 
+/// The line above the listings: what is wrong with the controls, or the
+/// count of listings and whether they are out of date
+pub(super) fn status(card: &Card) -> Option<(String, TextClass)> {
+    if let Some(unusable) = card.unusable() {
+        let reason = match unusable {
+            Unusable::Incomplete => "Finish the number to search",
+            Unusable::Inverted => "Min is above max",
+        };
+        return Some((reason.to_owned(), TextClass::Warning));
+    }
+    let count = count(&card.prices)?;
+    let listed = matches!(card.prices, Prices::Listed(_));
+    Some(if listed && card.is_stale() {
+        (format!("{count} · Out of date"), TextClass::Warning)
+    } else {
+        (count, TextClass::Body)
+    })
+}
+
 /// The listing count, or that the search is running; a failed check has none
-pub(super) fn count(prices: &Prices) -> Option<String> {
+fn count(prices: &Prices) -> Option<String> {
     match prices {
         Prices::Loading => Some("Searching…".to_owned()),
         Prices::Listed(results) => Some(total(results.total, results.inexact)),
@@ -77,9 +99,13 @@ fn total(total: u64, inexact: bool) -> String {
 }
 
 /// What stands in the listings' place when there are none to come
-pub(super) fn notice(prices: &Prices, now: u64) -> Option<(String, TextClass)> {
-    match prices {
+pub(super) fn notice(card: &Card, now: u64) -> Option<(String, TextClass)> {
+    match &card.prices {
         Prices::Failed(failure) => Some((failure_text(*failure, now), TextClass::Warning)),
+        Prices::Listed(Results { total: 0, .. }) if card.is_stale() => Some((
+            "Search to use the changed filters.".to_owned(),
+            TextClass::Dim,
+        )),
         Prices::Listed(Results { total: 0, .. }) => Some((
             "No matches. Try a wider range or uncheck a filter.".to_owned(),
             TextClass::Dim,
@@ -127,6 +153,7 @@ mod tests {
         assert_eq!(number(0.5), "0.5");
         assert_eq!(number(-0.001), "0");
         assert_eq!(number(2.999), "3");
+        assert_eq!(decimal(100.0, 0), "100");
     }
 
     #[test]

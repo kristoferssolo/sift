@@ -17,7 +17,7 @@ use iced::{
 use sift_widgets::{
     Element,
     theme::SiftTheme,
-    widget::{Fill, hairline},
+    widget::{Fill, FocusWalk, hairline},
 };
 
 pub use crate::tabs::price::view::reveal::reveal;
@@ -47,10 +47,10 @@ pub(super) fn card<'a>(
     let t = theme.tokens();
     let metrics = Metrics::new(t, size.width);
     let controls = column![
-        chip_row(theme, &card.query),
-        mods(theme, metrics, card.mod_entries()),
-        actions(theme),
-        meta(theme, &card.prices, &card.league.0),
+        chip_row(theme, card),
+        mods(theme, metrics, card),
+        actions(theme, card.unusable().is_none()),
+        meta(theme, card),
         hairline(theme),
     ]
     .spacing(t.space.md.0)
@@ -65,7 +65,8 @@ pub(super) fn card<'a>(
         .height(Length::Fill)
         .padding(Padding::from([0.0, metrics.pad_x]).bottom(t.space.md.0));
     let content = Fill::new(top, listings, size.height, t.listing.min_height.0);
-    scroll(theme, content).into()
+    // Around the scrollable, so a mod reached by key scrolls into view
+    FocusWalk::new(scroll(theme, content), Message::Search).into()
 }
 
 /// `content` behind a thin vertical scrollbar

@@ -17,8 +17,10 @@ use sift_widgets::{
 use crate::tabs::{
     Action, Tab,
     price::{
-        Message, chips, clock, listing,
-        mods::{ModEntry, ModList},
+        Message,
+        bounds::Unusable,
+        chips, clock, listing,
+        mods::{ModChange, ModEntry, ModList},
         text, view,
     },
 };
@@ -40,6 +42,8 @@ pub(super) struct Card {
     mods: ModList,
     /// The search `prices` belong to
     pub(super) search: SearchId,
+    /// What that search asked for
+    searched: TradeQuery,
     pub(super) prices: Prices,
     /// The listing that shows its full item
     pub(super) open: Option<ListingId>,
@@ -71,6 +75,7 @@ impl Card {
             query,
             mods,
             search: check.search,
+            searched: check.searched.clone(),
             prices: check.prices.clone(),
             open: None,
             scroll: Scroll::default(),
@@ -88,6 +93,7 @@ impl Card {
         }
         if self.search != check.search {
             self.search = check.search;
+            self.searched.clone_from(&check.searched);
             self.open = None;
             self.scroll = Scroll::default();
         }
@@ -101,6 +107,25 @@ impl Card {
         self.mods.entries(&self.query)
     }
 
+    /// The message that changes the mod at `index` of the query's stats
+    pub(super) const fn change(&self, index: usize, change: ModChange) -> Message {
+        Message::Mod {
+            check: self.id,
+            index,
+            change,
+        }
+    }
+
+    /// Why the search the controls show cannot run
+    pub(super) fn unusable(&self) -> Option<Unusable> {
+        self.mods.unusable(&self.query)
+    }
+
+    /// Whether the prices belong to another search than the controls show
+    pub(super) fn is_stale(&self) -> bool {
+        self.unusable().is_some() || !self.query.same_search(&self.searched)
+    }
+
     /// The priced listings, cheapest first
     pub(super) fn listings(&self) -> impl Iterator<Item = &Listing> {
         let results = match &self.prices {
@@ -110,9 +135,11 @@ impl Card {
         results.iter().filter(|listing| listing.price.is_some())
     }
 
-    /// Whether listings are left to fetch
-    pub(super) const fn more(&self) -> More {
+    /// Whether listings are left to fetch; out-of-date ones are not worth a
+    /// request
+    pub(super) fn more(&self) -> More {
         match &self.prices {
+            _ if self.is_stale() => More::None,
             Prices::Listed(results) => results.more,
             Prices::Loading | Prices::Failed(_) => More::None,
         }
@@ -120,14 +147,30 @@ impl Card {
 
     pub(super) fn update(&mut self, message: Message) -> Option<Action> {
         match message {
-            Message::ToggleChip(chip) => {
-                chips::toggle(&mut self.query, chip);
+            Message::ToggleChip(check, chip) => {
+                if check == self.id {
+                    chips::toggle(&mut self.query, chip);
+                }
                 None
             }
-            Message::Search => Some(Action::Command(Command::Prices(Request::Search {
-                check: self.id,
-                query: self.query.clone(),
-            }))),
+            Message::Mod {
+                check,
+                index,
+                change,
+            } => {
+                if check == self.id {
+                    self.mods.change(&mut self.query, index, change);
+                }
+                None
+            }
+            Message::Search | Message::OpenTrade if self.unusable().is_some() => None,
+            Message::Search => {
+                self.mods.commit(&self.query);
+                Some(Action::Command(Command::Prices(Request::Search {
+                    check: self.id,
+                    query: self.query.clone(),
+                })))
+            }
             Message::OpenTrade => search_page(&self.league, &self.query)
                 .ok()
                 .map(Action::OpenLink),
@@ -156,8 +199,6 @@ impl Card {
                     self.fetch_more()
                 })
             }
-            // Editing the mods arrives with U2
-            Message::ToggleMod(_) | Message::Min(..) | Message::Max(..) => None,
         }
     }
 
@@ -193,7 +234,7 @@ mod tests {
     use sift_trade::FetchResult;
 
     use super::*;
-    use crate::tabs::price::{ChipFilter, mods::ModLine};
+    use crate::tabs::price::{ChipFilter, Side, line::ModLine};
 
     const POE1_RING: &str =
         include_str!("../../../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
@@ -217,10 +258,12 @@ mod tests {
     fn check_item(game: Game, text: &str, prices: Prices) -> PriceCheck {
         let filter = sift_filter::Document::parse("Show\n  Class \"Rings\"\n", game);
         let data = GameData::baseline(game).unwrap().with_filter(filter);
+        let card = data.prepare(text).unwrap();
         PriceCheck {
             id: CheckId(7),
             league: LeagueId("Standard".to_owned()),
-            card: data.prepare(text).unwrap(),
+            searched: card.query.clone(),
+            card,
             estimate: None,
             search: SearchId(1),
             prices,
@@ -264,16 +307,11 @@ mod tests {
         let base = card.base.as_deref().unwrap_or_default();
         let _ = writeln!(out, "{} / {base} | {verdict}", card.name);
         let words = |lines: &[ModLine]| {
-            let lines: Vec<String> = lines
-                .iter()
-                .map(|line| {
-                    line.value.as_ref().map_or_else(
-                        || line.text.clone(),
-                        |value| format!("{value} {}", line.text),
-                    )
-                })
-                .collect();
-            lines.join(" / ")
+            let lines = lines.iter().map(|line| {
+                let value = line.value.as_deref().unwrap_or_default();
+                format!("{value} {}", line.text).trim_start().to_owned()
+            });
+            lines.collect::<Vec<_>>().join(" / ")
         };
         for chip in chips::chips(&card.query) {
             let _ = writeln!(out, "({}) {}", if chip.on { "x" } else { " " }, chip.label);
@@ -285,8 +323,8 @@ mod tests {
                     "{} {} | {} | {}",
                     check(included),
                     words(&row.lines),
-                    row.min,
-                    row.max
+                    row.bounds.min,
+                    row.bounds.max
                 ),
                 ModEntry::Unsearchable(lines) => {
                     writeln!(out, "{} | Not searchable", words(lines))
@@ -296,10 +334,10 @@ mod tests {
         let _ = writeln!(
             out,
             "{} | {}",
-            text::count(&card.prices).unwrap_or_default(),
+            text::status(card).map_or_default(|(text, _)| text),
             card.league.0
         );
-        if let Some((text, _)) = text::notice(&card.prices, NOW) {
+        if let Some((text, _)) = text::notice(card, NOW) {
             let _ = writeln!(out, "{text}");
         }
         for listing in card.listings() {
@@ -407,14 +445,15 @@ Searching… | Standard
     fn new_prices_keep_what_the_user_changed() {
         let mut check = check(Game::Poe1, Prices::Loading);
         let mut card = Card::new(&check);
-        card.mods.rows[1].min = "40".to_owned();
-        card.update(Message::ToggleChip(ChipFilter::Item(0)));
+        let change = ModChange::Type(Side::Min, "40".to_owned());
+        card.update(card.change(1, change));
+        card.update(Message::ToggleChip(check.id, ChipFilter::Item(0)));
         let query = card.query.clone();
         assert_ne!(query, check.card.query);
         check.prices = listed("chaos", &[(5.0, 83, 4)]);
         assert!(card.refresh(&check));
-        assert!(!card.refresh(&check), "the same prices change nothing");
-        assert_eq!(card.mods.rows[1].min, "40");
+        assert!(!card.refresh(&check), "nothing new");
+        assert!(outline(&card).contains("+42 to maximum Life | 40 |"));
         assert_eq!(card.query, query);
         assert_eq!(card.prices, check.prices);
     }
@@ -443,16 +482,18 @@ Searching… | Standard
     }
 
     #[test]
-    fn mod_controls_wait_for_u2() {
-        let mut card = Card::new(&check(Game::Poe2, Prices::Loading));
-        let before = card.clone();
-        for message in [
-            Message::ToggleMod(0),
-            Message::Min(1, "1".to_owned()),
-            Message::Max(1, "2".to_owned()),
-        ] {
-            assert_eq!(card.update(message.clone()), None, "{message:?}");
+    fn listings_of_another_search_say_so() {
+        let prices = listed("exalted", &[(2.0, 78, 6)]);
+        let mut card = Card::new(&check(Game::Poe2, prices));
+        let step = |card: &mut Card, steps| {
+            let change = ModChange::Step(Side::Min, steps);
+            card.update(card.change(0, change))
+        };
+        let old = "18 listings · Out of date | Standard";
+        for (steps, stale) in [(1, true), (-1, false), (1, true)] {
+            assert_eq!(step(&mut card, steps), None);
+            assert_eq!(outline(&card).contains(old), stale);
+            assert_eq!(outline(&card).contains("Load more"), !stale);
         }
-        assert_eq!(card, before);
     }
 }

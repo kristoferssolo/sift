@@ -3987,6 +3987,7 @@ name = "sift-ui"
 version = "0.1.0"
 dependencies = [
  "iced",
+ "proptest",
  "sift-core",
  "sift-filter",
  "sift-game",

@@ -98,7 +98,10 @@ fn a_closed_window_stays_closed_until_the_next_check() {
 fn tabs_switch_and_keep_their_state() {
     let mut ui = open(Game::Poe1, listed());
     let start = searched(&mut ui);
-    send(&mut ui, PriceMessage::ToggleChip(ChipFilter::Base));
+    send(
+        &mut ui,
+        PriceMessage::ToggleChip(CheckId(1), ChipFilter::Base),
+    );
     for tab in Tab::ALL {
         let response = ui.update(Message::Open(*tab), NOW);
         assert_eq!(response.effect, None);
@@ -139,11 +142,17 @@ fn chips_change_the_search_only_when_it_runs() {
     for game in [Game::Poe1, Game::Poe2] {
         let mut ui = open(game, listed());
         let start = searched(&mut ui);
-        let chip = send(&mut ui, PriceMessage::ToggleChip(ChipFilter::Base));
+        let chip = send(
+            &mut ui,
+            PriceMessage::ToggleChip(CheckId(1), ChipFilter::Base),
+        );
         assert_eq!(chip, None, "a chip sends nothing by itself");
         let without_base = searched(&mut ui);
         assert_ne!(without_base.to_body(), start.to_body(), "{game:?}");
-        send(&mut ui, PriceMessage::ToggleChip(ChipFilter::Base));
+        send(
+            &mut ui,
+            PriceMessage::ToggleChip(CheckId(1), ChipFilter::Base),
+        );
         assert_eq!(searched(&mut ui), start, "{game:?}");
     }
 }
@@ -163,7 +172,10 @@ fn open_in_trade_links_to_the_search_the_controls_show() {
         let mut ui = open(game, listed());
         let start = link(&mut ui);
         assert!(start.starts_with(prefix), "{start}");
-        send(&mut ui, PriceMessage::ToggleChip(ChipFilter::Base));
+        send(
+            &mut ui,
+            PriceMessage::ToggleChip(CheckId(1), ChipFilter::Base),
+        );
         assert_ne!(link(&mut ui), start, "the link follows the chips");
     }
 }
