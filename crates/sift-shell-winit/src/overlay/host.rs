@@ -104,7 +104,7 @@ struct Hosted<W> {
     overlay: Option<Arc<W>>,
     spec: SurfaceSpec,
     region: Vec<SurfaceRect>,
-    /// Whether the surface already took focus for being exclusive
+    /// Whether the surface got focus for being exclusive this showing
     exclusive: bool,
 }
 
@@ -190,6 +190,16 @@ impl<M: Send + 'static, W: StyledWindow> OverlayHost<M, W> {
         window
     }
 
+    /// Hides and closes a window no surface uses any more; hiding first
+    /// returns the keyboard focus it may have
+    fn retire(&mut self, old: Hosted<W>) {
+        if let Some(overlay) = old.overlay {
+            self.errors
+                .extend(overlay.hide().err().map(|error| error.to_string()));
+        }
+        self.pending.push(window::close(old.window));
+    }
+
     /// Applies the whole spec of one surface to its styled window
     fn apply(&mut self, id: SurfaceId) {
         let Some(hosted) = self.surfaces.get_mut(&id) else {
@@ -210,7 +220,6 @@ impl<M: Send + 'static, W: StyledWindow> OverlayHost<M, W> {
         // Once per showing: a later update must not pull focus back after
         // the user switched away
         let activate = exclusive && !hosted.exclusive;
-        hosted.exclusive = exclusive;
         let mut results = vec![
             overlay.set_input(spec.input, &region),
             overlay.set_takes_focus(spec.keyboard != KeyboardMode::None),
@@ -223,8 +232,12 @@ impl<M: Send + 'static, W: StyledWindow> OverlayHost<M, W> {
         } else {
             overlay.hide()
         });
+        hosted.exclusive &= exclusive;
         if activate {
-            results.push(overlay.activate());
+            let activated = overlay.activate();
+            // A refusal leaves the next update to try again
+            hosted.exclusive = activated.is_ok();
+            results.push(activated);
         }
         self.errors.extend(
             results
@@ -265,8 +278,7 @@ impl<M: Send + 'static, W: StyledWindow> SurfaceHost for OverlayHost<M, W> {
             },
         );
         if let Some(old) = old {
-            drop(old.overlay);
-            self.pending.push(window::close(old.window));
+            self.retire(old);
         }
     }
 
@@ -279,8 +291,7 @@ impl<M: Send + 'static, W: StyledWindow> SurfaceHost for OverlayHost<M, W> {
 
     fn destroy(&mut self, id: SurfaceId) {
         if let Some(hosted) = self.surfaces.remove(&id) {
-            drop(hosted.overlay);
-            self.pending.push(window::close(hosted.window));
+            self.retire(hosted);
         }
     }
 
@@ -306,6 +317,7 @@ mod tests {
     struct FakeWindow {
         visible: AtomicBool,
         activations: AtomicU32,
+        refuses_focus: AtomicBool,
     }
 
     impl StyledWindow for FakeWindow {
@@ -336,6 +348,9 @@ mod tests {
         }
 
         fn activate(&self) -> Result<(), PlatformError> {
+            if self.refuses_focus.load(Ordering::Relaxed) {
+                return Err(PlatformError::GameNotFocused);
+            }
             self.activations.fetch_add(1, Ordering::Relaxed);
             Ok(())
         }
@@ -416,6 +431,37 @@ mod tests {
         assert_eq!(apply(KeyboardMode::Exclusive, true), 1);
         assert_eq!(apply(KeyboardMode::Exclusive, false), 1);
         assert_eq!(apply(KeyboardMode::Exclusive, true), 2);
+    }
+
+    #[test]
+    fn refused_focus_is_reported_and_tried_again() {
+        let mut host = host();
+        host.set_game(Some(game()));
+        let window = current_window(&host);
+        let overlay = attach(&mut host, window);
+        overlay.refuses_focus.store(true, Ordering::Relaxed);
+        host.surfaces.get_mut(&SPEC.id).unwrap().spec.keyboard = KeyboardMode::Exclusive;
+        host.apply(SPEC.id);
+        assert_eq!(host.take_errors().len(), 1);
+        overlay.refuses_focus.store(false, Ordering::Relaxed);
+        host.apply(SPEC.id);
+        host.apply(SPEC.id);
+        assert_eq!(overlay.activations.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn a_window_hides_before_it_is_closed_or_replaced() {
+        let mut host = host();
+        host.set_game(Some(game()));
+        let window = current_window(&host);
+        let replaced = attach(&mut host, window);
+        host.recreate(&SPEC);
+        assert!(!replaced.visible.load(Ordering::Relaxed));
+        let window = current_window(&host);
+        let destroyed = attach(&mut host, window);
+        assert!(destroyed.visible.load(Ordering::Relaxed));
+        host.destroy(SPEC.id);
+        assert!(!destroyed.visible.load(Ordering::Relaxed));
     }
 
     #[test]
