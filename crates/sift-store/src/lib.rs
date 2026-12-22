@@ -1,12 +1,20 @@
-//! Native Sift directories, settings and asynchronous database handles
+//! Native Sift directories, settings, loot filter files and asynchronous
+//! database handles
 mod database;
+mod filter;
 mod settings;
 
 use etcetera::app_strategy::{AppStrategy, AppStrategyArgs, choose_native_strategy};
-use std::{io, path::PathBuf};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+use tempfile::NamedTempFile;
 use thiserror::Error;
 
 pub use crate::database::{Cache, State};
+pub use crate::filter::{CHECKPOINT_LIMIT, Checkpoint, FilterChange, FilterFile};
 pub use crate::settings::Settings;
 
 #[derive(Debug)]
@@ -71,6 +79,10 @@ pub enum Error {
         #[source]
         source: Box<Self>,
     },
+    #[error("the filter file changed on disk since it was loaded")]
+    FilterConflict(FilterChange),
+    #[error("the filter file is write protected")]
+    FilterReadOnly,
 }
 
 impl From<sqlx::Error> for Error {
@@ -80,4 +92,20 @@ impl From<sqlx::Error> for Error {
             other => Self::Database(other),
         }
     }
+}
+
+/// Write and flush a temporary file that a rename can put in place
+fn stage(dir: &Path, bytes: &[u8]) -> Result<NamedTempFile, Error> {
+    let mut file = NamedTempFile::new_in(dir)?;
+    file.write_all(bytes)?;
+    file.as_file().sync_all()?;
+    Ok(file)
+}
+
+/// Make a finished rename durable. Windows offers no directory handle to flush.
+fn sync_dir(dir: &Path) -> Result<(), Error> {
+    if cfg!(unix) {
+        fs::File::open(dir)?.sync_all()?;
+    }
+    Ok(())
 }
