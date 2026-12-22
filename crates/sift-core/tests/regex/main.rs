@@ -153,6 +153,22 @@ fn a_burst_longer_than_every_queue_keeps_the_newest_selection() {
 }
 
 #[test]
+fn a_change_that_no_service_gets_fails_at_once() {
+    block_on(async {
+        let (mut handle, core) = channels(Game::Poe1);
+        tokio::spawn(run(core));
+        let (outcome, presets) = change(&mut handle, 1, save(1, preset("Juicy"), false)).await;
+        assert_eq!((outcome, presets.saved), (Outcome::Failed, None));
+        send(&handle, Request::Open(MAPS)).await;
+        let failed = |state: &RegexState| {
+            let mods = state.tool(MAPS).map(|state| &state.mods);
+            mods == Some(&Mods::Failed)
+        };
+        wait(&mut handle, failed).await;
+    });
+}
+
+#[test]
 fn presets_survive_a_restart_with_everything_in_them() {
     block_on(async {
         let dir = tempdir().unwrap();

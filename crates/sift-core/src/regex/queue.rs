@@ -7,7 +7,10 @@
 
 use std::collections::HashMap;
 
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{
+    mpsc::{self, error::TrySendError},
+    watch,
+};
 
 use crate::regex::{QueryId, Request, ToolId};
 
@@ -53,12 +56,13 @@ pub fn requests() -> (Requests, Inbox) {
 }
 
 impl Requests {
-    /// Pass `request` on without waiting; returns whether the service gets it
+    /// Pass `request` on without waiting; gives it back when that fails,
+    /// because too much waits or the service is gone
     ///
-    /// A selection always replaces an older one of its tool. Anything else
-    /// is dropped while too much waits.
-    pub(crate) fn push(&self, request: Request) -> bool {
+    /// A selection always replaces an older one of its tool.
+    pub(crate) fn push(&self, request: Request) -> Option<Request> {
         match request {
+            search @ Request::Search { .. } if self.queries.is_closed() => Some(search),
             Request::Search { of, id, request } => {
                 self.queries.send_if_modified(|queries| {
                     // A burst can arrive out of order
@@ -68,9 +72,12 @@ impl Requests {
                     }
                     newer
                 });
-                !self.queries.is_closed()
+                None
             }
-            click => self.clicks.try_send(click).is_ok(),
+            click => match self.clicks.try_send(click) {
+                Ok(()) => None,
+                Err(TrySendError::Full(click) | TrySendError::Closed(click)) => Some(click),
+            },
         }
     }
 }

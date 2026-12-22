@@ -99,6 +99,29 @@ impl RegexState {
     }
 }
 
+impl RegexState {
+    /// Show that the service never got `request`, so that no view waits for
+    /// it
+    pub(crate) fn refuse(&mut self, request: &Request) {
+        let (game, id) = match request {
+            Request::Open(of) => {
+                if self.tool(*of).is_none() {
+                    let mods = Mods::Failed;
+                    self.set_tool(*of, ToolState { mods, answer: None });
+                }
+                return;
+            }
+            Request::Search { .. } => return,
+            Request::Save { id, preset, .. } => (preset.game, *id),
+            Request::Delete { id, game, .. } => (*game, *id),
+        };
+        let outcome = Outcome::Failed;
+        let mut presets = self.presets(game).cloned().unwrap_or_default();
+        presets.last = Some(Change { id, outcome });
+        self.set_presets(game, presets);
+    }
+}
+
 /// One tool's mods and the newest string built from them
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolState {
