@@ -86,6 +86,10 @@ struct State {
     focus: Focus,
     /// Whether the ring was drawn last
     shown: bool,
+    /// Whether the keyboard can stop here: while enabled, and until the focus
+    /// leaves a control that its own message disabled, so that Tab goes on
+    /// from there
+    listed: bool,
 }
 
 impl operation::Focusable for State {
@@ -112,7 +116,10 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::default())
+        tree::State::new(State {
+            listed: self.is_enabled(),
+            ..State::default()
+        })
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -120,9 +127,8 @@ where
     }
 
     fn diff(&self, tree: &mut Tree) {
-        if !self.is_enabled() {
-            tree.state.downcast_mut::<State>().focus = Focus::None;
-        }
+        let state = tree.state.downcast_mut::<State>();
+        state.listed = self.is_enabled() || state.focus != Focus::None;
         tree.diff_children(std::slice::from_ref(&self.content));
     }
 
@@ -145,8 +151,8 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        if self.is_enabled() {
-            let state = tree.state.downcast_mut::<State>();
+        let state = tree.state.downcast_mut::<State>();
+        if state.listed {
             operation.focusable(self.id.as_ref(), layout.bounds(), state);
         }
         if let Some((tree, layout)) = tree.children.first_mut().zip(layout.children().next()) {
