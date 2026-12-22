@@ -7,8 +7,8 @@
 //! game identification ([`classify`]), the `WinEvent` tracker as a sans-IO
 //! state machine ([`tracker`]), DPI math ([`geometry`]), key tables
 //! ([`keys`]), the injection planner and executor ([`plan`], [`execute`]),
-//! clipboard owner classification ([`clipboard`]) and overlay style
-//! enforcement ([`style`]).
+//! held hotkey tracking ([`held`]), clipboard owner classification
+//! ([`clipboard`]) and overlay style enforcement ([`style`]).
 //!
 //! On Windows, `WindowsBackend` implements every `sift-platform-api` trait:
 //!
@@ -43,6 +43,7 @@ pub mod classify;
 pub mod clipboard;
 pub mod execute;
 pub mod geometry;
+pub mod held;
 pub mod keys;
 pub mod plan;
 pub mod style;

@@ -1,35 +1,41 @@
-//! Tells a hotkey that is still held from one pressed again
+//! Watches for the user's own key-up of a hotkey an injection released
 //!
-//! An injection releases the hotkey's own key while the user may still hold
-//! it. Windows then takes the next auto-repeat for a new press, which
-//! `MOD_NOREPEAT` no longer filters, and one long press would copy over and
-//! over. Only raw input reports the user's own key-up, so it is registered
-//! from the injection until that key-up arrives and costs nothing otherwise.
+//! Only raw input reports it once Sift has released the key itself (see
+//! [`held`](crate::held)). Raw keyboard input is registered while a key is
+//! held after an injection and costs nothing otherwise.
 use std::{mem::MaybeUninit, ptr};
 
 use windows_sys::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, LPARAM},
     UI::{
         Input::{
             GetRawInputData, HRAWINPUT, KeyboardAndMouse::GetAsyncKeyState, RAWINPUT,
             RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
             RIM_TYPEKEYBOARD, RegisterRawInputDevices,
         },
-        WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW, RI_KEY_BREAK, WM_INPUT},
+        WindowsAndMessaging::{
+            DefWindowProcW, MSG, PM_REMOVE, PeekMessageW, RI_KEY_BREAK, WM_INPUT,
+        },
     },
 };
 
-use crate::native::{keyboard::INJECTED_TAG, util::size_of_u32};
+use crate::{
+    held::HeldKeys,
+    native::{keyboard::INJECTED_TAG, util::size_of_u32},
+};
 
-/// The key of the last hotkey, while the user may still hold it
-pub(super) struct HeldTrigger {
+/// The keys of past hotkeys that the user may still hold
+pub(super) struct Triggers {
     window: HWND,
-    key: Option<u16>,
+    keys: HeldKeys,
 }
 
-impl HeldTrigger {
-    pub(super) const fn new(window: HWND) -> Self {
-        Self { window, key: None }
+impl Triggers {
+    pub(super) fn new(window: HWND) -> Self {
+        Self {
+            window,
+            keys: HeldKeys::default(),
+        }
     }
 
     /// Starts watching `key` if it is down; call before releasing it
@@ -38,49 +44,49 @@ impl HeldTrigger {
         if !register(RIDEV_INPUTSINK, self.window) {
             return;
         }
+        self.drain();
         // SAFETY: reads the async key state; no pointers
         if unsafe { GetAsyncKeyState(i32::from(key)) } < 0 {
-            self.key = Some(key);
-        } else {
-            self.forget();
+            self.keys.hold(key);
         }
+        self.stop_when_idle();
     }
 
-    /// Handles a `WM_INPUT` message: the user's key-up ends the watch
-    pub(super) fn raw_input(&mut self, input: HRAWINPUT) {
-        if self.key.is_some() && released_key(input) == self.key {
-            self.forget();
+    /// Handles a `WM_INPUT` message sent at `time`; the caller leaves the
+    /// message to default handling, which frees its data
+    pub(super) fn raw_input(&mut self, input: LPARAM, time: u32) {
+        if let Some(key) = released_key(ptr::with_exposed_provenance_mut(input.cast_unsigned())) {
+            self.keys.release(key, time);
         }
+        self.stop_when_idle();
     }
 
     /// Whether a press of `key` at message time `time` is the held key
     /// repeating rather than a new press
     pub(super) fn is_repeat(&mut self, key: u16, time: u32) -> bool {
-        if self.key != Some(key) {
-            return false;
-        }
-        // Hotkey messages overtake raw input in the queue, so look for a
-        // key-up that came first
+        // Hotkey messages overtake raw input in the queue
+        self.drain();
+        self.keys.is_repeat(key, time)
+    }
+
+    /// Handles every raw input message already queued
+    fn drain(&mut self) {
         let mut message = MSG::default();
         // SAFETY: `message` outlives the call; the window is this thread's
         while unsafe { PeekMessageW(&raw mut message, self.window, WM_INPUT, WM_INPUT, PM_REMOVE) }
             != 0
         {
-            self.raw_input(ptr::with_exposed_provenance_mut(
-                message.lParam.cast_unsigned(),
-            ));
-            if self.key.is_none() {
-                // Message times wrap around
-                return time.wrapping_sub(message.time) > u32::MAX >> 1;
-            }
+            self.raw_input(message.lParam, message.time);
+            // SAFETY: a message just retrieved for this window; frees its data
+            unsafe { DefWindowProcW(self.window, WM_INPUT, message.wParam, message.lParam) };
         }
-        true
     }
 
-    fn forget(&mut self) {
-        self.key = None;
-        // Removal takes no target window
-        register(RIDEV_REMOVE, ptr::null_mut());
+    fn stop_when_idle(&self) {
+        if !self.keys.any_held() {
+            // Removal takes no target window
+            register(RIDEV_REMOVE, ptr::null_mut());
+        }
     }
 }
 

@@ -37,7 +37,7 @@ use crate::{
     native::{
         Shared, clipboard,
         keyboard::{SystemKeyboard, held},
-        trigger::HeldTrigger,
+        trigger::Triggers,
         util::{Failure, Win32Error, hwnd, raw, size_of_u32, wide},
     },
     plan::plan,
@@ -230,11 +230,7 @@ unsafe extern "system" fn window_proc(
         WM_HOTKEY => with_state(|state| state.hotkey(wparam)),
         WM_CLIPBOARDUPDATE => with_state(InputState::clipboard_changed),
         WM_INPUT => {
-            with_state(|state| {
-                state
-                    .trigger
-                    .raw_input(ptr::with_exposed_provenance_mut(lparam.cast_unsigned()));
-            });
+            with_state(|state| state.triggers.raw_input(lparam, message_time()));
             // Default handling frees the input data
             false
         }
@@ -253,6 +249,12 @@ unsafe extern "system" fn window_proc(
         // SAFETY: default handling for a message of this window
         unsafe { DefWindowProcW(window, message, wparam, lparam) }
     }
+}
+
+/// The time of the message being handled
+fn message_time() -> u32 {
+    // SAFETY: no arguments
+    unsafe { GetMessageTime() }.cast_unsigned()
 }
 
 /// Runs `f` on the thread's state; a nested call finds it borrowed and
@@ -280,7 +282,7 @@ struct InputState {
     /// The sequence and chord of the last delivered press
     last: Option<(u64, Chord)>,
     executor: Executor,
-    trigger: HeldTrigger,
+    triggers: Triggers,
 }
 
 impl InputState {
@@ -301,7 +303,7 @@ impl InputState {
             presses: 0,
             last: None,
             executor: Executor::default(),
-            trigger: HeldTrigger::new(window),
+            triggers: Triggers::new(window),
         }
     }
 
@@ -398,9 +400,8 @@ impl InputState {
         let Some(binding) = self.bindings.get(wparam).copied() else {
             return;
         };
-        // SAFETY: no arguments; the time of the message being handled
-        let time = unsafe { GetMessageTime() }.cast_unsigned();
-        if virtual_key(binding.chord.key).is_some_and(|key| self.trigger.is_repeat(key, time)) {
+        let time = message_time();
+        if virtual_key(binding.chord.key).is_some_and(|key| self.triggers.is_repeat(key, time)) {
             return;
         }
         self.presses = self.presses.saturating_add(1);
@@ -437,7 +438,7 @@ impl InputState {
             self.unregister(*index);
         }
         if let Some(key) = trigger.and_then(|chord| virtual_key(chord.key)) {
-            self.trigger.watch(key);
+            self.triggers.watch(key);
         }
         let mut keyboard = SystemKeyboard {
             shared: &self.shared,
