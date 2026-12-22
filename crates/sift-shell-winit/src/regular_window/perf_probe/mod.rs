@@ -177,7 +177,7 @@ impl ProbeDaemonState {
         Task::none()
     }
 
-    fn theme(&self, window: window::Id) -> SiftTheme {
+    const fn theme(&self, window: window::Id) -> SiftTheme {
         self.host.theme(window)
     }
 

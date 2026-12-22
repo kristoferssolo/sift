@@ -1,53 +1,73 @@
-//! The price card on macOS without the game
+//! The tabbed window on macOS without the game
 //!
 //! Feeds a fixture item through the real parse, stat match, query and loot
 //! filter verdict, then prices it through the trade client over the fixture
-//! transport, and shows the card in the regular-window host. Replies arrive
-//! after a delay, so the loading state shows first.
+//! transport, and shows the window in the regular-window host. Replies
+//! arrive after a delay, so the loading state shows first. Search, more
+//! listings and the rate limit work as with the live site; a whisper is
+//! printed instead of sent, once per click.
 //!
 //! ```text
-//! cargo run -p sift-app --example price_check -- poe2
-//! cargo run -p sift-app --example price_check -- poe1 --delay-ms 2000
+//! cargo run -p sift-app --example price_check -- poe1
+//! cargo run -p sift-app --example price_check -- poe2 --delay-ms 2000
+//! cargo run -p sift-app --example price_check -- unique
 //! cargo run -p sift-app --example price_check -- no-matches
 //! cargo run -p sift-app --example price_check -- throttled
 //! ```
 //!
-//! The hotkey and clipboard path arrives with I2. Close the window or press
-//! Ctrl+C to quit.
+//! The hotkey and clipboard path arrives with I2. Close the desktop window
+//! or press Ctrl+C to quit; the window inside it closes for good, as only
+//! the hotkey opens it again.
 
-use std::time::Duration;
+use std::{
+    future::{Future, ready},
+    sync::{Arc, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use clap::{Parser, ValueEnum};
 use color_eyre::eyre::Result;
 use sift_core::{
-    price_check::{GameData, PriceChecker},
-    pricing::WallClock,
+    GameAction, UnixClock,
+    price_check::{GameData, PriceBooks, PriceChecker},
+    pricing::{Age, Fetched, WallClock},
 };
 use sift_filter::Document;
 use sift_game::{Game, LeagueId};
 use sift_net::{
-    FixtureTransport, HttpRequest, HttpResponse, HttpTransport, TokioClock, TradeClient,
+    FixtureTransport, HttpRequest, HttpResponse, HttpTransport, Method, TokioClock, TradeClient,
     TransportError,
 };
+use sift_pricing::{PriceBook, PriceLine, Rates, Source};
 use sift_shell::Shell;
 use sift_shell_winit::RegularWindow;
 use sift_trade::{RateLimiter, TradeApi};
-use tokio::{runtime::Builder, sync::watch};
+use tokio::{
+    runtime::Builder,
+    sync::{mpsc, watch},
+};
 
-const POE1_RING: &str = include_str!("../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
-const POE2_RING: &str =
-    include_str!("../../sift-item/tests/fixtures/poe2/ee2-rare-with-implicit.txt");
-const POE1_LISTED: &str = include_str!("../../sift-core/tests/fixtures/price_check/poe1-ring.json");
-const POE1_NO_MATCHES: &str =
-    include_str!("../../sift-core/tests/fixtures/price_check/poe1-no-matches.json");
-const POE2_LISTED: &str = include_str!("../../sift-core/tests/fixtures/price_check/poe2-ring.json");
-const POE2_THROTTLED: &str =
-    include_str!("../../sift-core/tests/fixtures/price_check/poe2-throttled.json");
+/// Embeds a fixture of another crate
+macro_rules! fixture {
+    ($crate_name:literal, $path:literal) => {
+        include_str!(concat!("../../", $crate_name, "/tests/fixtures/", $path))
+    };
+}
 
-/// A loot filter that shows rare rings
-const SHOW_RINGS: &str = "Show\n  Class \"Rings\"\n  Rarity Rare\n";
-/// A loot filter that hides rare rings
-const HIDE_RINGS: &str = "Hide\n  Class \"Rings\"\n  Rarity Rare\n";
+const POE1_RING: &str = fixture!("sift-item", "poe1/rare-ring-basic.txt");
+const POE1_ARMOUR: &str = fixture!("sift-item", "poe1/rare-body-armour-advanced.txt");
+const POE1_UNIQUE: &str = fixture!("sift-item", "poe1/unique-two-hand-sword-basic.txt");
+const POE2_RING: &str = fixture!("sift-item", "poe2/ee2-rare-with-implicit.txt");
+const POE2_ARMOUR: &str = fixture!("sift-item", "poe2/ee2-armour-high-value-rare-item.txt");
+
+const POE1_ARMOUR_LISTED: &str = fixture!("sift-core", "price_check/poe1-armour.json");
+const POE1_UNIQUE_LISTED: &str = fixture!("sift-core", "price_check/poe1-unique.json");
+const POE1_NO_MATCHES: &str = fixture!("sift-core", "price_check/poe1-no-matches.json");
+const POE2_ARMOUR_LISTED: &str = fixture!("sift-core", "price_check/poe2-armour.json");
+const POE2_THROTTLED: &str = fixture!("sift-core", "price_check/poe2-throttled.json");
+
+/// A loot filter that hides rare rings and shows the rest
+const FILTER: &str = "Hide\n  Class \"Rings\"\n  Rarity Rare\n\nShow\n";
 
 /// 2026-12-21 16:20 UTC, minutes after the cassettes' listings
 const NOW: u64 = 1_797_870_000;
@@ -66,10 +86,12 @@ struct Args {
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum Scenario {
-    /// A Path of Exile 1 rare ring with four listings
+    /// A Path of Exile 1 rare body armour with two pages of listings
     Poe1,
-    /// A Path of Exile 2 rare ring with four listings
+    /// A Path of Exile 2 rare body armour with two pages of listings
     Poe2,
+    /// A Path of Exile 1 unique with an estimated price
+    Unique,
     /// A Path of Exile 1 ring the loot filter hides and no listing matches
     NoMatches,
     /// A Path of Exile 2 ring whose fetch hits the rate limit
@@ -79,54 +101,97 @@ enum Scenario {
 impl Scenario {
     const fn game(self) -> Game {
         match self {
-            Self::Poe1 | Self::NoMatches => Game::Poe1,
+            Self::Poe1 | Self::Unique | Self::NoMatches => Game::Poe1,
             Self::Poe2 | Self::Throttled => Game::Poe2,
         }
     }
 
     const fn item(self) -> &'static str {
-        match self.game() {
-            Game::Poe1 => POE1_RING,
-            Game::Poe2 => POE2_RING,
+        match self {
+            Self::Poe1 => POE1_ARMOUR,
+            Self::Poe2 => POE2_ARMOUR,
+            Self::Unique => POE1_UNIQUE,
+            Self::NoMatches => POE1_RING,
+            Self::Throttled => POE2_RING,
         }
     }
 
     const fn cassette(self) -> &'static str {
         match self {
-            Self::Poe1 => POE1_LISTED,
-            Self::Poe2 => POE2_LISTED,
+            Self::Poe1 => POE1_ARMOUR_LISTED,
+            Self::Poe2 => POE2_ARMOUR_LISTED,
+            Self::Unique => POE1_UNIQUE_LISTED,
             Self::NoMatches => POE1_NO_MATCHES,
             Self::Throttled => POE2_THROTTLED,
         }
     }
-
-    const fn filter(self) -> &'static str {
-        match self {
-            Self::NoMatches => HIDE_RINGS,
-            Self::Poe1 | Self::Poe2 | Self::Throttled => SHOW_RINGS,
-        }
-    }
 }
 
-/// The cassettes' wall clock, so listing ages stay the same
-struct DemoClock;
+/// A clock that starts minutes after the cassettes' listings
+#[derive(Clone, Copy)]
+struct DemoClock {
+    started: Instant,
+}
 
 impl WallClock for DemoClock {
     fn unix_now(&self) -> u64 {
-        NOW
+        NOW.saturating_add(self.started.elapsed().as_secs())
     }
 }
 
-/// A fixture transport that answers after a delay, as a slow network would
-struct Delayed {
-    inner: FixtureTransport,
+/// Replays a cassette after a delay, as a slow network would, and from its
+/// start for every search
+struct Demo {
+    cassette: &'static str,
+    playing: Mutex<Option<Arc<FixtureTransport>>>,
     delay: Duration,
 }
 
-impl HttpTransport for Delayed {
+impl Demo {
+    fn playing(&self, restart: bool) -> Result<Arc<FixtureTransport>, TransportError> {
+        let mut playing = self.playing.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(transport) = playing.as_ref().filter(|_| !restart) {
+            return Ok(Arc::clone(transport));
+        }
+        let transport = Arc::new(FixtureTransport::from_json(self.cassette)?);
+        *playing = Some(Arc::clone(&transport));
+        drop(playing);
+        Ok(transport)
+    }
+}
+
+impl HttpTransport for Demo {
     async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
         tokio::time::sleep(self.delay).await;
-        self.inner.send(request).await
+        let transport = self.playing(request.method == Method::Post)?;
+        transport.send(request).await
+    }
+}
+
+/// Prices of one unique, as poe.ninja would give them
+struct DemoBooks;
+
+impl PriceBooks for DemoBooks {
+    fn price_book(
+        &self,
+        game: Game,
+        league: &LeagueId,
+    ) -> impl Future<Output = Option<Fetched<PriceBook>>> + Send {
+        let mut book = PriceBook::new(game, league.clone(), Rates::new("Chaos Orb"));
+        book.push(PriceLine {
+            category: "UniqueWeapon".to_owned(),
+            name: "Starforge".to_owned(),
+            variant: Some("Infernal Sword, 6L".to_owned()),
+            value: 705.0,
+            change: None,
+            volume: None,
+        });
+        ready(Some(Fetched {
+            value: Arc::new(book),
+            source: Source::PoeNinja,
+            fetched_at: NOW,
+            age: Age::Fresh,
+        }))
     }
 }
 
@@ -140,21 +205,40 @@ fn main() -> Result<()> {
         .worker_threads(2)
         .enable_all()
         .build()?;
-    let (core, channels) = sift_core::channels(game);
-    let transport = Delayed {
-        inner: FixtureTransport::from_json(scenario.cassette())?,
+    let clock = DemoClock {
+        started: Instant::now(),
+    };
+    let (mut core, mut channels) = sift_core::channels(game);
+    core.clock = UnixClock::new(clock);
+    let (prices, requests) = mpsc::channel(4);
+    let (actions, mut clicks) = mpsc::channel(4);
+    channels.services.prices = Some(prices);
+    channels.services.game = Some(actions);
+
+    let transport = Demo {
+        cassette: scenario.cassette(),
+        playing: Mutex::default(),
         delay: Duration::from_millis(args.delay_ms),
     };
     let client = TradeClient::new(transport, TradeApi::new(game), RateLimiter::new(TokioClock));
-    let data = GameData::baseline(game)?.with_filter(Document::parse(scenario.filter(), game));
-    let checker =
-        PriceChecker::new(channels.price_check.clone(), DemoClock).with_game(data, client);
+    let data = GameData::baseline(game)?.with_filter(Document::parse(FILTER, game));
+    let checker = PriceChecker::new(channels.price_check.clone(), clock)
+        .with_books(DemoBooks)
+        .with_game(data, client);
     let core_task = runtime.spawn(sift_core::run(channels));
 
     let check = runtime.spawn(async move {
         let league = LeagueId("Standard".to_owned());
-        if let Err(error) = checker.check(game, scenario.item(), league).await {
-            eprintln!("price check failed: {error}");
+        let check = async {
+            if let Err(error) = checker.check(game, scenario.item(), league).await {
+                eprintln!("price check failed: {error}");
+            }
+        };
+        tokio::join!(check, checker.serve(requests));
+    });
+    runtime.spawn(async move {
+        while let Some(GameAction::Whisper(whisper)) = clicks.recv().await {
+            eprintln!("whisper: {}", whisper.as_str());
         }
     });
 

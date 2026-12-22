@@ -1,0 +1,223 @@
+//! The overlay surface and the window inside it
+//!
+//! One overlay covers the game, as ADR 0004's default layout. It takes
+//! clicks only on the window, the one interactive region, and keyboard focus
+//! only after the user clicks a control, so showing or updating the window
+//! never takes focus from the game. While the window is closed the overlay
+//! is blank and its region empty.
+
+mod window;
+
+use iced::{Point, widget::space};
+use sift_core::{Command, price_check::PriceCheckState};
+use sift_game::Game;
+use sift_platform_api::{
+    InputMode, KeyboardMode, SurfaceId, SurfacePlacement, SurfaceRole, SurfaceSpec,
+};
+use sift_widgets::{Element, theme::SiftTheme};
+
+use crate::{
+    regions::surface,
+    surfaces::window::window,
+    tabs::{self, Action, Context, Tab, Tabs, price::Taken},
+};
+
+/// The overlay covering the game
+pub const OVERLAY: SurfaceId = SurfaceId(0);
+
+/// What the user did in a view
+#[derive(Debug, Clone, PartialEq)]
+pub enum Message {
+    /// Something inside a tab
+    Tab(tabs::Message),
+    /// Open a tab
+    Open(Tab),
+    SelectGame(Game),
+    /// Dragged the window to this place on its surface
+    Moved(Point),
+    Close,
+}
+
+/// What a message asks of the shell
+#[derive(Debug, Clone, PartialEq)]
+pub enum Effect {
+    /// Send this to the core
+    Command(Command),
+    /// Open this web page in the user's browser
+    OpenLink(String),
+    /// Run [`tabs::price::reveal`] once the view shows the new state
+    Reveal,
+}
+
+/// The outcome of a message
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Response {
+    /// Whether the window closed or moved, so that its surfaces and regions
+    /// are no longer what they were
+    pub reshaped: bool,
+    pub effect: Option<Effect>,
+}
+
+/// View state shared by every surface
+#[derive(Debug)]
+pub struct Ui {
+    /// The selected game, which themes the window
+    game: Game,
+    /// The time the view shows, in Unix seconds
+    now: u64,
+    /// Whether the window shows; a new check shows it again
+    open: bool,
+    tab: Tab,
+    tabs: Tabs,
+    /// The window's corner; `None` until the user moves it
+    position: Option<Point>,
+}
+
+impl Ui {
+    /// A closed window for `game` at the Unix time `now`
+    #[must_use]
+    pub fn new(game: Game, now: u64) -> Self {
+        Self {
+            game,
+            now,
+            open: false,
+            tab: Tab::default(),
+            tabs: Tabs::default(),
+            position: None,
+        }
+    }
+
+    /// Take the newest price check from the core; returns whether the view
+    /// changed
+    ///
+    /// A new check opens the window on the price tab of its game. New prices
+    /// for the shown check update it in place and keep what the user
+    /// changed.
+    pub fn price_check(&mut self, state: &PriceCheckState, now: u64) -> bool {
+        match self.tabs.price.price_check(state) {
+            Taken::New(game) => {
+                self.game = game;
+                self.tab = Tab::Price;
+                self.open = true;
+            }
+            Taken::Prices => {}
+            Taken::Unchanged => return false,
+        }
+        self.now = now;
+        self.open
+    }
+
+    /// Follow the game selected in the core; returns whether the view
+    /// changed
+    pub fn select_game(&mut self, game: Game) -> bool {
+        let changed = self.game != game;
+        self.game = game;
+        changed && self.open
+    }
+
+    /// Show the time `now` in ages and countdowns
+    pub const fn tick(&mut self, now: u64) {
+        self.now = now;
+    }
+
+    /// The Unix second at which the view next changes by itself
+    ///
+    /// `None` while the window is closed or its tab shows nothing that
+    /// counts, so the shell needs no timer then.
+    #[must_use]
+    pub fn next_tick(&self) -> Option<u64> {
+        self.open
+            .then(|| self.tabs.next_tick(self.tab, self.context()))
+            .flatten()
+    }
+
+    /// Apply a message at the Unix time `now`
+    pub fn update(&mut self, message: Message, now: u64) -> Response {
+        self.now = now;
+        let reshaped = matches!(message, Message::Moved(_) | Message::Close);
+        let action = match message {
+            Message::Tab(message) => self.tabs.update(message),
+            Message::Open(tab) => Some(Action::Show(tab)),
+            Message::SelectGame(game) => {
+                self.game = game;
+                Some(Action::Command(Command::SelectGame(game)))
+            }
+            Message::Moved(position) => {
+                self.position = Some(position);
+                None
+            }
+            Message::Close => {
+                self.open = false;
+                None
+            }
+        };
+        let effect = action.and_then(|action| match action {
+            Action::Command(command) => Some(Effect::Command(command)),
+            Action::OpenLink(url) => Some(Effect::OpenLink(url)),
+            Action::Reveal => Some(Effect::Reveal),
+            Action::Show(tab) => {
+                self.tab = tab;
+                None
+            }
+        });
+        Response { reshaped, effect }
+    }
+
+    /// Whether the window shows
+    #[must_use]
+    pub const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// The tab that shows while the window is open
+    #[must_use]
+    pub const fn tab(&self) -> Tab {
+        self.tab
+    }
+
+    /// The surfaces the UI wants
+    #[must_use]
+    pub const fn surfaces(&self) -> [SurfaceSpec; 1] {
+        let keyboard = if self.open {
+            KeyboardMode::OnDemand
+        } else {
+            KeyboardMode::None
+        };
+        [SurfaceSpec {
+            id: OVERLAY,
+            role: SurfaceRole::Overlay,
+            placement: SurfacePlacement::CoverGame,
+            input: InputMode::Regions,
+            keyboard,
+            visible: true,
+        }]
+    }
+
+    /// The theme of every surface: the selected game's
+    #[must_use]
+    pub const fn theme(&self) -> SiftTheme {
+        SiftTheme::new(self.game)
+    }
+
+    const fn context(&self) -> Context {
+        Context {
+            theme: self.theme(),
+            now: self.now,
+        }
+    }
+
+    /// The view of one surface
+    #[must_use]
+    pub fn view(&self, id: SurfaceId) -> Element<'_, Message> {
+        let content = if id == OVERLAY && self.open {
+            let context = self.context();
+            let margin = context.theme.tokens().space.xxl.0;
+            let position = self.position.unwrap_or_else(|| Point::new(margin, margin));
+            let tab = self.tabs.view(self.tab, context).map(Message::Tab);
+            window(&context.theme, position, self.tab, tab)
+        } else {
+            space().into()
+        };
+        surface(id, content)
+    }
+}

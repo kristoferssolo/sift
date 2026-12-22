@@ -3735,6 +3735,7 @@ dependencies = [
  "sift-filter",
  "sift-game",
  "sift-net",
+ "sift-pricing",
  "sift-shell",
  "sift-shell-winit",
  "sift-store",
@@ -3916,6 +3917,7 @@ dependencies = [
  "sift-shell",
  "sift-ui",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -3977,6 +3979,7 @@ dependencies = [
  "sift-game",
  "sift-item",
  "sift-platform-api",
+ "sift-pricing",
  "sift-theme",
  "sift-trade",
  "sift-widgets",

@@ -5,19 +5,15 @@
 //! logged instead of applied (PoC-M1); `Passive` surfaces ignore the mouse as
 //! a whole and every other surface takes all clicks. Keyboard modes need no
 //! work: regular windows take focus when clicked.
-use std::{
-    collections::BTreeMap,
-    fmt,
-    io::{self, Write as _},
-};
+use std::{collections::BTreeMap, fmt};
 
 use iced::{Point, Size, Task, window};
 use sift_platform_api::{InputMode, SurfaceId, SurfacePlacement, SurfaceRect, SurfaceSpec};
 use sift_shell::{SurfaceHost, SurfaceUpdate};
 
 /// Size of a surface that covers the game, which a regular window stands in
-/// for without a game to cover
-const COVER_GAME_SIZE: Size = Size::new(960.0, 540.0);
+/// for without a game to cover: room for the whole window and its margin
+const COVER_GAME_SIZE: Size = Size::new(960.0, 920.0);
 
 /// Window operations queued by [`Surfaces`](sift_shell::Surfaces) changes
 pub(super) struct Windows<M> {
@@ -107,8 +103,8 @@ impl<M: Send + 'static> SurfaceHost for Windows<M> {
     }
 
     fn set_input_region(&mut self, id: SurfaceId, region: &[SurfaceRect]) {
-        let mut stderr = io::stderr().lock();
-        let _ = writeln!(stderr, "{}", RegionReport { id, region });
+        let regions = RegionReport(region);
+        tracing::debug!(surface = id.0, %regions, "interactive regions changed");
     }
 }
 
@@ -161,16 +157,13 @@ fn passthrough<M: Send + 'static>(id: window::Id, input: InputMode) -> Task<M> {
     }
 }
 
-/// One log line for a changed input region
-struct RegionReport<'a> {
-    id: SurfaceId,
-    region: &'a [SurfaceRect],
-}
+/// Input regions as one readable log field
+struct RegionReport<'a>(&'a [SurfaceRect]);
 
 impl fmt::Display for RegionReport<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "sift-shell: surface {} interactive regions [", self.id.0)?;
-        for (index, rect) in self.region.iter().enumerate() {
+        f.write_str("[")?;
+        for (index, rect) in self.0.iter().enumerate() {
             let separator = if index == 0 { "" } else { ", " };
             write!(
                 f,
@@ -285,21 +278,10 @@ mod tests {
                 height: 1,
             },
         ];
-        let report = RegionReport {
-            id: SurfaceId(0),
-            region: &region,
-        };
         assert_eq!(
-            report.to_string(),
-            "sift-shell: surface 0 interactive regions [180x40+24+24, 1x1+0+-2]"
+            RegionReport(&region).to_string(),
+            "[180x40+24+24, 1x1+0+-2]"
         );
-        let empty = RegionReport {
-            id: SurfaceId(1),
-            region: &[],
-        };
-        assert_eq!(
-            empty.to_string(),
-            "sift-shell: surface 1 interactive regions []"
-        );
+        assert_eq!(RegionReport(&[]).to_string(), "[]");
     }
 }

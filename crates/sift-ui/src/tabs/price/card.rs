@@ -1,0 +1,458 @@
+//! One price check as the tab shows it: the item, the query its controls
+//! edit, and the listings with the open one
+
+use iced::Size;
+use sift_core::{
+    Command, GameAction,
+    price_check::{CheckId, Estimate, Failure, More, PriceCheck, Prices, Request, SearchId},
+};
+use sift_filter::Visibility;
+use sift_game::{Game, LeagueId};
+use sift_trade::{Listing, ListingId, TradeQuery, search_page};
+use sift_widgets::{
+    Element,
+    theme::{SiftTheme, TextClass},
+};
+
+use crate::tabs::{
+    Action, Tab,
+    price::{
+        Message, chips, clock, listing,
+        mods::{ModEntry, ModList},
+        text, view,
+    },
+};
+
+/// One price check's card
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Card {
+    pub(super) id: CheckId,
+    pub(super) game: Game,
+    pub(super) league: LeagueId,
+    pub(super) name: String,
+    pub(super) base: Option<String>,
+    /// The name's colour
+    pub(super) rarity: TextClass,
+    pub(super) verdict: Option<Visibility>,
+    pub(super) estimate: Option<Estimate>,
+    /// The search as the controls show it; Search sends it
+    pub(super) query: TradeQuery,
+    mods: ModList,
+    /// The search `prices` belong to
+    pub(super) search: SearchId,
+    pub(super) prices: Prices,
+    /// The listing that shows its full item
+    pub(super) open: Option<ListingId>,
+    scroll: Scroll,
+}
+
+/// How far the user got through a search's listings
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Scroll {
+    offset: f32,
+    /// How many listings there were when scrolling last asked for more
+    asked_at: Option<usize>,
+}
+
+impl Card {
+    pub(super) fn new(check: &PriceCheck) -> Self {
+        let item = &check.card.item;
+        let query = check.card.query.clone();
+        let mods = ModList::new(&query);
+        Self {
+            id: check.id,
+            game: item.game(),
+            league: check.league.clone(),
+            name: item.name().to_owned(),
+            base: item.base().map(str::to_owned),
+            rarity: text::rarity_class(item.rarity()),
+            verdict: check.card.verdict,
+            estimate: check.estimate.clone(),
+            query,
+            mods,
+            search: check.search,
+            prices: check.prices.clone(),
+            open: None,
+            scroll: Scroll::default(),
+        }
+    }
+
+    /// Take the newest prices of this card's check, keeping what the user
+    /// changed; returns whether anything changed
+    pub(super) fn refresh(&mut self, check: &PriceCheck) -> bool {
+        if self.search == check.search
+            && self.prices == check.prices
+            && self.estimate == check.estimate
+        {
+            return false;
+        }
+        if self.search != check.search {
+            self.search = check.search;
+            self.open = None;
+            self.scroll = Scroll::default();
+        }
+        self.prices = check.prices.clone();
+        self.estimate.clone_from(&check.estimate);
+        true
+    }
+
+    /// Every mod of the item in its order, searchable or not
+    pub(super) fn mod_entries(&self) -> impl Iterator<Item = ModEntry<'_>> {
+        self.mods.entries(&self.query)
+    }
+
+    /// The priced listings, cheapest first
+    pub(super) fn listings(&self) -> impl Iterator<Item = &Listing> {
+        let results = match &self.prices {
+            Prices::Listed(results) => results.listings.as_slice(),
+            Prices::Loading | Prices::Failed(_) => &[],
+        };
+        results.iter().filter(|listing| listing.price.is_some())
+    }
+
+    /// Whether listings are left to fetch
+    pub(super) const fn more(&self) -> More {
+        match &self.prices {
+            Prices::Listed(results) => results.more,
+            Prices::Loading | Prices::Failed(_) => More::None,
+        }
+    }
+
+    pub(super) fn update(&mut self, message: Message) -> Option<Action> {
+        match message {
+            Message::ToggleChip(chip) => {
+                chips::toggle(&mut self.query, chip);
+                None
+            }
+            Message::Search => Some(Action::Command(Command::Prices(Request::Search {
+                check: self.id,
+                query: self.query.clone(),
+            }))),
+            Message::OpenTrade => search_page(&self.league, &self.query)
+                .ok()
+                .map(Action::OpenLink),
+            Message::EditRule => Some(Action::Show(Tab::Filter)),
+            Message::ToggleListing(id) => {
+                let opened = self.open.as_ref() != Some(&id);
+                self.open = opened.then_some(id);
+                opened.then_some(Action::Reveal)
+            }
+            Message::Whisper(id) => {
+                let listing = self.listings().find(|listing| listing.id == id)?;
+                let whisper = listing::whisper(listing)?.clone();
+                Some(Action::Command(Command::Game(GameAction::Whisper(whisper))))
+            }
+            Message::More => Some(self.fetch_more()),
+            Message::Scrolled { offset, near_end } => {
+                let down = offset > self.scroll.offset;
+                self.scroll.offset = offset;
+                let listed = self.listings().count();
+                let ask = down
+                    && near_end
+                    && self.more() == More::Available
+                    && self.scroll.asked_at != Some(listed);
+                ask.then(|| {
+                    self.scroll.asked_at = Some(listed);
+                    self.fetch_more()
+                })
+            }
+            // Editing the mods arrives with U2
+            Message::ToggleMod(_) | Message::Min(..) | Message::Max(..) => None,
+        }
+    }
+
+    const fn fetch_more(&self) -> Action {
+        Action::Command(Command::Prices(Request::More(self.search)))
+    }
+
+    /// When a shown age or countdown next reads differently
+    pub(super) fn next_tick(&self, now: u64) -> Option<u64> {
+        let listed = self.listings().map(|listing| listing.listed.unix_seconds());
+        let ages = clock::ages_change(listed, now);
+        let failure = match (&self.prices, self.more()) {
+            (Prices::Failed(failure), _) => Some(*failure),
+            (_, More::Failed(failure)) => Some(failure),
+            _ => None,
+        };
+        let countdown = failure
+            .and_then(Failure::retry_at)
+            .and_then(|until| clock::wait_changes(until, now));
+        ages.into_iter().chain(countdown).min()
+    }
+
+    pub(super) fn view(&self, theme: &SiftTheme, now: u64, size: Size) -> Element<'_, Message> {
+        view::card(self, theme, now, size)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::Write as _;
+
+    use sift_core::price_check::{GameData, Results};
+    use sift_trade::FetchResult;
+
+    use super::*;
+    use crate::tabs::price::{ChipFilter, mods::ModLine};
+
+    const POE1_RING: &str =
+        include_str!("../../../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
+    const POE2_RING: &str =
+        include_str!("../../../../sift-item/tests/fixtures/poe2/ee2-rare-with-implicit.txt");
+    const POE1_BOOTS: &str = include_str!(
+        "../../../../sift-item/tests/fixtures/poe1/influenced-fractured-boots-advanced.txt"
+    );
+    const POE1_FLASK: &str =
+        include_str!("../../../../sift-item/tests/fixtures/poe1/magic-life-flask-advanced.txt");
+    /// 2026-12-21 16:20 UTC
+    const NOW: u64 = 1_797_870_000;
+
+    fn check(game: Game, prices: Prices) -> PriceCheck {
+        match game {
+            Game::Poe1 => check_item(game, POE1_RING, prices),
+            Game::Poe2 => check_item(game, POE2_RING, prices),
+        }
+    }
+
+    fn check_item(game: Game, text: &str, prices: Prices) -> PriceCheck {
+        let filter = sift_filter::Document::parse("Show\n  Class \"Rings\"\n", game);
+        let data = GameData::baseline(game).unwrap().with_filter(filter);
+        PriceCheck {
+            id: CheckId(7),
+            league: LeagueId("Standard".to_owned()),
+            card: data.prepare(text).unwrap(),
+            estimate: None,
+            search: SearchId(1),
+            prices,
+        }
+    }
+
+    /// Fetched listings at `amounts` in `currency`, listed `minutes` ago
+    fn listed(currency: &str, rows: &[(f64, u32, u64)]) -> Prices {
+        let entries: Vec<String> = rows
+            .iter()
+            .enumerate()
+            .map(|(index, (amount, level, minutes))| {
+                let seconds = NOW.saturating_sub(minutes.saturating_mul(60));
+                let time = format!(
+                    "2026-12-21T{:02}:{:02}:{:02}Z",
+                    seconds % 86_400 / 3600,
+                    seconds % 3600 / 60,
+                    seconds % 60
+                );
+                format!(
+                    r#"{{"id":"l{index}","listing":{{"indexed":"{time}","price":{{"type":"~b/o","amount":{amount},"currency":"{currency}"}},"account":{{"name":"s#1","online":null}}}},"item":{{"typeLine":"Ring","ilvl":{level},"identified":true}}}}"#
+                )
+            })
+            .collect();
+        let body = format!(r#"{{"result":[{}]}}"#, entries.join(","));
+        let fetched = FetchResult::parse(200, body.as_bytes()).unwrap();
+        assert!(fetched.invalid.is_empty(), "{:?}", fetched.invalid);
+        Prices::Listed(Results {
+            total: 18,
+            inexact: false,
+            listings: fetched.listings,
+            more: More::Available,
+        })
+    }
+
+    /// The card as text, row by row, for snapshot-style comparison
+    fn outline(card: &Card) -> String {
+        let mut out = String::new();
+        let check = |on| if on { "[x]" } else { "[ ]" };
+        let verdict = card.verdict.map_or("", |v| v.name());
+        let base = card.base.as_deref().unwrap_or_default();
+        let _ = writeln!(out, "{} / {base} | {verdict}", card.name);
+        let words = |lines: &[ModLine]| {
+            let lines: Vec<String> = lines
+                .iter()
+                .map(|line| {
+                    line.value.as_ref().map_or_else(
+                        || line.text.clone(),
+                        |value| format!("{value} {}", line.text),
+                    )
+                })
+                .collect();
+            lines.join(" / ")
+        };
+        for chip in chips::chips(&card.query) {
+            let _ = writeln!(out, "({}) {}", if chip.on { "x" } else { " " }, chip.label);
+        }
+        for entry in card.mod_entries() {
+            let _ = match entry {
+                ModEntry::Filter { included, row, .. } => writeln!(
+                    out,
+                    "{} {} | {} | {}",
+                    check(included),
+                    words(&row.lines),
+                    row.min,
+                    row.max
+                ),
+                ModEntry::Unsearchable(lines) => {
+                    writeln!(out, "{} | Not searchable", words(lines))
+                }
+            };
+        }
+        let _ = writeln!(
+            out,
+            "{} | {}",
+            text::count(&card.prices).unwrap_or_default(),
+            card.league.0
+        );
+        if let Some((text, _)) = text::notice(&card.prices, NOW) {
+            let _ = writeln!(out, "{text}");
+        }
+        for listing in card.listings() {
+            let price = listing.price.as_ref().map(text::price).unwrap();
+            let age = clock::age(listing.listed.unix_seconds(), NOW);
+            let _ = writeln!(out, "{price} | {} | {age}", listing.seller.account);
+        }
+        if let Some((text, _)) = text::more(card.more(), NOW) {
+            let _ = writeln!(out, "{text}");
+        }
+        out
+    }
+
+    #[test]
+    fn the_poe2_card_shows_its_listings() {
+        let prices = listed(
+            "exalted",
+            &[(2.0, 78, 6), (2.0, 81, 24), (3.0, 79, 60), (4.0, 80, 180)],
+        );
+        let card = Card::new(&check(Game::Poe2, prices));
+        assert_eq!(
+            outline(&card),
+            "\
+Rune Loop / Prismatic Ring | Show
+( ) Item level 79
+(x) Prismatic Ring
+[x] +8% to all Elemental Resistances | 7 | 
+[x] +143 to Evasion Rating | 128 | 
+[x] +12 to Strength | 10 | 
+[x] 8% increased Mana Regeneration Rate | 7 | 
+[x] 5% increased Light Radius | 4 | 
+[x] +15% to Cold Resistance | 13 | 
+18 listings | Standard
+2 Exalted | s#1 | 6 min ago
+2 Exalted | s#1 | 24 min ago
+3 Exalted | s#1 | 1 hr ago
+4 Exalted | s#1 | 3 hr ago
+Load more
+"
+        );
+    }
+
+    #[test]
+    fn the_poe1_card_renders_before_its_prices() {
+        let card = Card::new(&check(Game::Poe1, Prices::Loading));
+        assert_eq!(
+            outline(&card),
+            "\
+Rapture Loop / Two-Stone Ring | Show
+( ) Item level 84
+(x) Two-Stone Ring
+[x] +14% to Fire and Cold Resistances | 12 | 
+[x] +42 to maximum Life | 37 | 
+[x] +38% to Lightning Resistance | 34 | 
+[x] Adds 4 to 9 Physical Damage to Attacks | 5 | 
+[ ] +12% to Fire Resistance | 10 | 
+Searching… | Standard
+"
+        );
+    }
+
+    #[test]
+    fn a_stat_of_several_lines_shows_them_all_and_a_failure_replaces_the_listings() {
+        let failed = Prices::Failed(Failure::RateLimited { until: NOW + 60 });
+        let card = Card::new(&check_item(Game::Poe1, POE1_FLASK, failed));
+        assert_eq!(
+            outline(&card),
+            "\
+Bubbling Divine Life Flask of Staunching /  | Show
+( ) Quality 20%
+(x) Item level 84
+[x] 50% reduced Amount Recovered | -55 | 
+[x] 135% increased Recovery rate | 121 | 
+[x] 50% of Recovery applied Instantly | 45 | 
+[x] Grants Immunity to Bleeding for 13 seconds if used while Bleeding / \
+Grants Immunity to Corrupted Blood for 13 seconds if used while affected by Corrupted Blood | 11 | 
+ | Standard
+Rate limited, retry in 60 s
+"
+        );
+    }
+
+    #[test]
+    fn a_mod_the_search_ignores_keeps_its_place_on_the_item() {
+        let card = Card::new(&check_item(Game::Poe1, POE1_BOOTS, Prices::Loading));
+        assert_eq!(
+            outline(&card),
+            "\
+Dusk Stride / Two-Toned Boots | Show
+( ) 4 links
+( ) Item level 86
+(x) Two-Toned Boots
+[x] +14% to Fire and Lightning Resistances | 12 | 
+[x] 12% chance to avoid being Stunned | 10 | 
+[x] 35% increased Movement Speed | 31 | 
+Nearby Enemies have -9% to Fire Resistance | Not searchable
+[x] +38% to Lightning Resistance | 34 | 
+[x] Has Crusader Influence |  | 
+Searching… | Standard
+"
+        );
+    }
+
+    #[test]
+    fn new_prices_keep_what_the_user_changed() {
+        let mut check = check(Game::Poe1, Prices::Loading);
+        let mut card = Card::new(&check);
+        card.mods.rows[1].min = "40".to_owned();
+        card.update(Message::ToggleChip(ChipFilter::Item(0)));
+        let query = card.query.clone();
+        assert_ne!(query, check.card.query);
+        check.prices = listed("chaos", &[(5.0, 83, 4)]);
+        assert!(card.refresh(&check));
+        assert!(!card.refresh(&check), "the same prices change nothing");
+        assert_eq!(card.mods.rows[1].min, "40");
+        assert_eq!(card.query, query);
+        assert_eq!(card.prices, check.prices);
+    }
+
+    #[test]
+    fn scrolling_down_to_the_end_asks_for_more_once() {
+        let mut check = check(Game::Poe1, listed("chaos", &[(5.0, 83, 4)]));
+        let mut card = Card::new(&check);
+        let scroll =
+            |card: &mut Card, offset, near_end| card.update(Message::Scrolled { offset, near_end });
+        let more = Some(Action::Command(Command::Prices(Request::More(
+            check.search,
+        ))));
+        assert_eq!(scroll(&mut card, 0.0, true), None, "shown, not scrolled");
+        assert_eq!(scroll(&mut card, 40.0, false), None);
+        assert_eq!(scroll(&mut card, 80.0, true), more);
+        assert_eq!(scroll(&mut card, 90.0, true), None, "already asked");
+
+        let Prices::Listed(results) = &mut check.prices else {
+            panic!("the check has listings");
+        };
+        results.more = More::Failed(Failure::Busy);
+        card.refresh(&check);
+        assert_eq!(scroll(&mut card, 99.0, true), None, "failures wait");
+        assert_eq!(card.update(Message::More), more, "for a click");
+    }
+
+    #[test]
+    fn mod_controls_wait_for_u2() {
+        let mut card = Card::new(&check(Game::Poe2, Prices::Loading));
+        let before = card.clone();
+        for message in [
+            Message::ToggleMod(0),
+            Message::Min(1, "1".to_owned()),
+            Message::Max(1, "2".to_owned()),
+        ] {
+            assert_eq!(card.update(message.clone()), None, "{message:?}");
+        }
+        assert_eq!(card, before);
+    }
+}

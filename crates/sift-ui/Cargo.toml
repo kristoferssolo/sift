@@ -24,3 +24,6 @@ sift-widgets.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 iced = { workspace = true, features = ["x11", "wayland"] }
+
+[dev-dependencies]
+sift-pricing.workspace = true

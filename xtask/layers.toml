@@ -79,7 +79,7 @@ layer = 6
 [sift-shell-winit]
 layer = 6
 peers = ["sift-shell"]
-external = ["iced", "tokio"]
+external = ["iced", "tokio", "tracing"]
 
 [sift-app]
 layer = 6
