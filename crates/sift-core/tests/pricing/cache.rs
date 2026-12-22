@@ -6,7 +6,7 @@ use sift_core::pricing::{Age, PricingError};
 use sift_game::{Game, LeagueId};
 use sift_pricing::Source;
 
-use crate::{Hang, Harness, NINJA_POE1, Replay, ok, respond, runtime};
+use crate::{Hang, Harness, NINJA_POE1, Replay, ok, respond, runtime, until};
 
 fn covens() -> LeagueId {
     LeagueId("Covens".to_owned())
@@ -217,17 +217,21 @@ fn a_cancelled_request_frees_its_host() {
         let replay = Replay::new(vec![ok(NINJA_POE1, "ninja-poe1-dense.json")]);
         let hanging = Hang::new(replay.clone());
         let service = harness.service(&hanging).await;
+        let league = covens();
 
-        let cancelled = tokio::time::timeout(
-            Duration::from_millis(50),
-            service.price_book(Game::Poe1, &covens()),
-        )
-        .await;
-        assert!(cancelled.is_err(), "the first request never answers");
+        // Cancel only once the request is in flight and holds its host's slot;
+        // before that, the second request would be the one that hangs
+        tokio::select! {
+            _ = service.price_book(Game::Poe1, &league) => {
+                panic!("the first request never answers")
+            }
+            () = until(|| hanging.is_hung()) => {}
+        }
+        assert!(hanging.was_abandoned());
         // A leaked permit would keep the host discovering for 30 seconds
         let book = tokio::time::timeout(
             Duration::from_secs(5),
-            service.price_book(Game::Poe1, &covens()),
+            service.price_book(Game::Poe1, &league),
         )
         .await
         .expect("the host is free again");
