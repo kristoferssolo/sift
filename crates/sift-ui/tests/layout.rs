@@ -6,7 +6,10 @@
 
 pub mod common;
 
-use common::{NOW, active, check, listed, screen::Screen};
+use common::{
+    NOW, active, check, listed,
+    screen::{Screen, assert_nothing_sticks_out},
+};
 use iced::{Point, Size, advanced::Layout};
 use sift_core::price_check::{Failure, More, Prices, Results};
 use sift_game::Game;
@@ -22,20 +25,6 @@ fn window(game: Game, prices: Prices) -> Ui {
     let mut ui = Ui::new(game, NOW);
     ui.price_check(&active(check(1, game, prices)), NOW);
     ui
-}
-
-/// Every widget lies inside the width of the one around it
-fn assert_nothing_sticks_out(layout: Layout<'_>, path: &str) {
-    let outer = layout.bounds();
-    for (index, child) in layout.children().enumerate() {
-        let inner = child.bounds();
-        let path = format!("{path}.{index}");
-        assert!(
-            inner.x >= outer.x - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5,
-            "{path}: {inner:?} sticks out of {outer:?}"
-        );
-        assert_nothing_sticks_out(child, &path);
-    }
 }
 
 #[test]

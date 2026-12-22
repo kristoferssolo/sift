@@ -8,6 +8,7 @@ use sift_core::{
     Command, GameAction,
     price_check::{CheckId, Failure, More, PriceCheckState, Prices, Request, SearchId},
 };
+use sift_filter::Visibility;
 use sift_game::Game;
 use sift_platform_api::{InputMode, KeyboardMode};
 use sift_trade::TradeQuery;
@@ -122,6 +123,21 @@ fn the_verdict_leads_to_the_filter_editor() {
     let mut ui = open(Game::Poe1, listed());
     assert_eq!(send(&mut ui, PriceMessage::EditRule), None);
     assert_eq!(ui.tab(), Tab::Filter);
+}
+
+#[test]
+fn a_saved_filter_corrects_the_shown_verdict() {
+    let mut check = check(1, Game::Poe1, listed());
+    let mut ui = Ui::new(Game::Poe1, NOW);
+    ui.price_check(&active(check.clone()), NOW);
+    send(
+        &mut ui,
+        PriceMessage::ToggleChip(CheckId(1), ChipFilter::Base),
+    );
+    let query = searched(&mut ui);
+    check.card.verdict = Some(Visibility::Hide);
+    assert!(ui.price_check(&active(check), NOW), "a new verdict redraws");
+    assert_eq!(searched(&mut ui), query, "the user's changes stay");
 }
 
 #[test]

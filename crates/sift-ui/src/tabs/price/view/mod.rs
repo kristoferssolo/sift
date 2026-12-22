@@ -9,10 +9,7 @@ mod reveal;
 
 use iced::{
     Length, Padding, Size,
-    widget::{
-        column, container, keyed_column,
-        scrollable::{Direction, Scrollable, Scrollbar},
-    },
+    widget::{column, container, keyed_column},
 };
 use sift_widgets::{
     Element,
@@ -20,6 +17,7 @@ use sift_widgets::{
     widget::{Fill, FocusWalk, hairline},
 };
 
+use crate::tabs::parts::scroll;
 pub use crate::tabs::price::view::reveal::reveal;
 use crate::tabs::price::{
     Message,
@@ -67,14 +65,4 @@ pub(super) fn card<'a>(
     let content = Fill::new(top, listings, size.height, t.listing.min_height.0);
     // Around the scrollable, so a mod reached by key scrolls into view
     FocusWalk::new(scroll(theme, content), Message::Search).into()
-}
-
-/// `content` behind a thin vertical scrollbar
-fn scroll<'a>(
-    theme: &SiftTheme,
-    content: impl Into<Element<'a, Message>>,
-) -> Scrollable<'a, Message, SiftTheme> {
-    let width = theme.tokens().space.sm.0;
-    let bar = Scrollbar::new().width(width).scroller_width(width);
-    Scrollable::with_direction(content, Direction::Vertical(bar)).height(Length::Fill)
 }

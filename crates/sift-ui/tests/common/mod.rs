@@ -1,8 +1,10 @@
-//! Price checks for the window tests
+//! Price checks and loot filters for the window tests
 
+pub mod filter;
 pub mod screen;
+pub mod sweep;
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use sift_core::price_check::{
     CheckId, Estimate, GameData, More, PriceCheck, PriceCheckState, Prices, Results, SearchId,
@@ -20,6 +22,23 @@ const CUIRASS: &str =
 /// 2026-12-21 16:20 UTC
 pub const NOW: u64 = 1_797_870_000;
 
+static POE1: LazyLock<GameData> = LazyLock::new(|| load(Game::Poe1));
+static POE2: LazyLock<GameData> = LazyLock::new(|| load(Game::Poe2));
+
+fn load(game: Game) -> GameData {
+    let filter = Document::parse("Show\n", game);
+    GameData::baseline(game).unwrap().with_filter(filter)
+}
+
+/// The data of `game` with a filter that shows everything, loaded once
+#[must_use]
+pub fn data(game: Game) -> &'static GameData {
+    match game {
+        Game::Poe1 => &POE1,
+        Game::Poe2 => &POE2,
+    }
+}
+
 /// A check of a body armour of `game` that has `prices`
 ///
 /// # Panics
@@ -31,9 +50,7 @@ pub fn check(id: u64, game: Game, prices: Prices) -> PriceCheck {
         Game::Poe1 => REGALIA,
         Game::Poe2 => CUIRASS,
     };
-    let filter = Document::parse("Show\n", game);
-    let data = GameData::baseline(game).unwrap().with_filter(filter);
-    let card = data.prepare(text).unwrap();
+    let card = data(game).prepare(text).unwrap();
     PriceCheck {
         id: CheckId(id),
         league: LeagueId("Standard".to_owned()),

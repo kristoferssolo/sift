@@ -13,7 +13,7 @@ const DAY: u64 = 86_400;
 const LONG_WAIT: u64 = 120;
 
 /// How long ago `then` was, in whole minutes, hours or days
-pub(super) fn age(then: u64, now: u64) -> String {
+pub(in crate::tabs) fn age(then: u64, now: u64) -> String {
     let seconds = now.saturating_sub(then);
     match (seconds / DAY, seconds / HOUR) {
         (0, 0) => format!("{} min ago", (seconds / MINUTE).max(1)),

@@ -9,7 +9,7 @@
 mod window;
 
 use iced::{Point, widget::space};
-use sift_core::{Command, price_check::PriceCheckState};
+use sift_core::{Command, filter_editor::FilterState, price_check::PriceCheckState};
 use sift_game::Game;
 use sift_platform_api::{
     InputMode, KeyboardMode, SurfaceId, SurfacePlacement, SurfaceRole, SurfaceSpec,
@@ -94,6 +94,7 @@ impl Ui {
     /// for the shown check update it in place and keep what the user
     /// changed.
     pub fn price_check(&mut self, state: &PriceCheckState, now: u64) -> bool {
+        self.tabs.filter.price_check(state);
         match self.tabs.price.price_check(state) {
             Taken::New(game) => {
                 self.game = game;
@@ -105,6 +106,17 @@ impl Ui {
         }
         self.now = now;
         self.open
+    }
+
+    /// Take the newest loot filters from the core; returns whether the view
+    /// changed
+    pub fn filter(&mut self, state: &FilterState, now: u64) -> bool {
+        let shows = self.open && self.tab == Tab::Filter;
+        let changed = self.tabs.filter.filter(state) && shows;
+        if changed {
+            self.now = now;
+        }
+        changed
     }
 
     /// Follow the game selected in the core; returns whether the view
