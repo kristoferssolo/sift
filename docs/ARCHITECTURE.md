@@ -46,7 +46,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 1 | `sift-trade` | Sans-IO trade client: query model, request builder, response parsing, rate-limit state machine | serde, serde_json |
 | 1 | `sift-pricing` | Economy models, price estimation, currency conversion, sans-IO feeds (Currency Exchange, poe.ninja, leagues): URL, cache policy and response parsing | serde, serde_json |
 | 1 | `sift-filter` | Lossless filter document, matcher and label preview; edit operations with undo and diff, tiers from FilterBlade tags | none |
-| 1 | `sift-regex` | Stash and map search regex generation | none |
+| 1 | `sift-regex` | Stash and map search regex generation | serde |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
 | 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport; `TradeClient` price checks (search then fetch, each under a `sift-trade` limiter permit, with cancellation) | reqwest, rustls, tokio |
 | 2 | `sift-store` | Settings files and migrations, loot filter files (atomic saves, conflict detection, checkpoints), SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
