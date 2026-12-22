@@ -110,8 +110,12 @@ impl Scene {
         }
     }
 
-    /// Toggles a mod, then rebuilds, lays out and records the card
+    /// Clears the previous frame, toggles a mod, then rebuilds, lays out and
+    /// records the card. iced renders recorded layers without clearing them,
+    /// so each frame starts with a reset, as the windowed runtime does
     fn record(&mut self, renderer: &mut Renderer) {
+        let viewport = Rectangle::new(Point::ORIGIN, TARGET);
+        renderer.reset(viewport);
         let style = Style {
             text_color: color(self.theme.tokens().color.text),
         };
@@ -122,7 +126,6 @@ impl Scene {
         let node = element
             .as_widget_mut()
             .layout(&mut self.tree, renderer, &limits);
-        let viewport = Rectangle::new(Point::ORIGIN, TARGET);
         // iced widgets settle their hover and enabled status on redraw
         let redraw = Event::Window(window::Event::RedrawRequested(Instant::now()));
         let mut messages = Vec::new();
@@ -156,10 +159,7 @@ fn record_card(bencher: Bencher<'_, '_>) {
         return;
     };
     let mut scene = Scene::new();
-    bencher.bench_local(|| {
-        scene.record(&mut renderer);
-        renderer.reset(Rectangle::new(Point::ORIGIN, TARGET));
-    });
+    bencher.bench_local(|| scene.record(&mut renderer));
 }
 
 /// The whole redraw: recording, then rendering, waiting and reading back
