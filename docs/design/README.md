@@ -6,13 +6,14 @@ Approved static mocks and the visual decisions behind them. See [ADR 0011](../ad
 | --- | --- |
 | [`tokens.css`](tokens.css) | CSS custom properties generated from [`crates/sift-theme/tokens.toml`](../../crates/sift-theme/tokens.toml) (D2); every new mock links it |
 | [`mocks/tabbed/index.html`](mocks/tabbed/index.html) | Selected layout and colours (tabbed, D7), PoE1 and PoE2; see its [README](mocks/tabbed/README.md) |
+| [`mocks/tabs/`](mocks/tabs/README.md) | Approved economy audit, regex, history and settings tabs (D8), PoE1 and PoE2 |
 | [`mocks/glacier.html`](mocks/glacier.html) | Approved app icon rendering (D5) |
 
 ## Visual direction
 
 **Selected: the tabbed layout**, variant "A · Close", chosen by the user on 2026-12-22 as the layout and colour reference (D7). It replaces List ([ADR 0011](../adr/0011-design-system.md)).
 
-One compact window with a tab bar: price check, filter editor, economy audit, regex, history and settings, with unfinished tabs clearly marked. The panel is flat and near-black with no ornament. A warm accent marks the open tab, the main action, included mod values and prices. PoE1 is a neutral near-black with orange and PoE2 a blue-black with paler amber; the layout and type are the same for both. The window narrows to phone width, and text meets WCAG AA contrast.
+One compact window with a tab bar: price check, filter editor, economy audit, regex, history and settings, with unfinished tabs clearly marked. The last four have their own [mocks](mocks/tabs/README.md) (D8). The panel is flat and near-black with no ornament. A warm accent marks the open tab, the main action, included mod values and prices. PoE1 is a neutral near-black with orange and PoE2 a blue-black with paler amber; the layout and type are the same for both. The window narrows to phone width, and text meets WCAG AA contrast.
 
 The price check tab keeps List's inline mod rows with editable min and max bounds. It adds chips for links or sockets, quality, item level and base type, a Search button, and scrolling listings that expand to the full item with a whisper or hideout button.
 
