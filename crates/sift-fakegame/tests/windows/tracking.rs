@@ -104,11 +104,12 @@ fn discovers_a_game_that_was_running_before_tracking() {
 #[test]
 fn alt_tab_away_blurs_and_back_refocuses() {
     let _serial = serial();
+    // Started first: a new window takes the foreground from the game
+    let other = FakeGame::spawn(&["--class", "SiftNotTheGame", "--title", "notes"]);
     let sink = Recorder::new();
     let mut backend = WindowsBackend::new(sink.clone()).unwrap();
     backend.start().unwrap();
     let game = FakeGame::spawn(&[]);
-    let other = FakeGame::spawn(&["--class", "SiftNotTheGame", "--title", "notes"]);
     focus(game.window);
     sink.expect("focus", |event| focused(event, &game, true));
 

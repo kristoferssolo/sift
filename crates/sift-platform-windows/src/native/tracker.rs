@@ -260,16 +260,18 @@ impl TrackerState {
         self.tracker
             .handle(signal, &mut self.desktop, &mut self.events);
         self.shared.set_game(self.tracker.game());
+        // Queued before the events, so whoever sees the game gain focus can
+        // rely on its hotkeys
+        let scope = self.tracker.scope();
+        if scope != self.scope && self.input.send(Command::Scope(scope)).is_ok() {
+            self.scope = scope;
+        }
         for event in self.events.drain(..) {
             if self.sink.push(event) == Err(SinkError::Closed) {
                 break;
             }
         }
         self.sync_hooks(self.tracker.hooks());
-        let scope = self.tracker.scope();
-        if scope != self.scope && self.input.send(Command::Scope(scope)).is_ok() {
-            self.scope = scope;
-        }
     }
 
     fn sync_hooks(&mut self, wanted: Hooks) {

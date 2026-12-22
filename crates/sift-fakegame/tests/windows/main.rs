@@ -65,10 +65,10 @@ impl Recorder {
     /// events after [`TIMEOUT`]
     fn expect<T>(&self, what: &str, mut find: impl FnMut(&PlatformEvent) -> Option<T>) -> T {
         self.wait(TIMEOUT, &mut find).unwrap_or_else(|| {
-            panic!(
-                "no {what} within {TIMEOUT:?}; saw {:#?}",
-                self.events.lock().unwrap()
-            )
+            // Formatted first: panicking with the lock held would poison it
+            // and abort the backend's threads, hiding this message
+            let seen = format!("{:#?}", self.events.lock().unwrap());
+            panic!("no {what} within {TIMEOUT:?}; saw {seen}")
         })
     }
 
@@ -121,7 +121,8 @@ struct FakeGame {
 }
 
 impl FakeGame {
-    /// Starts the fake game with `args` and waits for its window
+    /// Starts the fake game with `args` and waits for its window, which
+    /// usually takes the foreground
     fn spawn(args: &[&str]) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let exe = dir.path().join("PathOfExile_x64.exe");

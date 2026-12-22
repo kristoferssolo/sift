@@ -1,6 +1,9 @@
 //! Hotkeys, injection and the clipboard against the fake game (PoC-W4 on
 //! the runner)
-use std::{thread, time::Duration};
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
 
 use sift_platform_api::{
     Chord, Clipboard, ClipboardOwner, GameWindowTracker, HotkeyBinding, HotkeyId, HotkeyService,
@@ -11,7 +14,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, VK_CONTROL, VK_F11, VK_MENU, VK_SHIFT,
 };
 
-use crate::{FakeGame, Recorder, focus, send, serial};
+use crate::{FakeGame, Recorder, TIMEOUT, focus, send, serial};
 
 /// Starts tracking and waits until the fake game is attached and focused
 fn focused_game(args: &[&str]) -> (WindowsBackend, std::sync::Arc<Recorder>, FakeGame) {
@@ -78,7 +81,8 @@ fn copy_injections_reach_the_game_and_leave_no_modifier_down() {
     let text = backend.read_text().unwrap().expect("item text");
     assert!(text.text.contains("{ Prefix Modifier"));
 
-    thread::sleep(Duration::from_millis(100));
+    // Answered only after the queued injection has finished
+    backend.bind(&[]).unwrap();
     for modifier in [VK_CONTROL, VK_MENU, VK_SHIFT] {
         assert!(!key_down(modifier), "modifier {modifier:#x} left down");
     }
@@ -126,6 +130,28 @@ fn price_check() -> HotkeyBinding {
     }
 }
 
+/// Takes the test chord for this thread; returns whether it was free
+fn take_chord() -> bool {
+    let flags = sift_platform_windows::keys::hotkey_modifiers(price_check().chord.modifiers);
+    // SAFETY: a thread hotkey without a window; callers remove it
+    unsafe { RegisterHotKey(std::ptr::null_mut(), 1, flags, u32::from(VK_F11)) != 0 }
+}
+
+fn release_chord() {
+    // SAFETY: removes the thread hotkey `take_chord` registered
+    unsafe { UnregisterHotKey(std::ptr::null_mut(), 1) };
+}
+
+/// Waits until Sift has let go of the test chord
+fn wait_until_chord_is_free() {
+    let deadline = Instant::now().checked_add(TIMEOUT).unwrap();
+    while !take_chord() {
+        assert!(Instant::now() < deadline, "Sift still holds the chord");
+        thread::sleep(Duration::from_millis(10));
+    }
+    release_chord();
+}
+
 fn press_chord() {
     send(&[
         (VK_CONTROL, true),
@@ -149,14 +175,16 @@ fn hotkey(event: &PlatformEvent) -> Option<u64> {
 #[test]
 fn hotkeys_fire_only_while_the_game_is_focused() {
     let _serial = serial();
+    // Started first: a new window takes the foreground from the game
+    let other = FakeGame::spawn(&["--class", "SiftNotTheGame", "--title", "notes"]);
     let (mut backend, sink, game) = focused_game(&[]);
+    // The focus event follows the scope change, so the chord is registered
+    // once `bind` returns
     backend.bind(&[price_check()]).unwrap();
-    thread::sleep(Duration::from_millis(100));
 
     press_chord();
     assert_eq!(sink.expect("hotkey press", hotkey), 1);
 
-    let other = FakeGame::spawn(&["--class", "SiftNotTheGame", "--title", "notes"]);
     sink.clear();
     focus(other.window);
     let id = game.window.id();
@@ -164,7 +192,7 @@ fn hotkeys_fire_only_while_the_game_is_focused() {
         matches!(event, PlatformEvent::Window(WindowEvent::Focus { window, focused: false }) if *window == id)
             .then_some(())
     });
-    thread::sleep(Duration::from_millis(200));
+    wait_until_chord_is_free();
     press_chord();
     assert!(
         sink.wait(Duration::from_millis(500), &mut hotkey).is_none(),
@@ -175,14 +203,10 @@ fn hotkeys_fire_only_while_the_game_is_focused() {
 #[test]
 fn a_chord_another_application_owns_is_a_conflict() {
     let _serial = serial();
-    let flags = sift_platform_windows::keys::hotkey_modifiers(price_check().chord.modifiers);
-    // SAFETY: a thread hotkey without a window, removed below
-    let taken = unsafe { RegisterHotKey(std::ptr::null_mut(), 1, flags, u32::from(VK_F11)) };
-    assert_ne!(taken, 0, "the test chord must be free on the runner");
+    assert!(take_chord(), "the test chord must be free on the runner");
     let mut backend = WindowsBackend::new(Recorder::new()).unwrap();
     let result = backend.bind(&[price_check()]);
-    // SAFETY: registered above on this thread
-    unsafe { UnregisterHotKey(std::ptr::null_mut(), 1) };
+    release_chord();
     assert!(
         matches!(result, Err(PlatformError::HotkeyConflict(HotkeyId(7)))),
         "{result:?}"
