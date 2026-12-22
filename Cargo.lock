@@ -3950,9 +3950,12 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "sift-core",
+ "sift-filter",
  "sift-game",
+ "sift-item",
  "sift-platform-api",
  "sift-theme",
+ "sift-trade",
  "sift-widgets",
 ]
 
