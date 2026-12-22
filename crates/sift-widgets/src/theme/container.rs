@@ -1,7 +1,7 @@
 //! Container classes
 use crate::theme::{SiftTheme, color, shadow};
 use iced::{
-    Background, Border,
+    Background,
     widget::container::{Catalog, Style},
 };
 
@@ -11,11 +11,11 @@ pub enum ContainerClass {
     /// No background, border or shadow
     #[default]
     Transparent,
-    /// A floating overlay panel: translucent surface, frame hairline, elevation
+    /// A floating overlay panel: flat surface and elevation, no frame
     Panel,
-    /// A raised section inside a panel
+    /// A raised band inside a panel, such as alternate listing rows
     Raised,
-    /// A recessed well inside a panel
+    /// A recessed band inside a panel, such as the header
     Sunken,
 }
 
@@ -28,12 +28,8 @@ impl Catalog for SiftTheme {
 
     fn style(&self, class: &Self::Class<'_>) -> Style {
         let t = self.tokens;
-        let frame = Border {
-            color: color(t.color.frame),
-            width: t.border.hairline.0,
-            radius: t.radius.none.0.into(),
-        };
         let base = Style::default();
+        let fill = |token| Some(Background::Color(color(token)));
         match class {
             ContainerClass::Transparent => base,
             ContainerClass::Panel => Style {
@@ -41,17 +37,15 @@ impl Catalog for SiftTheme {
                 background: Some(Background::Color(
                     color(t.color.surface).scale_alpha(t.surface.alpha),
                 )),
-                border: frame,
                 shadow: shadow(t.elevation.overlay),
                 ..base
             },
             ContainerClass::Raised => Style {
-                background: Some(Background::Color(color(t.color.surface_raised))),
-                border: frame,
+                background: fill(t.color.surface_raised),
                 ..base
             },
             ContainerClass::Sunken => Style {
-                background: Some(Background::Color(color(t.color.surface_sunken))),
+                background: fill(t.color.surface_sunken),
                 ..base
             },
         }
@@ -64,14 +58,14 @@ mod tests {
     use crate::theme::tests::THEMES;
 
     #[test]
-    fn panels_use_each_games_surface_alpha() {
+    fn panels_use_each_games_surface_and_elevation() {
         for theme in THEMES {
+            let t = theme.tokens();
             let style = Catalog::style(&theme, &ContainerClass::Panel);
-            let Some(Background::Color(background)) = style.background else {
-                panic!("panel has no solid background");
-            };
-            assert!((background.a - theme.tokens().surface.alpha).abs() < f32::EPSILON);
-            assert_eq!(style.shadow, shadow(theme.tokens().elevation.overlay));
+            let expected = color(t.color.surface).scale_alpha(t.surface.alpha);
+            assert_eq!(style.background, Some(Background::Color(expected)));
+            assert_eq!(style.shadow, shadow(t.elevation.overlay));
+            assert!(style.border.width.abs() < f32::EPSILON, "List has no frame");
         }
     }
 

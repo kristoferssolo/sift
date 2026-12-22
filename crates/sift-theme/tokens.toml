@@ -21,9 +21,16 @@
 #   [x1, y1, x2, y2]         cubic-bezier easing
 #   { x, y, blur, color }    shadow, lengths in px
 #
-# Contrast: every text colour must reach WCAG AA (4.5:1) on each game's
-# worst-case surface: `color.surface` at `surface.alpha` over
-# `backdrop.peak`, lightened by `surface.sheen-peak`. sift-theme tests this.
+# Values come from the List mock's provisional token sheet
+# (`docs/design/mocks/core-loop-list/index.html`).
+#
+# Contrast: sift-theme tests WCAG AA (4.5:1) for every text and background
+# pair the List look draws. Every text colour must reach it on the panel
+# (`color.surface` at `surface.alpha` over `backdrop.peak`), on
+# `color.surface-raised` and on `color.surface-sunken`. `color.frame` is the
+# hover background of controls and rows; only `color.text`, `color.text-dim`,
+# `color.accent`, `color.accent-strong` and `color.focus` may sit on it.
+# `color.on-accent` must reach AA on `color.accent`.
 
 [shared.space]
 xxs = "2px"
@@ -37,27 +44,25 @@ xxl = "24px"
 [shared.radius]
 none = "0px"
 sm = "2px"
-md = "4px"
+md = "3px"
 round = "999px"
 
 [shared.border]
 hairline = "1px"
 
 [shared.rarity]
-normal = "#c8c8c8"
-magic = "#8888ff"
-rare = "#ffff77"
-# The game's #af6025 reaches only 3.7:1 (PoE1) and 3.0:1 (PoE2); this keeps
-# its hue and reaches 6.1:1 and 5.0:1
-unique = "#d78641"
-currency = "#aa9e82"
+normal = "#e5e7ee"
+magic = "#b3baff"
+rare = "#fff288"
+unique = "#ffa963"
+currency = "#e5d7b3"
 
 [shared.mod]
-explicit = "#8888ff"
-implicit = "#8888ff"
-augmented = "#8888ff"
+explicit = "#b8baff"
+implicit = "#b8baff"
+augmented = "#b8baff"
 crafted = "#b8daf1"
-fractured = "#a29160"
+fractured = "#f1ce7b"
 enchant = "#b8daf1"
 
 [shared.motion]
@@ -68,13 +73,13 @@ slow = "280ms"
 easing-standard = [0.2, 0.0, 0.0, 1.0]
 
 [shared.type]
-display-family = ["Marcellus SC", "Marcellus", "Georgia", "serif"]
-heading-family = ["Marcellus SC", "Marcellus", "Georgia", "serif"]
-smallcaps-family = ["Marcellus SC", "Georgia", "serif"]
-body-family = ["EB Garamond", "Garamond", "Georgia", "serif"]
-numeric-family = ["EB Garamond", "Garamond", "Georgia", "serif"]
-value-weight = 600
-price-weight = 500
+display-family = ["Source Sans 3", "sans-serif"]
+heading-family = ["Source Sans 3", "sans-serif"]
+smallcaps-family = ["Source Sans 3", "sans-serif"]
+body-family = ["Source Sans 3", "sans-serif"]
+numeric-family = ["Source Sans 3", "sans-serif"]
+value-weight = 700
+price-weight = 700
 
 [shared.card]
 width = "392px"
@@ -84,177 +89,140 @@ lg-width = "360px"
 sm-width = "240px"
 
 [shared.icon]
-sm = "11px"
-md = "15px"
+sm = "14px"
+md = "18px"
 baseline = "-0.08em"
 
 [shared.focus]
 width = "2px"
 offset = "3px"
 
-[shared.separator]
-ornament = "64px"
-fade = "18%"
-gap = "22px"
+# The mock sizes listing rows with `--separator-gap`, a Reliquary name
+[shared.listing]
+row-height = "22px"
 
-# PoE1: cold dark stone, brass gilt, tighter rhythm
+# PoE1: neutral grey
 
 [poe1.color]
-surface = "#110f0e"
-surface-raised = "#1b1816"
-surface-sunken = "#0a0908"
-frame = "#6e5a38"
-frame-highlight = "#cfa95e"
+surface = "#2b2e34"
+surface-raised = "#383c43"
+surface-sunken = "#1b1d22"
+frame = "#4c505a"
+frame-highlight = "#a7b5ca"
 frame-shadow = "#000000"
-text = "#dcd3c4"
-text-dim = "#a69c8a"
-text-disabled = "#675f53"
-accent = "#d4ad62"
-accent-strong = "#ecca86"
-on-accent = "#1a1208"
-positive = "#93c47f"
-negative = "#e85a50"
-warning = "#e2a548"
-focus = "#f8e7bf"
+text = "#edf1f6"
+text-dim = "#bcc8d8"
+text-disabled = "#a8b0be"
+accent = "#f1f5fa"
+accent-strong = "#ffffff"
+on-accent = "#222c3a"
+positive = "#bde3bc"
+negative = "#ffa3a3"
+warning = "#ffe582"
+focus = "#ffffff"
 
 [poe1.surface]
-alpha = 0.92
-sheen-peak = "#ffffff08"
-# The sheen fades out by `sheen-stop`; from `shade-stop` it darkens to `shade`
-sheen-stop = "30%"
-shade-stop = "70%"
-shade = "#00000040"
+alpha = 1.0
 
 [poe1.backdrop]
-base = "#08080b"
-peak = "#3e3a46"
+base = "#090e16"
+peak = "#ffffff"
 
 [poe1.rarity]
-gem = "#1aa29b"
+gem = "#77e6ce"
 
 [poe1.mod]
-corrupted = "#e85a50"
-
-[poe1.frame]
-inset = "4px"
-corner = "40px"
-corner-overhang = "-6px"
-dot = "1px"
-dot-gap = "9px"
-
-[poe1.medallion]
-size = "40px"
+corrupted = "#ffa5a1"
 
 [poe1.type]
-caption-size = "11px"
-label-size = "12px"
-body-size = "14px"
-title-size = "17px"
-display-size = "21px"
-display-weight = 400
-heading-weight = 400
-display-tracking = "0.05em"
-label-tracking = "0.12em"
-line-tight = 1.1
-line-body = 1.28
+caption-size = "12px"
+label-size = "14px"
+body-size = "15px"
+title-size = "16px"
+display-size = "16px"
+display-weight = 700
+heading-weight = 700
+display-tracking = "0em"
+label-tracking = "0.04em"
+line-tight = 1.15
+line-body = 1.3
 
 [poe1.density]
-pad-x = "20px"
-pad-y = "10px"
-row-gap = "1px"
-section-gap = "4px"
+pad-x = "12px"
+pad-y = "8px"
+row-gap = "0px"
+section-gap = "8px"
 
 [poe1.control]
-height = "28px"
-pad-x = "16px"
+height = "24px"
+pad-x = "10px"
 
 [poe1.toggle]
-width = "36px"
-knob = "12px"
+width = "26px"
+knob = "13px"
 
 [poe1.elevation]
-overlay = { x = "0px", y = "14px", blur = "40px", color = "#000000b3" }
+overlay = { x = "0px", y = "2px", blur = "6px", color = "#00000066" }
 
-[poe1.glow]
-accent = { x = "0px", y = "0px", blur = "14px", color = "#d4ad6240" }
-
-# PoE2: warm carved stone, pale gold leaf, generous rhythm
+# PoE2: blue-grey; the layout and type match PoE1
 
 [poe2.color]
-surface = "#1d1915"
-surface-raised = "#29241e"
-surface-sunken = "#14110e"
-frame = "#8a7450"
-frame-highlight = "#ead2a0"
-frame-shadow = "#0a0806"
-text = "#ebe3d4"
-text-dim = "#b9ad97"
-text-disabled = "#776f61"
-accent = "#e8d09c"
-accent-strong = "#f7e6c0"
-on-accent = "#211910"
-positive = "#a3cd90"
-# The D1 sheet's #f06358 reaches 4.46:1; this matches the corrupted red
-negative = "#f26a5f"
-warning = "#ebb862"
-focus = "#fff7e2"
+surface = "#293445"
+surface-raised = "#354155"
+surface-sunken = "#19202c"
+frame = "#475368"
+frame-highlight = "#a7b5ca"
+frame-shadow = "#000000"
+text = "#edf1f6"
+text-dim = "#bcc8d8"
+text-disabled = "#a8b0be"
+accent = "#f1f5fa"
+accent-strong = "#ffffff"
+on-accent = "#222c3a"
+positive = "#bde3bc"
+negative = "#ffa3a3"
+warning = "#ffe582"
+focus = "#ffffff"
 
 [poe2.surface]
-alpha = 0.88
-sheen-peak = "#ffffff0d"
-sheen-stop = "35%"
-shade-stop = "70%"
-shade = "#00000033"
+alpha = 1.0
 
 [poe2.backdrop]
-base = "#110e0c"
-peak = "#5e4a36"
+base = "#090e16"
+peak = "#ffffff"
 
 [poe2.rarity]
-gem = "#74cabf"
+gem = "#77e6ce"
 
 [poe2.mod]
-corrupted = "#f26a5f"
-
-[poe2.frame]
-inset = "4px"
-corner = "40px"
-corner-overhang = "-6px"
-dot = "1px"
-dot-gap = "12px"
-
-[poe2.medallion]
-size = "44px"
+corrupted = "#ffa5a1"
 
 [poe2.type]
 caption-size = "12px"
-label-size = "13px"
+label-size = "14px"
 body-size = "15px"
-title-size = "19px"
-display-size = "24px"
-display-weight = 400
-heading-weight = 400
-display-tracking = "0.06em"
-label-tracking = "0.14em"
+title-size = "16px"
+display-size = "16px"
+display-weight = 700
+heading-weight = 700
+display-tracking = "0em"
+label-tracking = "0.04em"
 line-tight = 1.15
-line-body = 1.36
+line-body = 1.3
 
 [poe2.density]
-pad-x = "24px"
-pad-y = "14px"
-row-gap = "2px"
+pad-x = "12px"
+pad-y = "8px"
+row-gap = "0px"
 section-gap = "8px"
 
 [poe2.control]
-height = "32px"
-pad-x = "20px"
+height = "24px"
+pad-x = "10px"
 
 [poe2.toggle]
-width = "40px"
-knob = "14px"
+width = "26px"
+knob = "13px"
 
 [poe2.elevation]
-overlay = { x = "0px", y = "16px", blur = "44px", color = "#00000099" }
-
-[poe2.glow]
-accent = { x = "0px", y = "0px", blur = "16px", color = "#e8d09c40" }
+overlay = { x = "0px", y = "2px", blur = "6px", color = "#00000066" }

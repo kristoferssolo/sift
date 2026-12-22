@@ -1,12 +1,6 @@
-//! Widgets built on the ornament, glow and text primitives
-mod decorated;
-mod glowing;
+//! Widgets for the List look: the flat panel, hairline rules and labels
 mod label;
 mod panel;
-mod separator;
 
-pub use decorated::{Decorated, Decoration};
-pub use glowing::glowing;
 pub use label::{Label, TextShadow};
-pub use panel::{Panel, PanelFrame, padding as panel_padding, panel};
-pub use separator::{Separator, rule_color, separator};
+pub use panel::{hairline, padding as panel_padding, panel};

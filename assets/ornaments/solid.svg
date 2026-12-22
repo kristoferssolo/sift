@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2">
-  <!-- Full coverage in both inks, for rules and fades -->
-  <rect class="hi" width="2" height="2" fill="#fff"/>
-  <rect class="lo" width="2" height="2" fill="#fff"/>
-</svg>

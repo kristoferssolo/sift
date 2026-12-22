@@ -16,7 +16,7 @@ ci: check test-doc
 
 # Run formatting, Clippy, test, and documentation checks
 [group("checks")]
-check: fmt-check codegen-check atlas-check clippy test doc layers deny
+check: fmt-check codegen-check clippy test doc layers deny
 
 # Format the crate
 [group("checks")]
@@ -171,16 +171,6 @@ codegen:
 [group("checks")]
 codegen-check:
     cargo xtask codegen --check
-
-# Rasterize assets/ornaments into the sift-widgets texture atlas
-[group("development")]
-atlas:
-    cargo xtask atlas
-
-# Fail if the committed texture atlas is stale
-[group("checks")]
-atlas-check:
-    cargo xtask atlas --check
 
 [group("checks")]
 deny:

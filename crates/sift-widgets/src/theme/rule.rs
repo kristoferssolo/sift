@@ -5,10 +5,10 @@ use iced::widget::rule::{Catalog, FillMode, Style};
 /// The colour of a divider line
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum RuleClass {
-    /// A quiet divider in the frame colour
+    /// A quiet hairline in the frame colour, as between mod rows
     #[default]
     Frame,
-    /// A gilt divider in the frame highlight colour
+    /// A lighter divider in the frame highlight colour
     Highlight,
     /// A divider in the accent colour
     Accent,

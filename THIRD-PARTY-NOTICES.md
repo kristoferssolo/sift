@@ -82,10 +82,9 @@ Grinding Gear Games trade filters.
 
 | Font | Copyright | Sift paths |
 | --- | --- | --- |
-| Marcellus SC | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Marcellus" | `assets/fonts/marcellus-sc/` |
-| EB Garamond | Copyright 2017 The EB Garamond Project Authors; copyright 2025 Deborah Khodanovich (RCS citation glyphs) | `assets/fonts/eb-garamond/` |
+| Source Sans 3 Regular and Bold, 3.052R | Copyright 2010-2022 Adobe (http://www.adobe.com/), with Reserved Font Name "Source". Source is a trademark of Adobe in the United States and/or other countries. | `assets/fonts/source-sans-3/` |
 
-The List design mock, [`docs/design/mocks/core-loop-list/index.html`](docs/design/mocks/core-loop-list/index.html), embeds Source Sans 3 Regular and Bold unmodified as WOFF data under the same licence: Copyright 2010-2023 Adobe (http://www.adobe.com/), with Reserved Font Name "Source". The copyright line and full licence text are in the mock's stylesheet.
+The List design mock, [`docs/design/mocks/core-loop-list/index.html`](docs/design/mocks/core-loop-list/index.html), embeds the same two faces unmodified as WOFF data under the same licence. The copyright line and full licence text are in the mock's stylesheet.
 
 ## Stat data
 

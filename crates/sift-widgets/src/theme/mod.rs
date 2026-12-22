@@ -3,9 +3,11 @@
 //! Each widget catalog takes a semantic class enum. Both games share every
 //! line of styling code and differ only in the tokens the theme carries.
 mod button;
+mod checkbox;
 mod container;
 mod rule;
 mod text;
+mod text_input;
 
 use iced::{
     Color, Shadow, Vector,
@@ -15,9 +17,11 @@ use sift_game::Game;
 use sift_theme::Tokens;
 
 pub use button::ButtonClass;
+pub use checkbox::CheckboxClass;
 pub use container::ContainerClass;
 pub use rule::RuleClass;
 pub use text::TextClass;
+pub use text_input::TextInputClass;
 
 /// The application theme for one game
 #[derive(Clone, Copy, Debug, PartialEq)]
