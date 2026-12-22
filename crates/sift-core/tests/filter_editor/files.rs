@@ -42,7 +42,8 @@ impl Bench {
         }
         let data = data(GAME);
         let (core, mut channels) = channels(GAME);
-        let (requests, received) = mpsc::channel(16);
+        // Room for a whole drag, as a full queue drops the newest value
+        let (requests, received) = mpsc::channel(64);
         channels.services.filter = Some(requests);
         let price_check = channels.price_check.clone();
         let editor = FilterEditor::new(channels.filter.clone(), price_check.clone()).with_filter(
