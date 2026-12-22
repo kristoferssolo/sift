@@ -24,8 +24,8 @@ use std::{
 
 use sift_game::{Clock, LeagueId};
 use sift_trade::{
-    ApiMethod, ApiRequest, Completion, Denied, Endpoint, FETCH_LIMIT, FetchResult, ListingId,
-    Permit, QueryError, RateLimiter, ResponseError, SearchResult, Throttle, TradeApi, TradeQuery,
+    ApiMethod, ApiRequest, Completion, Denied, Endpoint, FETCH_LIMIT, FetchResult, Permit,
+    QueryError, RateLimiter, ResponseError, SearchResult, Throttle, TradeApi, TradeQuery,
     WaitReason, check,
 };
 use thiserror::Error;
@@ -101,6 +101,9 @@ impl From<Cancelled> for TradeError {
 pub struct PriceCheck {
     pub search: SearchResult,
     pub listings: FetchResult,
+    /// How many of the search's ids were fetched; `listings` can hold fewer,
+    /// as some are sold by then
+    pub fetched: usize,
 }
 
 /// Runs price checks against one game's trade API
@@ -195,59 +198,60 @@ impl<T: HttpTransport> TradeClient<T> {
     /// # Errors
     ///
     /// Returns a [`TradeError`]; no error is retried.
-    pub fn price_check(
-        &self,
+    pub fn price_check<'a>(
+        &'a self,
         league: &LeagueId,
         query: &TradeQuery,
-    ) -> impl Future<Output = Result<PriceCheck, TradeError>> {
+    ) -> impl Future<Output = Result<PriceCheck, TradeError>> + use<'a, T> {
         let cancel = self.start();
-        self.run(league, query, cancel)
+        let request = self.api.search(league, query);
+        async move { self.run(request?, cancel).await }
     }
 
-    async fn run(
-        &self,
-        league: &LeagueId,
-        query: &TradeQuery,
-        mut cancel: Cancel,
-    ) -> Result<PriceCheck, TradeError> {
-        let request = self.api.search(league, query)?;
+    async fn run(&self, request: ApiRequest, mut cancel: Cancel) -> Result<PriceCheck, TradeError> {
         let response = self.send(request, &mut cancel).await?;
         let search = SearchResult::parse(response.status, &response.body)?;
         let count = self.config.fetch.min(FETCH_LIMIT);
         let ids = search.ids.get(..count).unwrap_or(&search.ids);
+        let fetched = ids.len();
         let listings = if ids.is_empty() {
             FetchResult::default()
         } else {
-            self.fetch_ids(&search, ids, &mut cancel).await?
+            let request = self.api.fetch(&search.id, ids)?;
+            self.fetch_listings(request, &mut cancel).await?
         };
-        Ok(PriceCheck { search, listings })
+        Ok(PriceCheck {
+            search,
+            listings,
+            fetched,
+        })
     }
 
     /// Fetch more listings of `search`, such as when the user scrolls
     ///
-    /// Belongs to the current price check, so a newer one cancels it.
+    /// Belongs to the price check that is current when this is called, not
+    /// when the returned future is first polled, so a newer one cancels it.
     ///
     /// # Errors
     ///
     /// Returns [`QueryError::FetchCount`] for an empty range or one longer
     /// than [`FETCH_LIMIT`], and any other [`TradeError`] of the request.
-    pub async fn fetch(
-        &self,
+    pub fn fetch<'a>(
+        &'a self,
         search: &SearchResult,
         range: Range<usize>,
-    ) -> Result<FetchResult, TradeError> {
+    ) -> impl Future<Output = Result<FetchResult, TradeError>> + use<'a, T> {
         let mut cancel = self.current();
         let ids = search.ids.get(range).unwrap_or_default();
-        self.fetch_ids(search, ids, &mut cancel).await
+        let request = self.api.fetch(&search.id, ids);
+        async move { self.fetch_listings(request?, &mut cancel).await }
     }
 
-    async fn fetch_ids(
+    async fn fetch_listings(
         &self,
-        search: &SearchResult,
-        ids: &[ListingId],
+        request: ApiRequest,
         cancel: &mut Cancel,
     ) -> Result<FetchResult, TradeError> {
-        let request = self.api.fetch(&search.id, ids)?;
         let response = self.send(request, cancel).await?;
         Ok(FetchResult::parse(response.status, &response.body)?)
     }
