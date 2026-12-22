@@ -1,5 +1,5 @@
-//! Local wall-clock benchmark for laying out and drawing the List price card
-//! on the GPU
+//! Local wall-clock benchmark for laying out and drawing the sample price
+//! card on the GPU
 //!
 //! Each iteration does what a redraw after a click costs: it toggles a mod,
 //! builds the card's view, diffs it into the persistent widget tree, lays it
@@ -45,7 +45,7 @@ fn main() {
 
 const SCALES: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
 /// Logical target size: the card plus a margin
-const TARGET: Size = Size::new(424.0, 560.0);
+const TARGET: Size = Size::new(592.0, 560.0);
 
 /// Resolves a future that is already complete, as wgpu's native adapter and
 /// device requests are

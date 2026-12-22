@@ -105,8 +105,8 @@ impl Label {
         self
     }
 
-    /// Turns on the `smcp` feature, which Source Sans 3 provides, as the
-    /// List mock's `font-variant-caps: small-caps`
+    /// Turns on the `smcp` feature, which Source Sans 3 provides, as CSS
+    /// `font-variant-caps: small-caps` does
     #[must_use]
     pub const fn small_caps_feature(mut self, enabled: bool) -> Self {
         self.key.small_caps = enabled;

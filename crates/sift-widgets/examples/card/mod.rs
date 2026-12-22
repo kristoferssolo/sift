@@ -1,12 +1,13 @@
-//! A static List price card built from `sift-widgets` parts, shared by the
+//! A static price card built from `sift-widgets` parts, shared by the
 //! gallery and the render benchmark. All item and listing data is invented;
-//! the real card is U1's.
+//! the real card is U1's and the tabbed window is U3's
 use iced::{
     Alignment, Length, Padding,
     alignment::Horizontal,
     widget::{button, checkbox, column, container, mouse_area, row, space, text_input},
 };
 use sift_game::Game;
+use sift_theme::Rarity;
 use sift_widgets::{
     Element,
     fonts::FontRole,
@@ -126,7 +127,7 @@ impl Card {
         }
     }
 
-    /// The card at the token card width, as the List mock's `article.list`
+    /// The card at the token card width, the width of the tabbed window
     #[must_use]
     pub fn view(&self) -> Element<'_, CardMessage> {
         let theme = SiftTheme::new(self.game);
@@ -209,13 +210,7 @@ fn item(
 ) -> Element<'static, CardMessage> {
     let t = theme.tokens();
     let ty = &t.typography;
-    let name = Label::new(
-        theme,
-        FontRole::Display,
-        ty.title_size.0 + t.space.xxs.0,
-        name,
-    )
-    .small_caps_feature(true);
+    let name = Label::display(theme, name).class(TextClass::Rarity(Rarity::Rare));
     let base = Label::new(theme, FontRole::Body, ty.label_size.0, base)
         .small_caps_feature(true)
         .class(TextClass::Dim);
@@ -236,13 +231,13 @@ fn item(
 fn mod_row<'a>(theme: &SiftTheme, index: usize, line: &'a ModLine) -> Element<'a, CardMessage> {
     let t = theme.tokens();
     let ty = &t.typography;
-    let class = if line.included {
-        TextClass::AccentStrong
+    let (value_class, class) = if line.included {
+        (TextClass::Accent, TextClass::AccentStrong)
     } else {
-        TextClass::Dim
+        (TextClass::Dim, TextClass::Dim)
     };
     let mod_text = row![
-        Label::new(theme, FontRole::Value, ty.body_size.0, line.value).class(class),
+        Label::new(theme, FontRole::Value, ty.body_size.0, line.value).class(value_class),
         Label::new(theme, FontRole::Body, ty.body_size.0, line.text)
             .small_caps_feature(true)
             .class(class),
@@ -276,8 +271,8 @@ fn mod_row<'a>(theme: &SiftTheme, index: usize, line: &'a ModLine) -> Element<'a
     .spacing(t.border.hairline.0);
     column![
         row![label, bounds]
-            .align_y(Alignment::Center)
-            .padding([t.space.xs.0, 0.0]),
+            .height(t.control.row_height.0)
+            .align_y(Alignment::Center),
         hairline(theme),
     ]
     .into()
@@ -324,9 +319,9 @@ fn listings(theme: &SiftTheme) -> Element<'static, CardMessage> {
             .width(Length::FillPortion(portion))
             .padding([t.space.xxs.0, t.space.md.0])
     };
-    let cells = |price, level, age| {
+    let cells = |height, price, level, age| {
         row![cell(price, 2), cell(level, 1), cell(age, 2)]
-            .height(t.listing.row_height.0)
+            .height(height)
             .align_y(Alignment::Center)
     };
     let head = |content| -> Element<'static, CardMessage> {
@@ -334,14 +329,22 @@ fn listings(theme: &SiftTheme) -> Element<'static, CardMessage> {
             .small_caps_feature(true)
             .into()
     };
-    let mut rows = vec![cells(head("Price"), head("iLvl"), head("Listed")).into()];
+    let mut rows = vec![
+        cells(
+            t.control.height.0,
+            head("Price"),
+            head("iLvl"),
+            head("Listed"),
+        )
+        .into(),
+    ];
     rows.extend(
         LISTINGS
             .iter()
             .enumerate()
             .map(|(i, &(price, level, age))| {
                 let price = row![
-                    Label::new(theme, FontRole::Price, size, price),
+                    Label::new(theme, FontRole::Price, size, price).class(TextClass::Accent),
                     Label::new(theme, FontRole::Body, size, "Exalted").small_caps_feature(true),
                 ]
                 .spacing(t.space.xs.0);
@@ -351,7 +354,7 @@ fn listings(theme: &SiftTheme) -> Element<'static, CardMessage> {
                     0 => ContainerClass::Raised,
                     _ => ContainerClass::Transparent,
                 };
-                container(cells(price.into(), level, age))
+                container(cells(t.listing.row_height.0, price.into(), level, age))
                     .class(class)
                     .into()
             }),

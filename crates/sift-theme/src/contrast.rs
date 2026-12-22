@@ -154,12 +154,18 @@ mod tests {
     }
 
     #[test]
-    fn on_accent_reaches_aa_on_the_accent() {
+    fn on_accent_reaches_aa_on_every_button_fill() {
         for (game, tokens) in [("PoE1", &POE1), ("PoE2", &POE2)] {
             let c = &tokens.color;
-            let accent = Srgb::from(c.accent);
             let colors = [("color.on-accent".to_owned(), c.on_accent)];
-            assert_aa(game, "color.accent", accent, &colors);
+            for (name, fill) in [
+                ("color.accent", c.accent),
+                // The pressed Show and Hide buttons
+                ("color.positive", c.positive),
+                ("color.negative", c.negative),
+            ] {
+                assert_aa(game, name, Srgb::from(fill), &colors);
+            }
         }
     }
 
