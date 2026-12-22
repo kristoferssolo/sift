@@ -8,10 +8,13 @@
 //! window and makes it click-through while it stays mapped, so its GPU
 //! resources survive (ADR 0013). Placement is in physical pixels. Click
 //! regions use `SetWindowRgn`, which also clips painting outside them.
+//!
+//! A cloaked window would keep keyboard focus, so a surface that took it
+//! gives it back to the window it came from when it hides.
 use std::{
     ffi::c_void,
     ptr,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use sift_platform_api::{InputMode, PhysicalRect, PlatformError};
@@ -26,9 +29,10 @@ use windows_sys::{
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
-                GWL_EXSTYLE, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-                HWND_TOPMOST, LWA_ALPHA, MA_NOACTIVATE, STYLESTRUCT, SW_SHOWNA, SWP_FRAMECHANGED,
-                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+                GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+                GetWindowThreadProcessId, HWND_TOPMOST, IsWindow, LWA_ALPHA, MA_NOACTIVATE,
+                STYLESTRUCT, SW_SHOWNA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+                SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
                 SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
                 WM_GETDPISCALEDSIZE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING,
             },
@@ -38,13 +42,29 @@ use windows_sys::{
 };
 
 use crate::{
-    native::util::{Failure, Win32Error, hwnd},
+    native::{
+        own_window_in_front,
+        util::{Failure, Win32Error, hwnd},
+    },
     style,
     tracker::RawWindow,
 };
 
 /// Identifies Sift's subclass among others on the same window
 const SUBCLASS_ID: usize = 0x5346_5457;
+
+/// The other application's window that last had focus when a surface took
+/// it; shared by all surfaces, since focus can pass between them first
+static FOCUS_CAME_FROM: AtomicUsize = AtomicUsize::new(0);
+
+/// Notes who has the foreground, unless it is a Sift window
+fn note_foreground() {
+    if !own_window_in_front() {
+        // SAFETY: no arguments
+        let window = unsafe { GetForegroundWindow() };
+        FOCUS_CAME_FROM.store(window.expose_provenance(), Ordering::Relaxed);
+    }
+}
 
 /// What the subclass reads on every message
 #[derive(Debug, Default)]
@@ -140,15 +160,49 @@ impl OverlayWindow {
         self.raise()
     }
 
-    /// Cloaks the window and lets every click through; it stays mapped
+    /// Gives the window keyboard focus without waiting for a click
+    ///
+    /// Windows allows this only shortly after input to Sift, such as a
+    /// hotkey press.
     ///
     /// # Errors
     ///
-    /// Returns [`PlatformError::Backend`] when DWM refuses.
+    /// Returns [`PlatformError::Backend`] when Windows refuses.
+    pub fn activate(&self) -> Result<(), PlatformError> {
+        note_foreground();
+        set_foreground(hwnd(self.window))
+    }
+
+    /// Returns keyboard focus to the window it came from, if this window
+    /// has it
+    fn give_back_focus(&self) -> Result<(), PlatformError> {
+        let previous = hwnd(RawWindow(FOCUS_CAME_FROM.load(Ordering::Relaxed)));
+        // SAFETY: queries that accept any handle
+        let (focused, alive) = unsafe {
+            (
+                GetForegroundWindow() == hwnd(self.window),
+                IsWindow(previous) != 0,
+            )
+        };
+        if focused && alive {
+            set_foreground(previous)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Cloaks the window and lets every click through; it stays mapped, and
+    /// keyboard focus returns to where it came from
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlatformError::Backend`] when DWM or the window manager
+    /// refuses.
     pub fn hide(&self) -> Result<(), PlatformError> {
         self.state().hidden.store(true, Ordering::Relaxed);
         self.dwm_flag(DWMWA_CLOAK, true)?;
-        self.restyle()
+        self.restyle()?;
+        self.give_back_focus()
     }
 
     /// Moves the window to the top of the topmost band without activating
@@ -199,11 +253,22 @@ impl OverlayWindow {
         Ok(())
     }
 
-    /// Whether a click may give the window keyboard focus
-    pub fn set_takes_focus(&self, takes_focus: bool) {
+    /// Sets whether the window may have keyboard focus; when it may not, a
+    /// click no longer activates it and focus it has goes back
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlatformError::Backend`] when Windows refuses to move the
+    /// focus.
+    pub fn set_takes_focus(&self, takes_focus: bool) -> Result<(), PlatformError> {
         self.state()
             .takes_focus
             .store(takes_focus, Ordering::Relaxed);
+        if takes_focus {
+            Ok(())
+        } else {
+            self.give_back_focus()
+        }
     }
 
     /// Rewrites the extended style so the subclass applies the current
@@ -286,6 +351,14 @@ impl Drop for OverlayWindow {
     }
 }
 
+fn set_foreground(window: HWND) -> Result<(), PlatformError> {
+    // SAFETY: a window handle; fails without the foreground right
+    if unsafe { SetForegroundWindow(window) } == 0 {
+        return Err(Win32Error::platform("SetForegroundWindow"));
+    }
+    Ok(())
+}
+
 /// The union of `rects` as a region, empty when there are none
 fn build_region(rects: &[PhysicalRect]) -> Result<HRGN, PlatformError> {
     let rectangle = |rect: &PhysicalRect| -> Option<HRGN> {
@@ -339,6 +412,11 @@ unsafe extern "system" fn subclass_proc(
         }
         (WM_MOUSEACTIVATE, Some(state)) if !state.takes_focus.load(Ordering::Relaxed) => {
             LRESULT::try_from(MA_NOACTIVATE).unwrap_or(0)
+        }
+        (WM_MOUSEACTIVATE, Some(_)) => {
+            note_foreground();
+            // SAFETY: default handling for this window's message
+            unsafe { DefSubclassProc(window, message, wparam, lparam) }
         }
         (WM_GETDPISCALEDSIZE, _) => {
             // Keep the physical size; the shell re-applies its placement

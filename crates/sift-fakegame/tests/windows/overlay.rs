@@ -11,6 +11,7 @@ use sift_platform_windows::{OverlayWindow, RawWindow, enable_per_monitor_dpi, st
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     System::LibraryLoader::GetModuleHandleW,
+    UI::Input::KeyboardAndMouse::VK_MENU,
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_EXSTYLE, GetWindowLongPtrW,
         GetWindowRect, MA_NOACTIVATE, RegisterClassExW, SendMessageW, SetWindowLongPtrW,
@@ -18,7 +19,7 @@ use windows_sys::Win32::{
     },
 };
 
-use crate::{FakeGame, focus, foreground, hwnd, serial};
+use crate::{FakeGame, focus, foreground, hwnd, serial, tap, wait_until};
 
 const GAME_RECT: PhysicalRect = PhysicalRect {
     x: 200,
@@ -145,7 +146,7 @@ fn styles_survive_rewrites_and_showing_never_activates() {
         )
     };
     assert_eq!(answer, LRESULT::try_from(MA_NOACTIVATE).unwrap());
-    overlay.set_takes_focus(true);
+    overlay.set_takes_focus(true).unwrap();
     // SAFETY: a window of this thread
     let answer = unsafe {
         SendMessageW(
@@ -156,6 +157,21 @@ fn styles_survive_rewrites_and_showing_never_activates() {
         )
     };
     assert_ne!(answer, LRESULT::try_from(MA_NOACTIVATE).unwrap());
+}
+
+#[test]
+fn an_activated_overlay_returns_focus_to_the_game_when_it_hides() {
+    let _serial = serial();
+    let (game, popup, overlay) = setup();
+    overlay.set_takes_focus(true).unwrap();
+    overlay.show().unwrap();
+    // Windows lets only the process with the last input take the foreground
+    tap(VK_MENU);
+    overlay.activate().unwrap();
+    let overlay_window = popup.0.expose_provenance();
+    wait_until("the overlay has focus", || foreground() == overlay_window);
+    overlay.hide().unwrap();
+    wait_until("the game has focus", || foreground() == game.window.0);
 }
 
 #[test]

@@ -3,8 +3,7 @@
 //! Each surface is an undecorated, initially hidden iced window that a
 //! `window::run` task subclasses on the event-loop thread. The host then
 //! drives it natively: physical bounds from the game frame, `SW_SHOWNA`
-//! show and cloak hide, keyboard activation only for surfaces that take
-//! focus, and `SetWindowRgn` click regions.
+//! show and cloak hide, keyboard focus only for surfaces that ask for it, and `SetWindowRgn` click regions.
 //!
 //! Which iced runner hosts these windows is gate D1 (roadmap P6), and the
 //! surfaces render opaque until `DirectComposition` lands (P7).
@@ -34,8 +33,12 @@ impl StyledWindow for OverlayWindow {
         Self::set_input(self, mode, region)
     }
 
-    fn set_takes_focus(&self, takes_focus: bool) {
-        Self::set_takes_focus(self, takes_focus);
+    fn set_takes_focus(&self, takes_focus: bool) -> Result<(), PlatformError> {
+        Self::set_takes_focus(self, takes_focus)
+    }
+
+    fn activate(&self) -> Result<(), PlatformError> {
+        Self::activate(self)
     }
 }
 

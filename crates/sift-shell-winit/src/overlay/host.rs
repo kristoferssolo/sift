@@ -23,7 +23,8 @@ pub trait StyledWindow: Send + Sync + 'static {
     /// Returns the platform's refusal.
     fn show(&self) -> Result<(), PlatformError>;
 
-    /// Hides the window, keeping its resources, and passes every click
+    /// Hides the window, keeping its resources, passes every click and gives
+    /// back keyboard focus
     ///
     /// # Errors
     ///
@@ -44,8 +45,20 @@ pub trait StyledWindow: Send + Sync + 'static {
     /// Returns the platform's refusal.
     fn set_input(&self, mode: InputMode, region: &[PhysicalRect]) -> Result<(), PlatformError>;
 
-    /// Sets whether a click may give the window keyboard focus
-    fn set_takes_focus(&self, takes_focus: bool);
+    /// Sets whether a click may give the window keyboard focus; focus it
+    /// may no longer have goes back
+    ///
+    /// # Errors
+    ///
+    /// Returns the platform's refusal.
+    fn set_takes_focus(&self, takes_focus: bool) -> Result<(), PlatformError>;
+
+    /// Gives the window keyboard focus now
+    ///
+    /// # Errors
+    ///
+    /// Returns the platform's refusal.
+    fn activate(&self) -> Result<(), PlatformError>;
 }
 
 /// Opens a hidden window and styles it once it exists
@@ -91,6 +104,8 @@ struct Hosted<W> {
     overlay: Option<Arc<W>>,
     spec: SurfaceSpec,
     region: Vec<SurfaceRect>,
+    /// Whether the surface already took focus for being exclusive
+    exclusive: bool,
 }
 
 /// An overlay [`SurfaceHost`] over styled windows of type `W`
@@ -177,21 +192,29 @@ impl<M: Send + 'static, W: StyledWindow> OverlayHost<M, W> {
 
     /// Applies the whole spec of one surface to its styled window
     fn apply(&mut self, id: SurfaceId) {
-        let Some(hosted) = self.surfaces.get(&id) else {
+        let Some(hosted) = self.surfaces.get_mut(&id) else {
             return;
         };
         let Some(overlay) = hosted.overlay.clone() else {
             return;
         };
         let Some(game) = self.game else {
+            hosted.exclusive = false;
             self.errors
                 .extend(overlay.hide().err().map(|error| error.to_string()));
             return;
         };
         let region = physical_region(&hosted.region, game.scale);
         let spec = hosted.spec;
-        let mut results = vec![overlay.set_input(spec.input, &region)];
-        overlay.set_takes_focus(spec.keyboard != KeyboardMode::None);
+        let exclusive = spec.visible && spec.keyboard == KeyboardMode::Exclusive;
+        // Once per showing: a later update must not pull focus back after
+        // the user switched away
+        let activate = exclusive && !hosted.exclusive;
+        hosted.exclusive = exclusive;
+        let mut results = vec![
+            overlay.set_input(spec.input, &region),
+            overlay.set_takes_focus(spec.keyboard != KeyboardMode::None),
+        ];
         if let Some(bounds) = surface_bounds(spec.placement, game) {
             results.push(overlay.set_bounds(bounds));
         }
@@ -200,6 +223,9 @@ impl<M: Send + 'static, W: StyledWindow> OverlayHost<M, W> {
         } else {
             overlay.hide()
         });
+        if activate {
+            results.push(overlay.activate());
+        }
         self.errors.extend(
             results
                 .into_iter()
@@ -219,6 +245,7 @@ impl<M: Send + 'static, W: StyledWindow> SurfaceHost for OverlayHost<M, W> {
                 overlay: None,
                 spec: *spec,
                 region: Vec::new(),
+                exclusive: false,
             },
         );
     }
@@ -234,6 +261,7 @@ impl<M: Send + 'static, W: StyledWindow> SurfaceHost for OverlayHost<M, W> {
                 overlay: None,
                 spec: *spec,
                 region: Vec::new(),
+                exclusive: false,
             },
         );
         if let Some(old) = old {
@@ -268,7 +296,7 @@ impl<M: Send + 'static, W: StyledWindow> SurfaceHost for OverlayHost<M, W> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     use sift_platform_api::{Scale, SurfacePlacement, SurfaceRole};
 
@@ -277,6 +305,7 @@ mod tests {
     #[derive(Default)]
     struct FakeWindow {
         visible: AtomicBool,
+        activations: AtomicU32,
     }
 
     impl StyledWindow for FakeWindow {
@@ -302,7 +331,14 @@ mod tests {
             Ok(())
         }
 
-        fn set_takes_focus(&self, _takes_focus: bool) {}
+        fn set_takes_focus(&self, _takes_focus: bool) -> Result<(), PlatformError> {
+            Ok(())
+        }
+
+        fn activate(&self) -> Result<(), PlatformError> {
+            self.activations.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
     }
 
     type Host = OverlayHost<(), FakeWindow>;
@@ -357,6 +393,29 @@ mod tests {
         assert!(!overlay.visible.load(Ordering::Relaxed));
         host.set_game(Some(game()));
         assert!(overlay.visible.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn only_exclusive_surfaces_take_focus_and_only_once_per_showing() {
+        let mut host = host();
+        host.set_game(Some(game()));
+        let window = current_window(&host);
+        let overlay = attach(&mut host, window);
+        let mut apply = |keyboard, visible| {
+            host.surfaces.get_mut(&SPEC.id).unwrap().spec = SurfaceSpec {
+                keyboard,
+                visible,
+                ..SPEC
+            };
+            host.apply(SPEC.id);
+            overlay.activations.load(Ordering::Relaxed)
+        };
+        assert_eq!(apply(KeyboardMode::OnDemand, true), 0);
+        assert_eq!(apply(KeyboardMode::Exclusive, false), 0);
+        assert_eq!(apply(KeyboardMode::Exclusive, true), 1);
+        assert_eq!(apply(KeyboardMode::Exclusive, true), 1);
+        assert_eq!(apply(KeyboardMode::Exclusive, false), 1);
+        assert_eq!(apply(KeyboardMode::Exclusive, true), 2);
     }
 
     #[test]
