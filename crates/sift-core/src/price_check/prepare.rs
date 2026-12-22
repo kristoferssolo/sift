@@ -1,13 +1,17 @@
 //! The synchronous half of a price check: from clipboard text to an item
 //! card, before any request
 
+use std::sync::Arc;
+
 use sift_data::Tables;
-use sift_filter::{BaseTypes, Context, Document, Visibility};
+use sift_filter::{BaseTypes, Document, Visibility};
 use sift_game::Game;
 use sift_item::{Item, Language, ParseError};
 use sift_stats::StatIndex;
 use sift_trade::{BuildError, BuildOptions, TradeQuery};
 use thiserror::Error;
+
+use crate::filter_editor::SavedFilter;
 
 /// What the UI shows before prices arrive
 #[derive(Clone, Debug, PartialEq)]
@@ -35,8 +39,7 @@ pub enum PrepareError {
 pub struct GameData {
     game: Game,
     stats: StatIndex,
-    bases: BaseTypes,
-    filter: Option<Document>,
+    filter: SavedFilter,
 }
 
 impl GameData {
@@ -47,8 +50,7 @@ impl GameData {
         Self {
             game,
             stats: StatIndex::new(game, tables),
-            bases,
-            filter: None,
+            filter: SavedFilter::new(game, bases),
         }
     }
 
@@ -63,9 +65,15 @@ impl GameData {
 
     /// Use `filter` for verdicts; a filter for the other game is ignored
     #[must_use]
-    pub fn with_filter(mut self, filter: Document) -> Self {
-        self.filter = (filter.game() == self.game).then_some(filter);
+    pub fn with_filter(self, filter: Document) -> Self {
+        self.filter.replace(Some(Arc::new(filter)));
         self
+    }
+
+    /// The filter behind the verdicts, to share with the filter editor
+    #[must_use]
+    pub fn filter(&self) -> SavedFilter {
+        self.filter.clone()
     }
 
     #[must_use]
@@ -83,13 +91,7 @@ impl GameData {
         let item = sift_item::parse(text, self.game, Language::English)?;
         let stats = self.stats.match_item(&item);
         let query = TradeQuery::build(self.game, &item, &stats, &BuildOptions::default())?;
-        let verdict = self.filter.as_ref().and_then(|filter| {
-            let context = Context::new(self.game).with_base_types(&self.bases);
-            filter
-                .verdict(&item, &context)
-                .ok()
-                .and_then(|verdict| verdict.visibility())
-        });
+        let verdict = self.filter.verdict(&item);
         Ok(ItemCard {
             item,
             query,

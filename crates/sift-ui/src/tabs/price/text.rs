@@ -24,7 +24,7 @@ pub(super) fn decimal(value: f64, places: usize) -> String {
 }
 
 /// The colour of an item name; rarities without a token use body text
-pub(super) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass {
+pub(in crate::tabs) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass {
     TextClass::Rarity(match rarity {
         Some(Rarity::Normal) => RarityToken::Normal,
         Some(Rarity::Magic) => RarityToken::Magic,
@@ -39,7 +39,7 @@ pub(super) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass {
 }
 
 /// The estimate as `≈ 38 Chaos`
-pub(super) fn estimate(estimate: &Estimate) -> String {
+pub(in crate::tabs) fn estimate(estimate: &Estimate) -> String {
     let price = &estimate.price;
     let currency = price.currency.as_str();
     let currency = currency.strip_suffix(" Orb").unwrap_or(currency);

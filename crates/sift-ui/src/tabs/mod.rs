@@ -4,6 +4,8 @@
 //! new tab replaces its `unfinished!` line below; the window and the other
 //! tabs stay as they are.
 
+pub mod filter;
+mod parts;
 pub mod price;
 
 use iced::widget::{container, svg::Handle};
@@ -145,7 +147,7 @@ macro_rules! unfinished {
     )+};
 }
 
-unfinished!(filter, economy, regex, history, settings);
+unfinished!(economy, regex, history, settings);
 
 tabs! {
     #[default]

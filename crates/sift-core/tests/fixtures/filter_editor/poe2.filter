@@ -1,0 +1,54 @@
+# Atlas, strict
+# Written by hand for Sift's filter editor tests and demo
+
+#--- Uniques and currency ------------------------------------------------------
+
+Show
+	Rarity Unique
+	SetFontSize 40
+	SetTextColor 255 169 99
+	SetBorderColor 255 169 99
+
+#--- Rare gear -----------------------------------------------------------------
+
+Show # $type->rares->armour $tier->t1
+	Class "Body Armours"
+	Rarity Rare
+	ItemLevel >= 75
+	BaseType == "Glorious Plate"
+	SetFontSize 42
+	SetTextColor 23 26 35
+	SetBorderColor 255 230 171
+	SetBackgroundColor 255 230 171
+	PlayAlertSound 3 250
+	PlayEffect Yellow
+	MinimapIcon 1 Yellow Diamond
+
+Show # $type->rares->armour $tier->t2
+	Class "Body Armours"
+	Rarity Rare
+	ItemLevel >= 75
+	BaseType == "Soldier Cuirass" "Plate Mail" "Full Plate" "Iron Cuirass" "Knight Armour" "Bronze Plate" "Gladiator Armour" "Ornate Plate"
+	SetFontSize 34
+	SetTextColor 244 248 255
+	SetBorderColor 157 200 255
+	SetBackgroundColor 32 44 60
+	PlayEffect Blue
+	MinimapIcon 1 Blue Diamond
+
+Show # $type->rares->armour $tier->t3
+	Class "Body Armours"
+	Rarity Rare
+	BaseType == "Rusted Cuirass" "Chain Mail"
+	SetFontSize 27
+	SetTextColor 202 234 207
+	SetBorderColor 131 179 147
+	SetBackgroundColor 22 39 31
+
+#--- Everything else -----------------------------------------------------------
+
+Hide
+	Class "Rings"
+	Rarity Rare
+
+Show

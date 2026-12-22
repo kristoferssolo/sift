@@ -17,14 +17,17 @@ use sift_widgets::{
     widget::{Label, hairline},
 };
 
-use crate::tabs::price::{
-    Message,
-    card::Card,
-    clock::age,
-    listing::{self, Details},
-    metrics::Metrics,
-    text,
-    view::{reveal, scroll},
+use crate::tabs::{
+    parts::scroll,
+    price::{
+        Message,
+        card::Card,
+        clock::age,
+        listing::{self, Details},
+        metrics::Metrics,
+        text,
+        view::reveal,
+    },
 };
 
 /// Widths of the price, age and button columns, as in the mock

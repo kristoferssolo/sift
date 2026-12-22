@@ -82,12 +82,12 @@ impl Card {
         }
     }
 
-    /// Take the newest prices of this card's check, keeping what the user
-    /// changed; returns whether anything changed
+    /// Take new prices and a new verdict, keep edits; returns whether anything changed
     pub(super) fn refresh(&mut self, check: &PriceCheck) -> bool {
         if self.search == check.search
             && self.prices == check.prices
             && self.estimate == check.estimate
+            && self.verdict == check.card.verdict
         {
             return false;
         }
@@ -99,6 +99,7 @@ impl Card {
         }
         self.prices = check.prices.clone();
         self.estimate.clone_from(&check.estimate);
+        self.verdict = check.card.verdict;
         true
     }
 

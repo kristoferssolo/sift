@@ -1,0 +1,69 @@
+# Mapping, strict
+# Written by hand for Sift's filter editor tests and demo
+
+#--- Uniques and currency ------------------------------------------------------
+
+Show
+	Rarity Unique
+	SetFontSize 40
+	SetTextColor 255 169 99
+	SetBorderColor 255 169 99
+
+Show # $type->currency $tier->t1
+	Class == "Stackable Currency"
+	BaseType == "Divine Orb"
+	SetFontSize 45
+	SetTextColor 255 0 0
+	SetBackgroundColor 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+#--- Rare gear -----------------------------------------------------------------
+
+Show # $type->decorator $tier->corrupted
+	Corrupted True
+	SetBorderColor 210 60 60
+	Continue
+
+Show # $type->rares->gear $tier->t1
+	Class "Body Armours"
+	Rarity Rare
+	ItemLevel >= 82
+	BaseType == "Sacrificial Garb"
+	SetFontSize 42
+	SetTextColor 23 26 35
+	SetBorderColor 255 230 171
+	SetBackgroundColor 255 230 171
+	PlayAlertSound 3 250
+	PlayEffect Yellow
+	MinimapIcon 1 Yellow Diamond
+
+Show # $type->rares->gear $tier->t2
+	Class "Body Armours"
+	Rarity Rare
+	ItemLevel >= 82 # below that they are vendor food
+	BaseType == "Vaal Regalia" "Occultist's Vestment" "Saintly Chainmail" "Astral Plate" "Glorious Plate" "Zodiac Leather" "Assassin's Garb" "Carnal Armour" "Sadist Garb" "Triumphant Lamellar"
+	SetFontSize 34
+	SetTextColor 244 248 255
+	SetBorderColor 157 200 255
+	SetBackgroundColor 32 44 60
+	PlayEffect Blue
+	MinimapIcon 1 Blue Diamond
+
+Show # $type->rares->gear $tier->t3
+	Class "Body Armours"
+	Rarity Rare
+	BaseType == "Full Wyrmscale" "Sanguine Gambeson"
+	SetFontSize 27
+	SetTextColor 202 234 207
+	SetBorderColor 131 179 147
+	SetBackgroundColor 22 39 31
+
+#--- Everything else -----------------------------------------------------------
+
+Hide
+	Class "Rings"
+	Rarity Rare
+
+Show

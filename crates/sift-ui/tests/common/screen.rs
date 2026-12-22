@@ -197,3 +197,21 @@ impl Operation for FindFields {
         self.0.push(bounds);
     }
 }
+
+/// Every widget lies inside the width of the one around it
+///
+/// # Panics
+///
+/// Panics where one does not.
+pub fn assert_nothing_sticks_out(layout: Layout<'_>, path: &str) {
+    let outer = layout.bounds();
+    for (index, child) in layout.children().enumerate() {
+        let inner = child.bounds();
+        let path = format!("{path}.{index}");
+        assert!(
+            inner.x >= outer.x - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5,
+            "{path}: {inner:?} sticks out of {outer:?}"
+        );
+        assert_nothing_sticks_out(child, &path);
+    }
+}

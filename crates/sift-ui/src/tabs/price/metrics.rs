@@ -4,18 +4,18 @@ use sift_theme::Tokens;
 
 /// Lengths that shrink in a narrow window
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Metrics {
+pub(in crate::tabs) struct Metrics {
     /// Leaves out art and secondary icons
-    pub(super) compact: bool,
+    pub(in crate::tabs) compact: bool,
     /// Side padding of the tab
-    pub(super) pad_x: f32,
+    pub(in crate::tabs) pad_x: f32,
     /// Width of one bound field
-    pub(super) bound_width: f32,
+    pub(in crate::tabs) bound_width: f32,
 }
 
 impl Metrics {
     /// The metrics for a tab `width` logical pixels wide
-    pub(super) fn new(tokens: &Tokens, width: f32) -> Self {
+    pub(in crate::tabs) fn new(tokens: &Tokens, width: f32) -> Self {
         let space = &tokens.space;
         let toggle = tokens.toggle.width.0;
         let compact = width <= tokens.panel.compact_width.0;

@@ -12,12 +12,12 @@
 mod bounds;
 mod card;
 mod chips;
-mod clock;
+pub(super) mod clock;
 mod line;
 mod listing;
-mod metrics;
+pub(super) mod metrics;
 mod mods;
-mod text;
+pub(super) mod text;
 mod view;
 
 use iced::widget::{keyed_column, responsive};

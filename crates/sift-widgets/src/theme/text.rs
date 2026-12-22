@@ -22,6 +22,8 @@ pub enum TextClass {
     Warning,
     Rarity(Rarity),
     Mod(ModKind),
+    /// A colour from outside the theme, such as a loot label's
+    Custom(sift_theme::Color),
 }
 
 impl Catalog for SiftTheme {
@@ -46,6 +48,7 @@ impl Catalog for SiftTheme {
             TextClass::Warning => Some(c.warning),
             TextClass::Rarity(rarity) => Some(self.tokens.rarity.get(rarity)),
             TextClass::Mod(kind) => Some(self.tokens.mods.get(kind)),
+            TextClass::Custom(custom) => Some(custom),
         };
         Style {
             color: token.map(color),
