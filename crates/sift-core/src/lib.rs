@@ -107,7 +107,7 @@ pub struct Services {
     /// Read by the platform layer, which I2 connects
     pub game: Option<mpsc::Sender<GameAction>>,
     /// Read by [`RegexService::serve`](regex::RegexService::serve)
-    pub regex: Option<mpsc::Sender<regex::Request>>,
+    pub regex: Option<regex::Requests>,
 }
 
 pub struct CoreChannels {
@@ -169,7 +169,10 @@ pub async fn run(mut channels: CoreChannels) {
             Command::Prices(request) => forward(channels.services.prices.as_ref(), request),
             Command::Filter(request) => forward(channels.services.filter.as_ref(), request),
             Command::Game(action) => forward(channels.services.game.as_ref(), action),
-            Command::Regex(request) => forward(channels.services.regex.as_ref(), request),
+            Command::Regex(request) => {
+                let service = channels.services.regex.as_ref();
+                report(service.map(|service| service.push(request)));
+            }
         }
     }
 }
@@ -179,10 +182,16 @@ pub async fn run(mut channels: CoreChannels) {
 /// A full queue drops it: a click that took effect much later would surprise
 /// the user.
 fn forward<T>(service: Option<&mpsc::Sender<T>>, command: T) {
-    match service.map(|service| service.try_send(command)) {
-        Some(Ok(())) => {}
-        // The command stays out of the log, as it can name a player
-        Some(Err(_)) => tracing::warn!("a service is busy or gone; dropped its command"),
+    report(service.map(|service| service.try_send(command).is_ok()));
+}
+
+/// Log a command that was not `taken`; `None` without a service for it
+///
+/// The command stays out of the log, as it can name a player.
+fn report(taken: Option<bool>) {
+    match taken {
+        Some(true) => {}
+        Some(false) => tracing::warn!("a service is busy or gone; dropped its command"),
         None => tracing::warn!("no service takes this command yet; dropped it"),
     }
 }

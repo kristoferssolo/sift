@@ -8,12 +8,12 @@
 //! listing age or countdown shows, the moment it next reads differently.
 use iced::{Element, Subscription, Task, clipboard, widget::operation, window};
 use sift_core::{
-    AppSnapshot, CoreHandle, filter_editor::FilterState, price_check::PriceCheckState,
+    AppSnapshot, Command, CoreHandle, filter_editor::FilterState, price_check::PriceCheckState,
     regex::RegexState,
 };
 use sift_shell::{Surfaces, open_link};
 use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::price::reveal};
-use tokio::sync::watch;
+use tokio::sync::{mpsc::error::TrySendError, watch};
 
 use crate::regular_window::{
     streams::{
@@ -134,11 +134,7 @@ impl Host {
     /// Does what one user action asks for, once
     fn run_effect(&self, effect: Effect) -> Task<Message> {
         match effect {
-            Effect::Command(command) => {
-                if self.core.commands.try_send(command).is_err() {
-                    tracing::warn!("the core is busy or gone; dropped a command");
-                }
-            }
+            Effect::Command(command) => return self.send(command),
             Effect::OpenLink(url) => {
                 if let Err(error) = open_link(&url) {
                     tracing::warn!(%error, "could not open the browser");
@@ -147,6 +143,23 @@ impl Host {
             Effect::Reveal => return reveal(),
             Effect::Copy(text) => return clipboard::write(text),
             Effect::Focus(id) => return operation::focus(id),
+        }
+        Task::none()
+    }
+
+    /// Hand `command` to the core
+    ///
+    /// A busy core drops it, because a click that took effect much later
+    /// would surprise the user. The regex tab waits for the string of its
+    /// newest selection, so its commands wait for room instead.
+    fn send(&self, command: Command) -> Task<Message> {
+        match self.core.commands.try_send(command) {
+            Ok(()) => {}
+            Err(TrySendError::Full(command @ Command::Regex(_))) => {
+                let commands = self.core.commands.clone();
+                return Task::future(async move { commands.send(command).await }).discard();
+            }
+            Err(_) => tracing::warn!("the core is busy or gone; dropped a command"),
         }
         Task::none()
     }
@@ -264,9 +277,10 @@ mod tests {
     use std::sync::Arc;
 
     use sift_core::{
-        Command, UnixClock, channels,
+        UnixClock, channels,
         price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
         pricing::WallClock,
+        regex,
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
@@ -384,6 +398,22 @@ mod tests {
         let command = channels.commands.try_recv();
         assert_eq!(command, Ok(Command::SelectGame(Game::Poe2)));
         assert!(channels.commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_busy_core_gets_the_newest_selection_later_but_no_late_clicks() {
+        let (core, _channels) = channels(Game::Poe1);
+        let (_shutdown_tx, shutdown) = watch::channel(false);
+        let host = Host::boot(core, shutdown, true).0;
+        let click = || Command::SelectGame(Game::Poe2);
+        while host.core.commands.try_send(click()).is_ok() {}
+        assert_eq!(host.send(click()).units(), 0, "dropped");
+        let change = regex::Request::Delete {
+            id: regex::ChangeId(1),
+            game: Game::Poe1,
+            name: "Juicy".to_owned(),
+        };
+        assert_eq!(host.send(Command::Regex(change)).units(), 1, "waits");
     }
 
     #[test]

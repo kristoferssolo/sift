@@ -7,13 +7,14 @@ use sift_game::Game;
 use sift_regex::Engine;
 use sift_store::{Error, State};
 use tokio::{
-    sync::{mpsc, watch},
+    sync::watch,
     task::{Id, JoinError, JoinSet},
 };
 
 use crate::regex::{
-    Answered, Mods, QueryId, RegexState, Request, SharedEngine, ToolId, ToolState,
+    Answered, Inbox, Mods, QueryId, RegexState, Request, SharedEngine, ToolId, ToolState,
     presets::{self, Change, ChangeId, Outcome, Presets},
+    queue::Query,
 };
 
 /// Builds search strings and keeps presets, and publishes both
@@ -30,12 +31,9 @@ struct Slot {
     engine: Option<SharedEngine>,
     /// The newest selection that has no job yet
     next: Option<Query>,
+    /// The newest selection taken so far
+    seen: Option<QueryId>,
     running: Option<Id>,
-}
-
-struct Query {
-    id: QueryId,
-    request: sift_regex::Request,
 }
 
 /// What one job leaves behind
@@ -58,15 +56,21 @@ impl RegexService {
         }
     }
 
-    /// Answer `requests` until their senders are gone
+    /// Answer what arrives in `inbox` until its senders are gone
     ///
     /// Nothing runs between requests.
-    pub async fn serve(mut self, mut requests: mpsc::Receiver<Request>) {
+    pub async fn serve(mut self, mut inbox: Inbox) {
         loop {
             tokio::select! {
-                request = requests.recv() => match request {
-                    Some(request) => self.take(request).await,
+                click = inbox.clicks.recv() => match click {
+                    Some(click) => self.take(click).await,
                     None => return,
+                },
+                Ok(()) = inbox.queries.changed() => {
+                    let queries = inbox.queries.borrow_and_update().clone();
+                    for (of, query) in queries {
+                        self.search(of, query);
+                    }
                 },
                 Some(done) = self.jobs.join_next_with_id() => self.finish(done),
             }
@@ -83,10 +87,7 @@ impl RegexService {
                     self.start(of);
                 }
             }
-            Request::Search { of, id, request } => {
-                self.slots.entry(of).or_default().next = Some(Query { id, request });
-                self.start(of);
-            }
+            Request::Search { of, id, request } => self.search(of, Query { id, request }),
             Request::Save {
                 id,
                 preset,
@@ -99,6 +100,16 @@ impl RegexService {
                 let result = presets::delete(&self.store, game, &name).await;
                 self.changed(game, id, result).await;
             }
+        }
+    }
+
+    /// Search for `query` next, unless it was taken before
+    fn search(&mut self, of: ToolId, query: Query) {
+        let slot = self.slots.entry(of).or_default();
+        if slot.seen < Some(query.id) {
+            slot.seen = Some(query.id);
+            slot.next = Some(query);
+            self.start(of);
         }
     }
 

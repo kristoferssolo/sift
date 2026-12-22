@@ -12,6 +12,7 @@
 //! waits for.
 
 mod presets;
+mod queue;
 mod service;
 
 use std::{fmt, sync::Arc};
@@ -21,6 +22,7 @@ use sift_regex::{Answer, Engine, Error, Preset, Tool};
 
 pub use crate::regex::{
     presets::{Change, ChangeId, Outcome, Presets, SavedPreset},
+    queue::{Inbox, Requests, requests},
     service::RegexService,
 };
 
@@ -31,8 +33,8 @@ pub struct ToolId {
     pub tool: Tool,
 }
 
-/// Identifies one selection a view asked a string for
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Identifies one selection a view asked a string for; newer ones are greater
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct QueryId(pub u64);
 
 /// What a view asks of the service

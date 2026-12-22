@@ -7,7 +7,7 @@ use sift_core::{
     Command, CoreHandle, channels,
     regex::{
         Change, ChangeId, Mods, Outcome, Presets, QueryId, RegexService, RegexState, Request,
-        SavedPreset, ToolId, ToolState,
+        SavedPreset, ToolId, ToolState, requests,
     },
     run,
 };
@@ -15,7 +15,7 @@ use sift_game::Game;
 use sift_regex::{EntryId, Mode, Preset, Property, Threshold, Tool};
 use sift_store::State;
 use tempfile::tempdir;
-use tokio::{runtime::Builder, sync::mpsc, time::timeout};
+use tokio::{runtime::Builder, time::timeout};
 
 const MAPS: ToolId = ToolId {
     game: Game::Poe1,
@@ -31,10 +31,10 @@ fn block_on(future: impl Future<Output = ()>) {
 async fn core(dir: &Path) -> (CoreHandle, State) {
     let store = State::open(dir).await.unwrap();
     let (handle, mut core) = channels(Game::Poe1);
-    let (sender, requests) = mpsc::channel(16);
-    core.services.regex = Some(sender);
+    let (requests, inbox) = requests();
+    core.services.regex = Some(requests);
     let service = RegexService::new(core.regex.clone(), store.clone());
-    tokio::spawn(service.serve(requests));
+    tokio::spawn(service.serve(inbox));
     tokio::spawn(run(core));
     (handle, store)
 }
@@ -127,6 +127,28 @@ fn only_the_newest_of_several_selections_has_the_last_word() {
         };
         let expected = engine.engine().search(&avoid(ids[2]));
         assert_eq!(answer.as_ref().unwrap().result, expected);
+    });
+}
+
+#[test]
+fn a_burst_longer_than_every_queue_keeps_the_newest_selection() {
+    block_on(async {
+        let dir = tempdir().unwrap();
+        let (mut core, _store) = core(dir.path()).await;
+        let search = |id: u64| Request::Search {
+            of: MAPS,
+            id: QueryId(id),
+            request: avoid("map_ground_lightning"),
+        };
+        // One arrives late, as a waiting send can
+        for id in (1..=200).chain([150]) {
+            send(&core, search(id)).await;
+        }
+        let newest = |state: &RegexState| {
+            let answer = state.tool(MAPS)?.answer.as_ref()?;
+            Some(answer.id)
+        };
+        wait(&mut core, |state| newest(state) == Some(QueryId(200))).await;
     });
 }
 

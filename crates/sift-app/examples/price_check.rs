@@ -46,7 +46,7 @@ use sift_core::{
     filter_editor::FilterEditor,
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
-    regex::RegexService,
+    regex::{self, RegexService},
 };
 use sift_game::{Game, LeagueId};
 use sift_net::{
@@ -261,10 +261,10 @@ fn main() -> Result<()> {
         .with_game(data, client);
     let presets = tempfile::tempdir()?;
     let store = runtime.block_on(State::open(presets.path()))?;
-    let (regex, searches) = mpsc::channel(16);
-    channels.services.regex = Some(regex);
+    let (searches, inbox) = regex::requests();
+    channels.services.regex = Some(searches);
     let regexes = RegexService::new(channels.regex.clone(), store);
-    let regex_task = runtime.spawn(regexes.serve(searches));
+    let regex_task = runtime.spawn(regexes.serve(inbox));
     let core_task = runtime.spawn(sift_core::run(channels));
 
     let editor = runtime.spawn(editor.serve(filter_requests));
