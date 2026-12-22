@@ -1,0 +1,68 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade2/search/Standard"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Dm2Rng4k\", \"complexity\": 6, \"result\": [\"75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24\", \"2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d\", \"938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40\", \"513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1\"], \"total\": 18, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade2/fetch/75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24,2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d,938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40,513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1?query=Dm2Rng4k"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:4:0,1:12:0"
+          ]
+        ],
+        "body": "{\"result\": [{\"id\": \"75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T16:14:00Z\", \"stash\": {\"name\": \"1\", \"x\": 0, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 2, \"currency\": \"exalted\"}, \"account\": {\"name\": \"seller-1#0001\", \"online\": {\"league\": \"Standard\"}}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"75b3ab55e8b1c0104a7393fdfe3fede0b929e84baeeab045fbae2719cd40fa24\", \"name\": \"Hollow Band\", \"typeLine\": \"Prismatic Ring\", \"baseType\": \"Prismatic Ring\", \"rarity\": \"Rare\", \"ilvl\": 78, \"identified\": true, \"frameType\": 2}}, {\"id\": \"2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T15:56:00Z\", \"stash\": {\"name\": \"2\", \"x\": 1, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 2, \"currency\": \"exalted\"}, \"account\": {\"name\": \"seller-2#0002\", \"online\": null}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"2a976a6b9994a494c1b13fb4dd04bca5232ef928c16ba10306a0e95215b5c02d\", \"name\": \"Rune Coil\", \"typeLine\": \"Prismatic Ring\", \"baseType\": \"Prismatic Ring\", \"rarity\": \"Rare\", \"ilvl\": 81, \"identified\": true, \"frameType\": 2}}, {\"id\": \"938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T15:20:00Z\", \"stash\": {\"name\": \"3\", \"x\": 2, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 3, \"currency\": \"exalted\"}, \"account\": {\"name\": \"seller-3#0003\", \"online\": {\"league\": \"Standard\"}}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"938ad6380159858f57ad1739e3936ac11f2c32c15798fa00b1b3de7b8358bf40\", \"name\": \"Glyph Loop\", \"typeLine\": \"Prismatic Ring\", \"baseType\": \"Prismatic Ring\", \"rarity\": \"Rare\", \"ilvl\": 79, \"identified\": true, \"frameType\": 2}}, {\"id\": \"513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T13:20:00Z\", \"stash\": {\"name\": \"4\", \"x\": 3, \"y\": 0}, \"price\": {\"type\": \"~b/o\", \"amount\": 4, \"currency\": \"exalted\"}, \"account\": {\"name\": \"seller-4#0004\", \"online\": null}}, \"item\": {\"realm\": \"poe2\", \"verified\": true, \"w\": 1, \"h\": 1, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/ring.png\", \"league\": \"Standard\", \"id\": \"513a2320f1b5d2093f09ea4783726c74ca088c5c200d8e30475d19c7e05fbbb1\", \"name\": \"Pale Circle\", \"typeLine\": \"Prismatic Ring\", \"baseType\": \"Prismatic Ring\", \"rarity\": \"Rare\", \"ilvl\": 80, \"identified\": true, \"frameType\": 2}}]}"
+      }
+    }
+  ]
+}

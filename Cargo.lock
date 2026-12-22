@@ -3746,11 +3746,13 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sift-data",
+ "sift-filter",
  "sift-game",
  "sift-item",
  "sift-net",
  "sift-platform-api",
  "sift-pricing",
+ "sift-stats",
  "sift-store",
  "sift-trade",
  "tempfile",
