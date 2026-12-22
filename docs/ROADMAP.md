@@ -69,8 +69,9 @@ Repository visibility: the user chose to make the repository public after M0's w
 | --- | --- | --- | --- | --- | --- | --- |
 | P3 | X11 and XWayland backend | P2, F3 | ghost container, seat | planned | | `sift-platform-x11`: tracking, XInput2 hotkeys, XTest injection, selection clipboard, `FocusBroker` with both Wine grab strategies; X11 overlay host in `sift-shell-winit` with SHAPE input regions and window types (PoC-X1); container tests on Xvfb with a window manager |
 | P4 | Wayland backend | P2, F3; hybrid part needs P3 | ghost container, seat | planned | | Capability probe; `sift-shell-wayland` on `iced_exwlshell` pinned exactly; full-output overlay surface with runtime input region and keyboard modes; compositor IPC trackers for KWin, Hyprland, Sway, niri plus wlr-foreign-toplevel; data-control clipboard; XWayland hybrid composition; container tests on headless Sway (PoC-L2, P0, P2) |
-| P5 | Windows backend | P2, F2 | CI Windows runners | planned | | `sift-platform-windows`: WinEvent tracking, `RegisterHotKey`, `SendInput`, clipboard sequence; overlay host with DirectComposition transparency, no-activate show, persistent extended styles, physical positioning, region click-through (PoC-W1, W2); `sift-fakegame` helper; integration tests on Windows runners |
-| P6 | Gate D1: overlay host strategy | P3, P5 | coordinator | planned | | ADR deciding between `iced::daemon` with patches and a Sift-owned fork of `iced_winit`, listing each gap and its resolution |
+| P5 | Windows backend | P2, F2 | CI Windows runners | done | [#40](https://github.com/kristoferssolo/sift/pull/40) | `sift-platform-windows`: WinEvent tracking, `RegisterHotKey`, `SendInput`, clipboard sequence; overlay host with no-activate show, persistent extended styles, physical positioning, region click-through (PoC-W1, W2); `sift-fakegame` helper; integration tests on Windows runners |
+| P6 | Gate D1: overlay host strategy | P3, P5, P7 | coordinator | planned | | ADR deciding between `iced::daemon` with patches and a Sift-owned fork of `iced_winit`, listing each gap and its resolution |
+| P7 | DirectComposition transparency | P5 | CI Windows runners | planned | | `iced_wgpu` 0.14 patched for Windows only: DX12 backend, `DxgiFromVisual`, premultiplied alpha preferred; MIT credit in `THIRD-PARTY-NOTICES.md`; a check on the Windows runner that the surface reports premultiplied alpha; patch removed once upstream iced exposes this |
 | G1 | Gate 1: live overlay | P3, P4, Q2, I1 | ghost seat (user) | planned | | User confirms interactive regions, text focus, dismissal, click-through, alt-tab, fullscreen transitions, monitor moves and fractional scaling over live PoE1 and PoE2 on KDE Plasma and one wlroots compositor, plus X11 mode; idle CPU and GPU recorded. Windows portion pending hardware |
 
 ### M3 Core loop
@@ -129,7 +130,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | P4 XWayland hybrid | Hotkeys and XTest from a layer-shell process | P4, G1 |
 | PoC-X1 X11 overlay with SHAPE regions | X11 presentation and focus | P3 |
 | FocusBroker strategies | Wine fullscreen pointer grabs | P3, G1 |
-| PoC-W1 Windows transparency, no-activate, styles, DPI | Windows presentation | P5 |
+| PoC-W1 Windows transparency, no-activate, styles, DPI | Windows presentation | P5, P7 (transparency) |
 | PoC-W2 Windows region click-through | Windows input | P5 |
 | D1 host strategy | Fork or patch iced_winit | P6 |
 
@@ -138,7 +139,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | Risk | Likelihood | Impact | Mitigation | Owner |
 | --- | --- | --- | --- | --- |
 | Wine and Proton fullscreen pointer grabs send overlay clicks to the game | High | High | Two FocusBroker strategies, live PoC on the seat | P3 |
-| Windows transparency needs patches or a fork of iced's winit shell | High | High | DirectComposition patch, PoC-W1, gate D1 | P5, P6 |
+| Windows transparency needs patches or a fork of iced's winit shell | High | High | DirectComposition patch, PoC-W1, gate D1 | P6, P7 |
 | `iced_exwlshell` breaks APIs or stalls | Medium | High | Exact pin, isolated crate, smithay-client-toolkit fallback budgeted | P4 |
 | Windows behavior unverified without hardware | Certain until hardware | High | CI with a fake game window; Windows live gate tracked as open | P5, B15 |
 | GGG changes or blocks the trade endpoints, or PoE2 host migration | Medium | High | Adapter boundary, recorded fixtures, host in data manifest | A4, A5 |

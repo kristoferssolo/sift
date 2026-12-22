@@ -66,7 +66,12 @@ external = ["iced"]
 
 [sift-platform]
 layer = 5
+peers = ["sift-platform-windows"]
 external = ["divan", "gungraun", "proptest", "thiserror"]
+
+[sift-platform-windows]
+layer = 5
+external = ["windows-sys"]
 
 [sift-shell]
 layer = 6
@@ -85,6 +90,10 @@ external = ["clap", "color-eyre", "serde_json", "tempfile", "tokio"]
 [sift-perf-harness]
 layer = 7
 external = ["libc", "serde", "serde_json", "thiserror"]
+
+[sift-fakegame]
+layer = 7
+external = ["tempfile", "windows-sys"]
 
 [xtask]
 layer = 7

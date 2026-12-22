@@ -24,6 +24,7 @@ sha2 = "0.11"
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 zstd = { version = "0.14", default-features = false }
 sift-platform-api = { path = "crates/sift-platform-api" }
+sift-platform = { path = "crates/sift-platform" }
 sift-game = { path = "crates/sift-game" }
 sift-core = { path = "crates/sift-core" }
 sift-theme = { path = "crates/sift-theme" }
@@ -31,6 +32,7 @@ sift-widgets = { path = "crates/sift-widgets" }
 sift-ui = { path = "crates/sift-ui" }
 sift-shell = { path = "crates/sift-shell" }
 sift-shell-winit = { path = "crates/sift-shell-winit" }
+sift-platform-windows = { path = "crates/sift-platform-windows" }
 etcetera = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "migrate", "macros"] }
 serde_json = "1.0"
@@ -55,6 +57,22 @@ sift-diag = { path = "crates/sift-diag" }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry", "std", "tracing-log"] }
 tracing-appender = "0.2"
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [workspace.lints.rust]
 unreachable_pub = "deny"

@@ -15,6 +15,9 @@ workspace = true
 sift-platform-api.workspace = true
 thiserror.workspace = true
 
+[target.'cfg(target_os = "windows")'.dependencies]
+sift-platform-windows.workspace = true
+
 [dev-dependencies]
 divan.workspace = true
 proptest.workspace = true
