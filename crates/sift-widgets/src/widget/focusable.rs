@@ -173,6 +173,10 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        // Tab sends no message, so the view may not be rebuilt after the focus
+        // left
+        let state = tree.state.downcast_mut::<State>();
+        state.listed = self.is_enabled() || state.focus != Focus::None;
         if let Some((tree, layout)) = tree.children.first_mut().zip(layout.children().next()) {
             self.content.as_widget_mut().update(
                 tree, event, layout, cursor, renderer, clipboard, shell, viewport,
