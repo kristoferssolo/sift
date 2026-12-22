@@ -3784,6 +3784,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sift-fakegame"
+version = "0.1.0"
+dependencies = [
+ "sift-platform-api",
+ "sift-platform-windows",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "sift-filter"
 version = "0.1.0"
 dependencies = [

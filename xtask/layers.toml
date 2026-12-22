@@ -91,6 +91,10 @@ external = ["clap", "color-eyre", "serde_json", "tempfile", "tokio"]
 layer = 7
 external = ["libc", "serde", "serde_json", "thiserror"]
 
+[sift-fakegame]
+layer = 7
+external = ["tempfile", "windows-sys"]
+
 [xtask]
 layer = 7
 external = ["cargo_metadata", "serde_json", "sha2", "color-eyre", "serde", "toml"]
