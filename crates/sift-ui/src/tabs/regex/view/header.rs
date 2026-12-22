@@ -1,55 +1,29 @@
 //! The tool and preset selectors
 
-use std::{fmt, iter};
+use std::iter;
 
 use iced::{
     Alignment, Length,
-    widget::{PickList, button, container, pick_list, row, space},
+    widget::{container, row, space},
 };
+use sift_core::regex::SavedPreset;
 use sift_regex::Tool;
 use sift_widgets::{
     Element,
     fonts::FontRole,
     icons,
-    theme::{ButtonClass, ContainerClass, SiftTheme, TextClass},
+    theme::{ContainerClass, SiftTheme, TextClass},
     widget::{Focusable, Label},
 };
 
-use crate::tabs::regex::{
-    Event,
-    board::Board,
-    naming::UNSAVED,
-    view::{Metrics, control},
+use crate::tabs::{
+    parts::{Choice, icon_button, picker},
+    regex::{Event, board::Board, naming::UNSAVED, view::Metrics},
 };
 
 /// Width of the preset selector, as in the mock
 const PRESET_WIDTH: f32 = 170.0;
 const COMPACT_PRESET_WIDTH: f32 = 116.0;
-
-/// A tool as the selector names it
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ToolChoice(Tool);
-
-impl fmt::Display for ToolChoice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.0 {
-            Tool::Maps => "Maps",
-            Tool::Waystones => "Waystones",
-            Tool::Flasks => "Flasks",
-            Tool::Custom => "Custom",
-        })
-    }
-}
-
-/// A preset's name, or none
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PresetChoice(Option<String>);
-
-impl fmt::Display for PresetChoice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0.as_deref().unwrap_or(UNSAVED))
-    }
-}
 
 /// The band with both selectors, and a button that deletes the preset while
 /// it shows unchanged
@@ -79,36 +53,53 @@ pub(super) fn header<'a>(
 }
 
 fn tools<'a>(theme: &SiftTheme, board: &Board) -> Element<'a, Event> {
-    let choices: Vec<ToolChoice> = board.tools().map(ToolChoice).collect();
-    let selected = ToolChoice(board.draft.tool);
-    let [previous, next] = neighbours(&choices, &selected);
-    let select = |choice: ToolChoice| Event::SelectTool(choice.0);
-    let list = pick_list(choices, Some(selected), select);
-    Focusable::selector(styled(theme, list), previous.map(select), next.map(select)).into()
+    let tools: Vec<Tool> = board.tools().collect();
+    let selected = board.draft.tool;
+    let choice = |&value: &Tool| {
+        let label = match value {
+            Tool::Maps => "Maps",
+            Tool::Waystones => "Waystones",
+            Tool::Flasks => "Flasks",
+            Tool::Custom => "Custom",
+        };
+        Choice {
+            value,
+            label: label.to_owned(),
+        }
+    };
+    let choices = tools.iter().map(choice).collect();
+    let list = picker(theme, choices, Some(&selected), Event::SelectTool);
+    let [previous, next] = neighbours(&tools, &selected).map(|tool| tool.map(Event::SelectTool));
+    Focusable::selector(list, previous, next).into()
 }
 
 fn presets<'a>(theme: &SiftTheme, metrics: Metrics, board: &Board) -> Element<'a, Event> {
-    let saved = || board.presets.iter().flatten();
-    let named = |name: &String| PresetChoice(Some(name.clone()));
-    let choices = |names: &mut dyn Iterator<Item = &String>| -> Vec<PresetChoice> {
-        iter::once(PresetChoice(None))
-            .chain(names.map(named))
-            .collect()
-    };
     let preset = board.draft.saved_as();
-    let selected = PresetChoice(preset.map(|preset| preset.name.clone()));
+    let selected = preset.map(|preset| preset.name.clone());
+    let saved = || board.presets.iter().flatten();
+    let named = |saved: &SavedPreset| Some(saved.name.clone());
     // The keys skip a preset that does not load, or they would stop at it
-    let loadable = saved().filter(|preset| preset.preset.is_some());
-    let loadable = choices(&mut loadable.map(|preset| &preset.name));
-    let [previous, next] = neighbours(&loadable, &selected);
-    let select = |choice: PresetChoice| Event::SelectPreset(choice.0);
-    let all = choices(&mut saved().map(|preset| &preset.name));
-    let list = pick_list(all, Some(selected), select).width(if metrics.compact {
+    let loadable = saved().filter(|saved| saved.preset.is_some());
+    let loadable: Vec<_> = iter::once(None).chain(loadable.map(named)).collect();
+    let choices = iter::once(None).chain(saved().map(named));
+    let choices = choices.map(|name| Choice {
+        label: name.as_deref().unwrap_or(UNSAVED).to_owned(),
+        value: name,
+    });
+    let list = picker(
+        theme,
+        choices.collect(),
+        Some(&selected),
+        Event::SelectPreset,
+    );
+    let list = list.width(if metrics.compact {
         COMPACT_PRESET_WIDTH
     } else {
         PRESET_WIDTH
     });
-    Focusable::selector(styled(theme, list), previous.map(select), next.map(select)).into()
+    let [previous, next] =
+        neighbours(&loadable, &selected).map(|name| name.map(Event::SelectPreset));
+    Focusable::selector(list, previous, next).into()
 }
 
 /// The choices before and after `selected`
@@ -121,33 +112,11 @@ fn neighbours<T: Clone + PartialEq>(choices: &[T], selected: &T) -> [Option<T>; 
     ]
 }
 
-/// A selector as high as a row of controls
-fn styled<'a, T>(
-    theme: &SiftTheme,
-    list: PickList<'a, T, Vec<T>, T, Event, SiftTheme>,
-) -> PickList<'a, T, Vec<T>, T, Event, SiftTheme>
-where
-    T: ToString + PartialEq + Clone,
-{
-    let t = theme.tokens();
-    let size = t.typography.label_size.0;
-    let pad_y = size.mul_add(-t.typography.line_tight, t.control.row_height.0) / 2.0;
-    list.font(FontRole::Body.font(t))
-        .text_size(size)
-        .text_line_height(t.typography.line_tight)
-        .padding([pad_y.max(0.0), t.space.md.0])
-}
-
 fn delete<'a>(theme: &SiftTheme) -> Element<'a, Event> {
-    let t = theme.tokens();
-    let side = t.control.row_height.0;
-    let icon = icons::icon(icons::delete(), t.icon.md, TextClass::Dim);
-    let button = button(container(icon).center(Length::Fill))
-        .padding(0)
-        .width(side)
-        .height(side)
-        .class(ButtonClass::Secondary);
-    control(button, Some(Event::DeletePreset)).into()
+    let side = theme.tokens().control.row_height;
+    let press = Some(Event::DeletePreset);
+    let button = icon_button(theme, side, icons::delete(), "Delete preset", press.clone());
+    Focusable::button(button, press).into()
 }
 
 #[cfg(test)]

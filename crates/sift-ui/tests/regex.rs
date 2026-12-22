@@ -5,7 +5,10 @@ pub mod common;
 
 use std::{collections::HashMap, slice};
 
-use common::{NOW, active, check, listed, screen::Screen};
+use common::{
+    NOW, active, check, listed,
+    screen::{Screen, assert_nothing_sticks_out},
+};
 use iced::{
     Event as Input, Point, Rectangle, Size,
     advanced::{
@@ -418,20 +421,6 @@ fn keys_and_clicks_reach_want_and_avoid() {
         let beside = Point::new(mark.x + 2.0, mark.center_y());
         assert_eq!(screen.click(beside), [toggle(game, 1, Choice::Want)]);
         assert_eq!(press(&mut screen, Named::Escape), [Message::Close]);
-    }
-}
-
-/// Every widget lies inside the width of the one around it
-fn assert_nothing_sticks_out(layout: Layout<'_>, path: &str) {
-    let outer = layout.bounds();
-    for (index, child) in layout.children().enumerate() {
-        let inner = child.bounds();
-        let path = format!("{path}.{index}");
-        assert!(
-            inner.x >= outer.x - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5,
-            "{path}: {inner:?} sticks out of {outer:?}"
-        );
-        assert_nothing_sticks_out(child, &path);
     }
 }
 

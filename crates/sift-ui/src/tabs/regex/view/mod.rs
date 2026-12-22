@@ -7,9 +7,7 @@ mod result;
 use iced::{
     Alignment, Length, Padding,
     widget::{
-        Button, TextInput, button, column, container, keyed_column, responsive,
-        scrollable::{Direction, Scrollable, Scrollbar},
-        sensor, text_input,
+        Button, TextInput, button, column, container, keyed_column, responsive, sensor, text_input,
     },
 };
 use sift_core::regex::Mods;
@@ -22,10 +20,13 @@ use sift_widgets::{
     widget::{Fill, FocusWalk, Focusable, Label},
 };
 
-use crate::tabs::regex::{
-    Event,
-    board::Board,
-    view::{header::header, mods::mods, result::result},
+use crate::tabs::{
+    parts::scroll,
+    regex::{
+        Event,
+        board::Board,
+        view::{header::header, mods::mods, result::result},
+    },
 };
 
 /// Smallest height of the mod list and what is below it, before the whole
@@ -166,16 +167,6 @@ fn field<'a>(
 /// `button` for the pointer and the keyboard; disabled without `press`
 fn control(button: Button<'_, Event, SiftTheme>, press: Option<Event>) -> Focusable<'_, Event> {
     Focusable::button(button.on_press_maybe(press.clone()), press)
-}
-
-/// `content` behind a thin vertical scrollbar
-fn scroll<'a>(
-    theme: &SiftTheme,
-    content: impl Into<Element<'a, Event>>,
-) -> Scrollable<'a, Event, SiftTheme> {
-    let width = theme.tokens().space.sm.0;
-    let bar = Scrollbar::new().width(width).scroller_width(width);
-    Scrollable::with_direction(content, Direction::Vertical(bar))
 }
 
 /// Padding only at the sides of the tab

@@ -14,13 +14,16 @@ use sift_widgets::{
     widget::Label,
 };
 
-use crate::tabs::regex::{
-    Event,
-    board::{self, Board},
-    draft::Draft,
-    naming::Naming,
-    status,
-    view::{Metrics, control, field, scroll, text_button},
+use crate::tabs::{
+    parts::scroll,
+    regex::{
+        Event,
+        board::{self, Board},
+        draft::Draft,
+        naming::Naming,
+        status,
+        view::{Metrics, control, field, text_button},
+    },
 };
 
 /// Most lines of the string that show without scrolling
@@ -117,7 +120,7 @@ fn string<'a>(theme: &SiftTheme, draft: &Draft, search: Option<&SearchText>) -> 
         .width(Length::Fill)
         .wrapping();
     let height = size * t.typography.line_body * MAX_LINES;
-    container(container(scroll(theme, text)).max_height(height))
+    container(container(scroll(theme, text).height(Length::Shrink)).max_height(height))
         .padding(t.space.md.0)
         .width(Length::Fill)
         .class(ContainerClass::Well)
