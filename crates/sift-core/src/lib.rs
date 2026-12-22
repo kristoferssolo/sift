@@ -1,6 +1,7 @@
 //! Layer 3 command and snapshot boundary between services and views, and
 //! the services behind it
 pub mod capture;
+pub mod filter_editor;
 pub mod price_check;
 pub mod pricing;
 
@@ -11,6 +12,7 @@ use sift_trade::Whisper;
 use tokio::sync::{mpsc, watch};
 
 use crate::{
+    filter_editor::{FilterRequest, FilterState},
     price_check::{PriceCheckState, Request},
     pricing::{SystemWallClock, WallClock},
 };
@@ -26,6 +28,8 @@ pub enum Command {
     SelectGame(Game),
     /// Search again or load more listings
     Prices(Request),
+    /// Edit or save a loot filter
+    Filter(FilterRequest),
     /// Act on the game client
     Game(GameAction),
 }
@@ -77,6 +81,9 @@ pub struct CoreHandle {
     /// The newest price check, published by a
     /// [`PriceChecker`](price_check::PriceChecker)
     pub price_check: watch::Receiver<PriceCheckState>,
+    /// The loot filters being edited, published by a
+    /// [`FilterEditor`](filter_editor::FilterEditor)
+    pub filter: watch::Receiver<FilterState>,
     /// The clock views read ages and countdowns from
     pub clock: UnixClock,
 }
@@ -88,6 +95,8 @@ pub struct CoreHandle {
 pub struct Services {
     /// Read by [`PriceChecker::serve`](price_check::PriceChecker::serve)
     pub prices: Option<mpsc::Sender<Request>>,
+    /// Read by [`FilterEditor::serve`](filter_editor::FilterEditor::serve)
+    pub filter: Option<mpsc::Sender<FilterRequest>>,
     /// Read by the platform layer, which I2 connects
     pub game: Option<mpsc::Sender<GameAction>>,
 }
@@ -98,6 +107,8 @@ pub struct CoreChannels {
     /// Clone this into a [`PriceChecker`](price_check::PriceChecker) before
     /// [`run`] takes the channels
     pub price_check: watch::Sender<PriceCheckState>,
+    /// Clone this into a [`FilterEditor`](filter_editor::FilterEditor)
+    pub filter: watch::Sender<FilterState>,
     pub services: Services,
 }
 
@@ -106,17 +117,20 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (commands, receiver) = mpsc::channel(16);
     let (snapshot, updates) = watch::channel(AppSnapshot { game });
     let (price_check, price_checks) = watch::channel(PriceCheckState::Idle);
+    let (filter, filters) = watch::channel(FilterState::default());
     (
         CoreHandle {
             commands,
             snapshot: updates,
             price_check: price_checks,
+            filter: filters,
             clock: UnixClock::default(),
         },
         CoreChannels {
             commands: receiver,
             snapshot,
             price_check,
+            filter,
             services: Services::default(),
         },
     )
@@ -138,6 +152,7 @@ pub async fn run(mut channels: CoreChannels) {
                 });
             }
             Command::Prices(request) => forward(channels.services.prices.as_ref(), request),
+            Command::Filter(request) => forward(channels.services.filter.as_ref(), request),
             Command::Game(action) => forward(channels.services.game.as_ref(), action),
         }
     }
