@@ -1,20 +1,21 @@
 //! The iced program behind the regular-window host
 //!
-//! After every message that changes the view, the host asks the UI for its
-//! surfaces, applies only the differences to its windows and recollects
-//! interactive regions, which are logged when they change. Nothing polls:
-//! the host wakes for core snapshots, price checks, shutdown and window
-//! events, and a message that changes nothing redraws nothing.
+//! After every message that can change where the window is, the host asks
+//! the UI for its surfaces, applies only the differences to its windows and
+//! recollects interactive regions, which are logged when they change.
+//! Nothing polls: the host wakes for core snapshots, price checks, shutdown,
+//! window events and, while a listing age or countdown shows, the moment it
+//! next reads differently.
 use iced::{Element, Subscription, Task, window};
 use sift_core::{AppSnapshot, CoreHandle, price_check::PriceCheckState};
-use sift_shell::Surfaces;
-use sift_ui::{OVERLAY, SiftTheme, Ui, regions::RegionMap};
+use sift_shell::{Surfaces, open_link};
+use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::price::reveal};
 use tokio::sync::watch;
 
 use crate::regular_window::{
     streams::{
-        PRICE_CHECK_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID,
-        WatchSource, changes, shutdown_stream,
+        Deadline, PRICE_CHECK_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID,
+        WatchSource, changes, deadline_stream, shutdown_stream,
     },
     windows::Windows,
 };
@@ -24,6 +25,8 @@ pub(super) enum Message {
     SnapshotChanged(AppSnapshot),
     PriceCheck(PriceCheckState),
     Ui(sift_ui::Message),
+    /// A shown age or countdown is due to change
+    Tick,
     /// A window opened or was resized, so its layout changed
     WindowLayout,
     /// Interactive regions collected after a layout change
@@ -34,7 +37,6 @@ pub(super) enum Message {
 
 pub(super) struct Host {
     core: CoreHandle,
-    snapshot: AppSnapshot,
     shutdown: watch::Receiver<bool>,
     /// Whether the host presents surfaces; a daemon host stays windowless
     present: bool,
@@ -50,11 +52,11 @@ impl Host {
         present: bool,
     ) -> Self {
         let snapshot = *core.snapshot.borrow_and_update();
-        let mut ui = Ui::new();
-        ui.price_check(&core.price_check.borrow_and_update());
+        let now = core.clock.now();
+        let mut ui = Ui::new(snapshot.game, now);
+        ui.price_check(&core.price_check.borrow_and_update(), now);
         Self {
             core,
-            snapshot,
             shutdown,
             present,
             ui,
@@ -77,22 +79,30 @@ impl Host {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::SnapshotChanged(snapshot) => {
-                self.snapshot = snapshot;
-                self.refresh()
+                self.ui.select_game(snapshot.game);
+                Task::none()
             }
             Message::PriceCheck(state) => {
-                if self.ui.price_check(&state) {
+                if self.ui.price_check(&state, self.core.clock.now()) {
                     self.refresh()
                 } else {
                     Task::none()
                 }
             }
             Message::Ui(message) => {
-                if self.ui.update(&message) {
-                    self.refresh()
+                let response = self.ui.update(message, self.core.clock.now());
+                let effect = response
+                    .effect
+                    .map_or_else(Task::none, |effect| self.run_effect(effect));
+                if response.reshaped {
+                    self.refresh().chain(effect)
                 } else {
-                    Task::none()
+                    effect
                 }
+            }
+            Message::Tick => {
+                self.ui.tick(self.core.clock.now());
+                Task::none()
             }
             Message::WindowLayout => self.refresh(),
             Message::Regions(regions) => {
@@ -102,6 +112,24 @@ impl Host {
             Message::CloseRequested(window) => self.close_requested(window),
             Message::Shutdown => iced::exit(),
         }
+    }
+
+    /// Does what one user action asks for, once
+    fn run_effect(&self, effect: Effect) -> Task<Message> {
+        match effect {
+            Effect::Command(command) => {
+                if self.core.commands.try_send(command).is_err() {
+                    tracing::warn!("the core is busy or gone; dropped a command");
+                }
+            }
+            Effect::OpenLink(url) => {
+                if let Err(error) = open_link(&url) {
+                    tracing::warn!(%error, "could not open the browser");
+                }
+            }
+            Effect::Reveal => return reveal(),
+        }
+        Task::none()
     }
 
     fn close_requested(&self, window: window::Id) -> Task<Message> {
@@ -129,13 +157,13 @@ impl Host {
     pub(super) fn view(&self, window: window::Id) -> Element<'_, Message, SiftTheme> {
         self.windows.surface(window).map_or_else(
             || iced::widget::space().into(),
-            |surface| self.ui.view(self.snapshot, surface).map(Message::Ui),
+            |surface| self.ui.view(surface).map(Message::Ui),
         )
     }
 
-    /// Every window follows the shown card's game
-    pub(super) fn theme(&self, _window: window::Id) -> SiftTheme {
-        self.ui.theme(self.snapshot)
+    /// Every window follows the selected game
+    pub(super) const fn theme(&self, _window: window::Id) -> SiftTheme {
+        self.ui.theme()
     }
 
     pub(super) fn subscription(&self) -> Subscription<Message> {
@@ -163,19 +191,24 @@ impl Host {
             shutdown_stream,
         )
         .map(|()| Message::Shutdown);
+        let tick = self.next_tick().map_or_else(Subscription::none, |at| {
+            let clock = self.core.clock.clone();
+            Subscription::run_with(Deadline { at, clock }, deadline_stream).map(|()| Message::Tick)
+        });
         Subscription::batch([
             snapshots,
             price_checks,
             shutdown,
+            tick,
             window::close_requests().map(Message::CloseRequested),
             window::open_events().map(|_| Message::WindowLayout),
             window::resize_events().map(|_| Message::WindowLayout),
         ])
     }
 
-    #[cfg(test)]
-    pub(super) const fn snapshot(&self) -> AppSnapshot {
-        self.snapshot
+    /// When the view next changes by itself; never without a window
+    fn next_tick(&self) -> Option<u64> {
+        self.present.then(|| self.ui.next_tick()).flatten()
     }
 
     #[cfg(test)]
@@ -194,8 +227,9 @@ mod tests {
     use std::sync::Arc;
 
     use sift_core::{
-        channels,
-        price_check::{CheckId, GameData, PriceCheck, Prices},
+        Command, UnixClock, channels,
+        price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
+        pricing::WallClock,
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
@@ -210,14 +244,24 @@ mod tests {
         Host::boot(core, shutdown, present).0
     }
 
-    fn check() -> PriceCheckState {
+    fn check(prices: Prices) -> PriceCheckState {
         let data = GameData::baseline(Game::Poe1).expect("embedded baseline");
         PriceCheckState::Active(Arc::new(PriceCheck {
             id: CheckId(1),
             league: LeagueId("Standard".to_owned()),
             card: data.prepare(RING).expect("a ring"),
-            prices: Prices::Loading,
+            estimate: None,
+            search: SearchId(1),
+            prices,
         }))
+    }
+
+    struct FixedClock;
+
+    impl WallClock for FixedClock {
+        fn unix_now(&self) -> u64 {
+            100
+        }
     }
 
     const fn rect(width: u32) -> SurfaceRect {
@@ -235,28 +279,26 @@ mod tests {
         let overlay = host.surfaces().spec(OVERLAY).expect("overlay is live");
         assert!(overlay.visible);
         assert_eq!(overlay.keyboard, KeyboardMode::None);
-        assert!(host.ui().card().is_none());
+        assert!(!host.ui().is_open());
     }
 
     #[test]
     fn a_daemon_host_presents_nothing() {
         let mut host = host(false);
-        drop(host.update(Message::PriceCheck(check())));
+        drop(host.update(Message::PriceCheck(check(Prices::Loading))));
         assert!(host.surfaces().is_empty());
     }
 
     #[test]
     fn a_price_check_shows_the_card_on_the_overlay() {
         let mut host = host(true);
-        drop(host.update(Message::PriceCheck(check())));
-        assert!(host.ui().card().is_some());
+        drop(host.update(Message::PriceCheck(check(Prices::Loading))));
+        assert!(host.ui().is_open());
         let overlay = host.surfaces().spec(OVERLAY).expect("overlay is live");
         assert_eq!(overlay.keyboard, KeyboardMode::OnDemand);
 
-        drop(host.update(Message::Ui(sift_ui::Message::Card(
-            sift_ui::CardMessage::Close,
-        ))));
-        assert!(host.ui().card().is_none());
+        drop(host.update(Message::Ui(sift_ui::Message::Close)));
+        assert!(!host.ui().is_open());
         let overlay = host.surfaces().spec(OVERLAY).expect("overlay stays");
         assert!(
             overlay.visible,
@@ -268,10 +310,10 @@ mod tests {
     #[test]
     fn a_check_published_before_boot_shows_at_once() {
         let (core, channels) = channels(Game::Poe1);
-        channels.price_check.send_replace(check());
+        channels.price_check.send_replace(check(Prices::Loading));
         let (_shutdown_tx, shutdown) = watch::channel(false);
         let (host, _) = Host::boot(core, shutdown, true);
-        assert!(host.ui().card().is_some());
+        assert!(host.ui().is_open());
     }
 
     #[test]
@@ -290,6 +332,39 @@ mod tests {
     fn snapshot_changes_reach_the_view_state() {
         let mut host = host(true);
         drop(host.update(Message::SnapshotChanged(AppSnapshot { game: Game::Poe2 })));
-        assert_eq!(host.snapshot(), AppSnapshot { game: Game::Poe2 });
+        assert_eq!(host.ui().theme().game(), Game::Poe2);
+    }
+
+    #[test]
+    fn a_command_reaches_the_core_once() {
+        let (core, mut channels) = channels(Game::Poe1);
+        let (_shutdown_tx, shutdown) = watch::channel(false);
+        let mut host = Host::boot(core, shutdown, true).0;
+        let select = sift_ui::Message::SelectGame(Game::Poe2);
+        drop(host.update(Message::Ui(select)));
+        let command = channels.commands.try_recv();
+        assert_eq!(command, Ok(Command::SelectGame(Game::Poe2)));
+        assert!(channels.commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn only_a_visible_countdown_sets_a_timer() {
+        let limited = || check(Prices::Failed(Failure::RateLimited { until: 160 }));
+        let host = |present| {
+            let (mut core, _channels) = channels(Game::Poe1);
+            core.clock = UnixClock::new(FixedClock);
+            let (_shutdown_tx, shutdown) = watch::channel(false);
+            Host::boot(core, shutdown, present).0
+        };
+        let mut shown = host(true);
+        assert_eq!(shown.next_tick(), None, "nothing shows yet");
+        drop(shown.update(Message::PriceCheck(limited())));
+        assert_eq!(shown.next_tick(), Some(101));
+        drop(shown.update(Message::Ui(sift_ui::Message::Close)));
+        assert_eq!(shown.next_tick(), None, "closed");
+
+        let mut daemon = host(false);
+        drop(daemon.update(Message::PriceCheck(limited())));
+        assert_eq!(daemon.next_tick(), None, "no window");
     }
 }

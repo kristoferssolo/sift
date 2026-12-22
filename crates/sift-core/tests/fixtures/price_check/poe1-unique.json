@@ -1,0 +1,68 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://www.pathofexile.com/api/trade/search/Standard"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-search-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "5:10:60,15:60:300,30:300:1800"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:10:0,1:60:0,1:300:0"
+          ]
+        ],
+        "body": "{\"id\": \"Dm1Unq3s\", \"complexity\": 6, \"result\": [\"482ca9a59e0f2e018ef217c981d45fad63eb1fe2396dcf09f111a5ca13e59c17\", \"c17fb74a4321758f18ac5d7382054427dde079f1ede92941181cab113cdbc6a4\", \"dcd9ebd6b0c8b1edf7d225cf2d425015636d2fb8f08e829cb0bdb2e1c1a635d3\"], \"total\": 3, \"inexact\": false}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade/fetch/482ca9a59e0f2e018ef217c981d45fad63eb1fe2396dcf09f111a5ca13e59c17,c17fb74a4321758f18ac5d7382054427dde079f1ede92941181cab113cdbc6a4,dcd9ebd6b0c8b1edf7d225cf2d425015636d2fb8f08e829cb0bdb2e1c1a635d3?query=Dm1Unq3s"
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Rate-Limit-Policy",
+            "trade-fetch-request-limit"
+          ],
+          [
+            "X-Rate-Limit-Rules",
+            "Ip"
+          ],
+          [
+            "X-Rate-Limit-Ip",
+            "12:4:60,16:12:300"
+          ],
+          [
+            "X-Rate-Limit-Ip-State",
+            "1:4:0,1:12:0"
+          ]
+        ],
+        "body": "{\"result\": [{\"id\": \"482ca9a59e0f2e018ef217c981d45fad63eb1fe2396dcf09f111a5ca13e59c17\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T16:16:00Z\", \"stash\": {\"name\": \"1\", \"x\": 0, \"y\": 0}, \"price\": {\"type\": \"~price\", \"amount\": 690, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-1#0001\", \"lastCharacterName\": \"DemoSeller1\", \"online\": {\"league\": \"Standard\"}}, \"whisper\": \"@DemoSeller1 Hi, I would like to buy your Starforge Infernal Sword listed for 690 chaos in Standard (stash tab \\\"1\\\"; position: left 1, top 1)\"}, \"item\": {\"verified\": true, \"w\": 2, \"h\": 4, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/sword.png\", \"league\": \"Standard\", \"name\": \"Starforge\", \"typeLine\": \"Infernal Sword\", \"baseType\": \"Infernal Sword\", \"rarity\": \"Unique\", \"ilvl\": 83, \"identified\": true, \"frameType\": 3, \"sockets\": [{\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 1, \"attr\": \"D\", \"sColour\": \"G\"}], \"properties\": [{\"name\": \"Two Handed Sword\", \"values\": [], \"displayMode\": 0}, {\"name\": \"Physical Damage\", \"values\": [[\"400-720\", 1]], \"displayMode\": 0}, {\"name\": \"Critical Strike Chance\", \"values\": [[\"5.00%\", 0]], \"displayMode\": 0}, {\"name\": \"Attacks per Second\", \"values\": [[\"1.30\", 0]], \"displayMode\": 0}], \"requirements\": [{\"name\": \"Level\", \"values\": [[\"67\", 0]], \"displayMode\": 0}, {\"name\": \"Str\", \"values\": [[\"113\", 0]], \"displayMode\": 1}, {\"name\": \"Dex\", \"values\": [[\"113\", 0]], \"displayMode\": 1}], \"implicitMods\": [\"30% increased Elemental Damage with Attack Skills\"], \"explicitMods\": [\"Adds 70 to 90 Physical Damage\", \"500% increased Physical Damage\", \"+90 to maximum Life\", \"20% increased Area of Effect for Attacks\", \"Deal no Elemental Damage\", \"Your Physical Damage can Shock\"], \"id\": \"482ca9a59e0f2e018ef217c981d45fad63eb1fe2396dcf09f111a5ca13e59c17\"}}, {\"id\": \"c17fb74a4321758f18ac5d7382054427dde079f1ede92941181cab113cdbc6a4\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T16:08:00Z\", \"stash\": {\"name\": \"2\", \"x\": 1, \"y\": 1}, \"price\": {\"type\": \"~b/o\", \"amount\": 705, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-2#0002\", \"lastCharacterName\": \"DemoSeller2\", \"online\": null}, \"fee\": 240}, \"item\": {\"verified\": true, \"w\": 2, \"h\": 4, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/sword.png\", \"league\": \"Standard\", \"name\": \"Starforge\", \"typeLine\": \"Infernal Sword\", \"baseType\": \"Infernal Sword\", \"rarity\": \"Unique\", \"ilvl\": 84, \"identified\": true, \"frameType\": 3, \"sockets\": [{\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 1, \"attr\": \"D\", \"sColour\": \"G\"}], \"properties\": [{\"name\": \"Two Handed Sword\", \"values\": [], \"displayMode\": 0}, {\"name\": \"Physical Damage\", \"values\": [[\"405-726\", 1]], \"displayMode\": 0}, {\"name\": \"Critical Strike Chance\", \"values\": [[\"5.00%\", 0]], \"displayMode\": 0}, {\"name\": \"Attacks per Second\", \"values\": [[\"1.30\", 0]], \"displayMode\": 0}], \"requirements\": [{\"name\": \"Level\", \"values\": [[\"67\", 0]], \"displayMode\": 0}, {\"name\": \"Str\", \"values\": [[\"113\", 0]], \"displayMode\": 1}, {\"name\": \"Dex\", \"values\": [[\"113\", 0]], \"displayMode\": 1}], \"implicitMods\": [\"30% increased Elemental Damage with Attack Skills\"], \"explicitMods\": [\"Adds 70 to 90 Physical Damage\", \"507% increased Physical Damage\", \"+91 to maximum Life\", \"20% increased Area of Effect for Attacks\", \"Deal no Elemental Damage\", \"Your Physical Damage can Shock\"], \"id\": \"c17fb74a4321758f18ac5d7382054427dde079f1ede92941181cab113cdbc6a4\"}}, {\"id\": \"dcd9ebd6b0c8b1edf7d225cf2d425015636d2fb8f08e829cb0bdb2e1c1a635d3\", \"listing\": {\"method\": \"psapi\", \"indexed\": \"2026-12-21T15:49:00Z\", \"stash\": {\"name\": \"3\", \"x\": 2, \"y\": 2}, \"price\": {\"type\": \"~b/o\", \"amount\": 720, \"currency\": \"chaos\"}, \"account\": {\"name\": \"seller-3#0003\", \"lastCharacterName\": \"DemoSeller3\", \"online\": {\"league\": \"Standard\"}}, \"whisper\": \"@DemoSeller3 Hi, I would like to buy your Starforge Infernal Sword listed for 720 chaos in Standard (stash tab \\\"3\\\"; position: left 3, top 3)\"}, \"item\": {\"verified\": true, \"w\": 2, \"h\": 4, \"icon\": \"https://web.poecdn.com/gen/image/synthetic/sword.png\", \"league\": \"Standard\", \"name\": \"Starforge\", \"typeLine\": \"Infernal Sword\", \"baseType\": \"Infernal Sword\", \"rarity\": \"Unique\", \"ilvl\": 85, \"identified\": true, \"frameType\": 3, \"sockets\": [{\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 0, \"attr\": \"S\", \"sColour\": \"R\"}, {\"group\": 1, \"attr\": \"D\", \"sColour\": \"G\"}], \"properties\": [{\"name\": \"Two Handed Sword\", \"values\": [], \"displayMode\": 0}, {\"name\": \"Physical Damage\", \"values\": [[\"410-732\", 1]], \"displayMode\": 0}, {\"name\": \"Critical Strike Chance\", \"values\": [[\"5.00%\", 0]], \"displayMode\": 0}, {\"name\": \"Attacks per Second\", \"values\": [[\"1.30\", 0]], \"displayMode\": 0}], \"requirements\": [{\"name\": \"Level\", \"values\": [[\"67\", 0]], \"displayMode\": 0}, {\"name\": \"Str\", \"values\": [[\"113\", 0]], \"displayMode\": 1}, {\"name\": \"Dex\", \"values\": [[\"113\", 0]], \"displayMode\": 1}], \"implicitMods\": [\"30% increased Elemental Damage with Attack Skills\"], \"explicitMods\": [\"Adds 70 to 90 Physical Damage\", \"514% increased Physical Damage\", \"+92 to maximum Life\", \"20% increased Area of Effect for Attacks\", \"Deal no Elemental Damage\", \"Your Physical Damage can Shock\"], \"id\": \"dcd9ebd6b0c8b1edf7d225cf2d425015636d2fb8f08e829cb0bdb2e1c1a635d3\"}}]}"
+      }
+    }
+  ]
+}

@@ -15,6 +15,8 @@ pub enum TextClass {
     Accent,
     /// The strongest accent, as on included mod lines
     AccentStrong,
+    /// Text and icons on the accent fill
+    OnAccent,
     Positive,
     Negative,
     Warning,
@@ -38,6 +40,7 @@ impl Catalog for SiftTheme {
             TextClass::Disabled => Some(c.text_disabled),
             TextClass::Accent => Some(c.accent),
             TextClass::AccentStrong => Some(c.accent_strong),
+            TextClass::OnAccent => Some(c.on_accent),
             TextClass::Positive => Some(c.positive),
             TextClass::Negative => Some(c.negative),
             TextClass::Warning => Some(c.warning),

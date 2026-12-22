@@ -21,11 +21,12 @@ sift-platform.workspace = true
 sift-platform-api.workspace = true
 sift-shell.workspace = true
 sift-ui.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "time"] }
+tracing.workspace = true
 
 [dev-dependencies]
 sift-game.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "test-util", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 iced = { workspace = true, features = ["x11", "wayland"] }

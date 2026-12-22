@@ -5,6 +5,7 @@
 //! callers branch on [`ApiErrorCode`], never on the message.
 
 mod fetch;
+mod item;
 mod search;
 mod time;
 
@@ -12,7 +13,8 @@ use serde::Deserialize;
 
 use crate::error::ResponseError;
 pub use crate::response::{
-    fetch::{FetchResult, ItemSummary, Listing, ListingError, Presence, Price, PriceKind, Seller},
+    fetch::{FetchResult, Listing, ListingError, Presence, Price, PriceKind, Seller, Whisper},
+    item::{ItemDetails, ItemSummary, ListedMod},
     search::SearchResult,
     time::ListedAt,
 };

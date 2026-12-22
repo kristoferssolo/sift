@@ -9,17 +9,13 @@ use sift_widgets::{
     widget::Label,
 };
 
-use crate::card::{CardMessage, model};
+use crate::tabs::price::{Message, text};
 
 /// The listing count, then the league and the listings' order
-pub(super) fn meta<'a>(
-    theme: &SiftTheme,
-    prices: &Prices,
-    league: &str,
-) -> Element<'a, CardMessage> {
+pub(super) fn meta<'a>(theme: &SiftTheme, prices: &Prices, league: &str) -> Element<'a, Message> {
     let t = theme.tokens();
     let size = t.typography.label_size.0;
-    let count = model::count(prices)
+    let count = text::count(prices)
         .map(|count| Label::new(theme, FontRole::Value, size, count).class(TextClass::Body));
     let order = Label::new(
         theme,
@@ -34,6 +30,5 @@ pub(super) fn meta<'a>(
     row![count, order]
         .spacing(t.space.md.0)
         .align_y(Alignment::Center)
-        .padding([t.space.md.0, 0.0])
         .into()
 }

@@ -4,19 +4,70 @@ pub mod capture;
 pub mod price_check;
 pub mod pricing;
 
+use std::{fmt, sync::Arc};
+
 use sift_game::Game;
+use sift_trade::Whisper;
 use tokio::sync::{mpsc, watch};
 
-use crate::price_check::PriceCheckState;
+use crate::{
+    price_check::{PriceCheckState, Request},
+    pricing::{SystemWallClock, WallClock},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppSnapshot {
     pub game: Game,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+/// What the user asks for in a view, one command per action
+#[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     SelectGame(Game),
+    /// Search again or load more listings
+    Prices(Request),
+    /// Act on the game client
+    Game(GameAction),
+}
+
+/// One action in the game client, sent once per click
+///
+/// The core forwards it to whoever drives the client; a second action always
+/// needs a second click (GGG allows one server-side action per input).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GameAction {
+    /// Send this line in the chat
+    Whisper(Whisper),
+}
+
+/// The wall clock views and services share, so an age a view shows and the
+/// time a service recorded agree
+#[derive(Clone)]
+pub struct UnixClock(Arc<dyn Fn() -> u64 + Send + Sync>);
+
+impl UnixClock {
+    #[must_use]
+    pub fn new(clock: impl WallClock) -> Self {
+        Self(Arc::new(move || clock.unix_now()))
+    }
+
+    /// The current Unix second
+    #[must_use]
+    pub fn now(&self) -> u64 {
+        (self.0)()
+    }
+}
+
+impl Default for UnixClock {
+    fn default() -> Self {
+        Self::new(SystemWallClock)
+    }
+}
+
+impl fmt::Debug for UnixClock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("UnixClock").field(&self.now()).finish()
+    }
 }
 
 #[derive(Clone)]
@@ -26,6 +77,19 @@ pub struct CoreHandle {
     /// The newest price check, published by a
     /// [`PriceChecker`](price_check::PriceChecker)
     pub price_check: watch::Receiver<PriceCheckState>,
+    /// The clock views read ages and countdowns from
+    pub clock: UnixClock,
+}
+
+/// Where [`run`] forwards commands that are not its own
+///
+/// A command without a receiver is logged and dropped.
+#[derive(Clone, Debug, Default)]
+pub struct Services {
+    /// Read by [`PriceChecker::serve`](price_check::PriceChecker::serve)
+    pub prices: Option<mpsc::Sender<Request>>,
+    /// Read by the platform layer, which I2 connects
+    pub game: Option<mpsc::Sender<GameAction>>,
 }
 
 pub struct CoreChannels {
@@ -34,6 +98,7 @@ pub struct CoreChannels {
     /// Clone this into a [`PriceChecker`](price_check::PriceChecker) before
     /// [`run`] takes the channels
     pub price_check: watch::Sender<PriceCheckState>,
+    pub services: Services,
 }
 
 #[must_use]
@@ -46,11 +111,13 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             commands,
             snapshot: updates,
             price_check: price_checks,
+            clock: UnixClock::default(),
         },
         CoreChannels {
             commands: receiver,
             snapshot,
             price_check,
+            services: Services::default(),
         },
     )
 }
@@ -70,7 +137,22 @@ pub async fn run(mut channels: CoreChannels) {
                     }
                 });
             }
+            Command::Prices(request) => forward(channels.services.prices.as_ref(), request),
+            Command::Game(action) => forward(channels.services.game.as_ref(), action),
         }
+    }
+}
+
+/// Hand `command` to its service without waiting
+///
+/// A full queue drops it: a click that took effect much later would surprise
+/// the user.
+fn forward<T>(service: Option<&mpsc::Sender<T>>, command: T) {
+    match service.map(|service| service.try_send(command)) {
+        Some(Ok(())) => {}
+        // The command stays out of the log, as it can name a player
+        Some(Err(_)) => tracing::warn!("a service is busy or gone; dropped its command"),
+        None => tracing::warn!("no service takes this command yet; dropped it"),
     }
 }
 
@@ -79,6 +161,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::price_check::SearchId;
 
     #[test]
     fn run_deduplicates_snapshots_and_exits_when_handles_drop() {
@@ -124,6 +207,31 @@ mod tests {
                 .await
                 .expect("core task exits within timeout")
                 .expect("core task finishes cleanly");
+        });
+    }
+
+    #[test]
+    fn one_command_reaches_its_service_once() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("build test runtime");
+        runtime.block_on(async {
+            let (handle, mut core_channels) = channels(Game::Poe1);
+            let (game, mut actions) = mpsc::channel(4);
+            core_channels.services.game = Some(game);
+            let whisper = Whisper::new("@Someone Hi").expect("a direct message");
+            let action = GameAction::Whisper(whisper);
+            for command in [
+                Command::Game(action.clone()),
+                // No service takes this one, so it is dropped
+                Command::Prices(Request::More(SearchId(1))),
+            ] {
+                handle.commands.send(command).await.expect("core is alive");
+            }
+            drop(handle);
+            run(core_channels).await;
+            assert_eq!(actions.recv().await, Some(action));
+            assert_eq!(actions.recv().await, None);
         });
     }
 }

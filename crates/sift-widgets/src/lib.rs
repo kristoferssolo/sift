@@ -3,7 +3,9 @@
 //! - [`theme`]: `SiftTheme` and the semantic class of each widget catalog
 //! - [`widget`]: the flat panel, hairline rules and the tracked [`widget::Label`]
 //! - [`fonts`]: the bundled OFL faces and their roles
+//! - [`icons`]: the icons drawn for Sift, tinted like text, and its logo
 pub mod fonts;
+pub mod icons;
 pub mod theme;
 pub mod widget;
 

@@ -5,10 +5,12 @@
 //! interactive regions per surface; [`Surfaces`] diffs them against what is
 //! live and drives a platform [`SurfaceHost`] with only the changes.
 mod diff;
+mod link;
 mod surfaces;
 
 pub use crate::{
     diff::{SurfaceChange, SurfaceUpdate, diff},
+    link::open_link,
     surfaces::{SurfaceHost, Surfaces},
 };
 

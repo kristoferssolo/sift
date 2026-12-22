@@ -13,18 +13,18 @@ use sift_widgets::{
     widget::Label,
 };
 
-use crate::card::{
-    CardMessage,
+use crate::tabs::price::{
+    Message,
     metrics::Metrics,
-    model::{ModEntry, ModLine, ModRow},
+    mods::{ModEntry, ModLine, ModRow},
 };
 
-/// The sunken list of `mods`
+/// The recessed list of `mods`
 pub(super) fn mods<'a>(
     theme: &SiftTheme,
     metrics: Metrics,
     mods: impl Iterator<Item = ModEntry<'a>>,
-) -> Element<'a, CardMessage> {
+) -> Element<'a, Message> {
     let t = theme.tokens();
     let rows = mods.map(|entry| match entry {
         ModEntry::Filter {
@@ -36,7 +36,7 @@ pub(super) fn mods<'a>(
     });
     container(column(rows))
         .padding([t.space.xs.0, t.space.md.0])
-        .class(ContainerClass::Sunken)
+        .class(ContainerClass::Well)
         .into()
 }
 
@@ -47,12 +47,12 @@ fn mod_row<'a>(
     index: usize,
     included: bool,
     line: &'a ModRow,
-) -> Element<'a, CardMessage> {
+) -> Element<'a, Message> {
     let t = theme.tokens();
     let text = mod_text(theme, included, &line.lines);
     let toggle = checkbox(included)
         .size(t.toggle.knob.0)
-        .on_toggle(move |_| CardMessage::ToggleMod(index));
+        .on_toggle(move |_| Message::ToggleMod(index));
     let label = mouse_area(
         row![toggle, text]
             .spacing(t.space.md.0)
@@ -60,12 +60,10 @@ fn mod_row<'a>(
             .padding(Padding::ZERO.right(t.space.sm.0))
             .width(Length::Fill),
     )
-    .on_press(CardMessage::ToggleMod(index));
+    .on_press(Message::ToggleMod(index));
     let bounds = row![
-        bound(theme, metrics, "min", &line.min)
-            .on_input(move |value| CardMessage::Min(index, value)),
-        bound(theme, metrics, "max", &line.max)
-            .on_input(move |value| CardMessage::Max(index, value)),
+        bound(theme, metrics, "min", &line.min).on_input(move |value| Message::Min(index, value)),
+        bound(theme, metrics, "max", &line.max).on_input(move |value| Message::Max(index, value)),
     ]
     .spacing(t.space.xs.0);
     row![label, bounds]
@@ -80,7 +78,7 @@ fn unsearchable_row<'a>(
     theme: &SiftTheme,
     metrics: Metrics,
     lines: &[ModLine],
-) -> Element<'a, CardMessage> {
+) -> Element<'a, Message> {
     let t = theme.tokens();
     let note = Label::new(
         theme,
@@ -104,7 +102,7 @@ fn unsearchable_row<'a>(
 }
 
 /// The lines of a mod, each with its roll emphasised when `included`
-fn mod_text<'a>(theme: &SiftTheme, included: bool, lines: &[ModLine]) -> Element<'a, CardMessage> {
+fn mod_text<'a>(theme: &SiftTheme, included: bool, lines: &[ModLine]) -> Element<'a, Message> {
     let t = theme.tokens();
     let size = t.typography.label_size.0;
     let (role, value_class, class) = if included {
@@ -131,7 +129,7 @@ fn bound<'a>(
     metrics: Metrics,
     placeholder: &str,
     value: &'a str,
-) -> TextInput<'a, CardMessage, SiftTheme> {
+) -> TextInput<'a, Message, SiftTheme> {
     let t = theme.tokens();
     let size = t.typography.label_size.0;
     // Text inputs size by their padding; this centres a line of label text

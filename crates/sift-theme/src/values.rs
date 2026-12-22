@@ -57,6 +57,7 @@ pub const POE1: schema::Tokens = schema::Tokens {
         numeric_family: FontStack(&["Source Sans 3", "sans-serif"]),
         value_weight: FontWeight(700),
         price_weight: FontWeight(700),
+        estimate_size: Px(20.0),
         caption_size: Px(13.0),
         label_size: Px(14.0),
         body_size: Px(14.0),
@@ -71,14 +72,29 @@ pub const POE1: schema::Tokens = schema::Tokens {
     },
     card: schema::CardTokens {
         width: Px(560.0),
+        height: Px(868.0),
+    },
+    logo: schema::LogoTokens {
+        size: Px(24.0),
+        backdrop: Color::rgba(0xc9, 0xdb, 0xf0, 0xff),
+    },
+    art: schema::ArtTokens {
+        well_width: Px(42.0),
+        well_height: Px(48.0),
+        item_width: Px(35.0),
+        item_height: Px(43.0),
+        row_width: Px(30.0),
+        row_height: Px(37.0),
     },
     panel: schema::PanelTokens {
+        compact_width: Px(500.0),
         lg_width: Px(360.0),
         sm_width: Px(240.0),
     },
     icon: schema::IconTokens {
         sm: Px(14.0),
         md: Px(18.0),
+        lg: Px(19.0),
         baseline: Em(-0.08),
     },
     focus: schema::FocusTokens {
@@ -87,6 +103,7 @@ pub const POE1: schema::Tokens = schema::Tokens {
     },
     listing: schema::ListingTokens {
         row_height: Px(47.0),
+        min_height: Px(144.0),
     },
     color: schema::ColorTokens {
         surface: Color::rgba(0x1b, 0x1b, 0x20, 0xff),
@@ -187,6 +204,7 @@ pub const POE2: schema::Tokens = schema::Tokens {
         numeric_family: FontStack(&["Source Sans 3", "sans-serif"]),
         value_weight: FontWeight(700),
         price_weight: FontWeight(700),
+        estimate_size: Px(20.0),
         caption_size: Px(13.0),
         label_size: Px(14.0),
         body_size: Px(14.0),
@@ -201,14 +219,29 @@ pub const POE2: schema::Tokens = schema::Tokens {
     },
     card: schema::CardTokens {
         width: Px(560.0),
+        height: Px(868.0),
+    },
+    logo: schema::LogoTokens {
+        size: Px(24.0),
+        backdrop: Color::rgba(0xc9, 0xdb, 0xf0, 0xff),
+    },
+    art: schema::ArtTokens {
+        well_width: Px(42.0),
+        well_height: Px(48.0),
+        item_width: Px(35.0),
+        item_height: Px(43.0),
+        row_width: Px(30.0),
+        row_height: Px(37.0),
     },
     panel: schema::PanelTokens {
+        compact_width: Px(500.0),
         lg_width: Px(360.0),
         sm_width: Px(240.0),
     },
     icon: schema::IconTokens {
         sm: Px(14.0),
         md: Px(18.0),
+        lg: Px(19.0),
         baseline: Em(-0.08),
     },
     focus: schema::FocusTokens {
@@ -217,6 +250,7 @@ pub const POE2: schema::Tokens = schema::Tokens {
     },
     listing: schema::ListingTokens {
         row_height: Px(47.0),
+        min_height: Px(144.0),
     },
     color: schema::ColorTokens {
         surface: Color::rgba(0x19, 0x1e, 0x28, 0xff),

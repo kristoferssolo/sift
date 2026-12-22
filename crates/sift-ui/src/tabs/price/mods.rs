@@ -1,17 +1,8 @@
-//! What the card shows, as plain values: mod rows, the listing count and
-//! the listing rows, derived from a price check without any widget
+//! The mod list as plain values: each stat's lines and its bounds as typed
 
-use std::{fmt::Write as _, time::Duration};
+use sift_trade::{StatFilter, TradeQuery};
 
-use sift_core::price_check::{Failure, Prices, Results};
-use sift_game::Game;
-use sift_item::Rarity;
-use sift_theme::Rarity as RarityToken;
-use sift_trade::{Listing, StatFilter};
-use sift_widgets::theme::TextClass;
-
-/// Listing rows the card shows
-pub(super) const LISTING_ROWS: usize = 4;
+use crate::tabs::price::text::number;
 
 /// One line of mod text
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +60,50 @@ impl ModRow {
             min: stat.range.min.map_or_else(String::new, number),
             max: stat.range.max.map_or_else(String::new, number),
         }
+    }
+}
+
+/// The mods of one item, next to the query that filters by them
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct ModList {
+    /// One row per stat filter of the query, in the same order
+    pub(super) rows: Vec<ModRow>,
+    /// The lines of each of the query's unmatched stats, in the same order
+    unsearchable: Vec<Vec<ModLine>>,
+}
+
+impl ModList {
+    pub(super) fn new(query: &TradeQuery) -> Self {
+        let unmatched = query.unmatched.iter();
+        Self {
+            rows: query.stats.iter().map(ModRow::new).collect(),
+            unsearchable: unmatched.map(|stat| ModLine::all(&stat.text)).collect(),
+        }
+    }
+
+    /// Every mod in the item's order, with its state in `query`
+    pub(super) fn entries<'a>(
+        &'a self,
+        query: &'a TradeQuery,
+    ) -> impl Iterator<Item = ModEntry<'a>> {
+        (0..=self.rows.len()).flat_map(move |index| {
+            let ignored = query
+                .unmatched
+                .iter()
+                .zip(&self.unsearchable)
+                .filter(move |(stat, _)| stat.position == index)
+                .map(|(_, lines)| ModEntry::Unsearchable(lines));
+            let filter = query
+                .stats
+                .get(index)
+                .zip(self.rows.get(index))
+                .map(|(stat, row)| ModEntry::Filter {
+                    index,
+                    included: stat.enabled,
+                    row,
+                });
+            ignored.chain(filter)
+        })
     }
 }
 
@@ -154,13 +189,6 @@ fn is_decimal(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
-fn capitalized(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
-}
-
 /// `sum` written like `value`: with its leading `+` and trailing `%`
 fn resign(value: &str, sum: f64) -> String {
     let plus = if value.starts_with('+') && sum >= 0.0 {
@@ -172,148 +200,14 @@ fn resign(value: &str, sum: f64) -> String {
     format!("{plus}{}{percent}", number(sum))
 }
 
-/// A bound or amount: whole numbers without decimals, others with at most
-/// two
-pub(super) fn number(value: f64) -> String {
-    let mut text = format!("{value:.2}");
-    while text.ends_with('0') {
-        text.pop();
-    }
-    if text.ends_with('.') {
-        text.pop();
-    }
-    if text == "-0" { "0".to_owned() } else { text }
-}
-
-/// The game selector's label
-pub(super) const fn game_label(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "PoE 1",
-        Game::Poe2 => "PoE 2",
-    }
-}
-
-/// The colour of an item name; rarities without a token use body text
-pub(super) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass {
-    TextClass::Rarity(match rarity {
-        Some(Rarity::Normal) => RarityToken::Normal,
-        Some(Rarity::Magic) => RarityToken::Magic,
-        Some(Rarity::Rare) => RarityToken::Rare,
-        Some(Rarity::Unique) => RarityToken::Unique,
-        Some(Rarity::Gem) => RarityToken::Gem,
-        Some(Rarity::Currency) => RarityToken::Currency,
-        Some(Rarity::DivinationCard | Rarity::Quest | Rarity::Other(_)) | None => {
-            return TextClass::Body;
-        }
-    })
-}
-
-/// The listing count, or that the search is running; a failed check has none
-pub(super) fn count(prices: &Prices) -> Option<String> {
-    match prices {
-        Prices::Loading => Some("Searching…".to_owned()),
-        Prices::Listed(results) => Some(total(results)),
-        Prices::Failed(_) => None,
-    }
-}
-
-fn total(results: &Results) -> String {
-    let plus = if results.inexact { "+" } else { "" };
-    let noun = if results.total == 1 && !results.inexact {
-        "listing"
-    } else {
-        "listings"
-    };
-    format!("{}{plus} {noun}", results.total)
-}
-
-/// What stands in the listings' place when there are none to come
-pub(super) fn notice(prices: &Prices) -> Option<(String, TextClass)> {
-    match prices {
-        Prices::Failed(failure) => Some((failure_text(*failure), TextClass::Warning)),
-        Prices::Listed(results) if results.total == 0 => {
-            Some(("No matches".to_owned(), TextClass::Dim))
-        }
-        Prices::Listed(_) | Prices::Loading => None,
-    }
-}
-
-fn failure_text(failure: Failure) -> String {
-    match failure {
-        Failure::RateLimited { retry_in } => format!("Rate limited, retry in {}", wait(retry_in)),
-        Failure::Challenged => "Open the trade site in a browser".to_owned(),
-        Failure::Busy => "Trade busy, try again".to_owned(),
-        Failure::Unreachable => "Trade site unreachable".to_owned(),
-        Failure::Rejected => "Search refused".to_owned(),
-    }
-}
-
-/// A wait rounded up to whole seconds, or minutes from two minutes on
-fn wait(duration: Duration) -> String {
-    let seconds = duration
-        .as_secs()
-        .saturating_add(u64::from(duration.subsec_nanos() > 0))
-        .max(1);
-    if seconds < 120 {
-        format!("{seconds} s")
-    } else {
-        format!("{} min", seconds.div_ceil(60))
-    }
-}
-
-/// One listing row: price, item level and age
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ListingRow {
-    pub(super) price: String,
-    pub(super) level: String,
-    pub(super) age: String,
-}
-
-/// The priced listings the card shows, cheapest first
-pub(super) fn listing_rows(results: &Results) -> Vec<ListingRow> {
-    results
-        .listings
-        .iter()
-        .filter_map(|listing| listing_row(listing, results.checked_at))
-        .take(LISTING_ROWS)
-        .collect()
-}
-
-fn listing_row(listing: &Listing, checked_at: u64) -> Option<ListingRow> {
-    let price = listing.price.as_ref()?;
-    Some(ListingRow {
-        price: format!("{} {}", number(price.amount), currency(&price.currency)),
-        level: listing
-            .item
-            .item_level
-            .map_or_else(String::new, |level| format!("iLvl {level}")),
-        age: age(checked_at.saturating_sub(listing.listed.unix_seconds())),
-    })
-}
-
-/// A trade currency id such as `exalted` as a name: `Exalted`
-fn currency(id: &str) -> String {
-    capitalized(&id.replace('-', " "))
-}
-
-/// How long ago a listing was indexed, in whole minutes, hours or days
-fn age(seconds: u64) -> String {
-    let minutes = (seconds / 60).max(1);
-    let hours = seconds / 3600;
-    let days = seconds / 86_400;
-    let mut text = String::new();
-    // Writing to a String cannot fail
-    let _ = match (days, hours) {
-        (0, 0) => write!(text, "{minutes} min ago"),
-        (0, _) => write!(text, "{hours} hr ago"),
-        (1, _) => write!(text, "1 day ago"),
-        _ => write!(text, "{days} days ago"),
-    };
-    text
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use sift_core::price_check::GameData;
+    use sift_game::Game;
+    use sift_item::{Modifier, Section};
+
     use super::*;
 
     #[test]
@@ -350,57 +244,9 @@ mod tests {
     }
 
     #[test]
-    fn numbers_drop_needless_decimals() {
-        assert_eq!(number(128.0), "128");
-        assert_eq!(number(6.83), "6.83");
-        assert_eq!(number(0.5), "0.5");
-        assert_eq!(number(-0.001), "0");
-        assert_eq!(number(2.999), "3");
-    }
-
-    #[test]
     fn summed_values_keep_the_first_lines_decoration() {
         assert_eq!(resign("+20%", 45.0), "+45%");
         assert_eq!(resign("12", 30.0), "30");
-    }
-
-    #[test]
-    fn ages_round_down_to_the_largest_unit() {
-        assert_eq!(age(0), "1 min ago");
-        assert_eq!(age(6 * 60 + 59), "6 min ago");
-        assert_eq!(age(3600), "1 hr ago");
-        assert_eq!(age(3 * 3600 + 1), "3 hr ago");
-        assert_eq!(age(86_400), "1 day ago");
-        assert_eq!(age(5 * 86_400), "5 days ago");
-    }
-
-    #[test]
-    fn waits_round_up() {
-        assert_eq!(wait(Duration::from_millis(1)), "1 s");
-        assert_eq!(wait(Duration::from_secs(60)), "60 s");
-        assert_eq!(wait(Duration::from_millis(59_001)), "60 s");
-        assert_eq!(wait(Duration::from_secs(150)), "3 min");
-    }
-
-    #[test]
-    fn currencies_read_as_names() {
-        assert_eq!(currency("exalted"), "Exalted");
-        assert_eq!(currency("chaos"), "Chaos");
-        assert_eq!(currency("architects-orb"), "Architects orb");
-    }
-
-    #[test]
-    fn listing_counts_name_their_number() {
-        let results = |total, inexact| Results {
-            total,
-            inexact,
-            listings: Vec::new(),
-            checked_at: 0,
-        };
-        assert_eq!(total(&results(0, false)), "0 listings");
-        assert_eq!(total(&results(1, false)), "1 listing");
-        assert_eq!(total(&results(18, false)), "18 listings");
-        assert_eq!(total(&results(10_000, true)), "10000+ listings");
     }
 
     #[test]
@@ -431,5 +277,46 @@ mod tests {
             summed(&["Adds 1 to 3 Fire Damage", "Adds 2 to 4 Fire Damage"], 5.0),
             [" Adds 1 to 3 Fire Damage", " Adds 2 to 4 Fire Damage"]
         );
+    }
+
+    #[test]
+    fn every_mod_of_every_fixture_item_is_on_its_card() {
+        let mut mods = 0_usize;
+        for (game, dir) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+            let data = GameData::baseline(game).unwrap();
+            let root = env!("CARGO_MANIFEST_DIR");
+            let dir = format!("{root}/../sift-item/tests/fixtures/{dir}");
+            for file in fs::read_dir(dir).unwrap() {
+                let path = file.unwrap().path();
+                let card = data.prepare(&fs::read_to_string(&path).unwrap()).unwrap();
+                let list = ModList::new(&card.query);
+                let shown: Vec<&str> = list
+                    .entries(&card.query)
+                    .flat_map(|entry| match entry {
+                        ModEntry::Filter { row, .. } => row.lines.as_slice(),
+                        ModEntry::Unsearchable(lines) => lines,
+                    })
+                    .map(|line| line.text.as_str())
+                    .collect();
+                for section in card.item.sections() {
+                    let Section::Modifiers(modifiers) = section else {
+                        continue;
+                    };
+                    let lines = modifiers.iter().flat_map(Modifier::lines);
+                    for line in lines.filter(|line| !line.is_reminder()) {
+                        // Lines of one stat show once, with the sum of their rolls
+                        let [line] = ModLine::all(line.text()).try_into().unwrap();
+                        assert!(
+                            shown.contains(&line.text.as_str()),
+                            "{}: {}",
+                            path.display(),
+                            line.text
+                        );
+                        mods += 1;
+                    }
+                }
+            }
+        }
+        assert!(mods > 100, "only {mods} mods checked");
     }
 }

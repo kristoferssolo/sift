@@ -113,6 +113,8 @@ pub struct TypeTokens {
     pub value_weight: FontWeight,
     /// `--type-price-weight`
     pub price_weight: FontWeight,
+    /// `--type-estimate-size`
+    pub estimate_size: Px,
     /// `--type-caption-size`
     pub caption_size: Px,
     /// `--type-label-size`
@@ -142,11 +144,41 @@ pub struct TypeTokens {
 pub struct CardTokens {
     /// `--card-width`
     pub width: Px,
+    /// `--card-height`
+    pub height: Px,
+}
+
+/// `--logo-*` tokens
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LogoTokens {
+    /// `--logo-size`
+    pub size: Px,
+    /// `--logo-backdrop`
+    pub backdrop: Color,
+}
+
+/// `--art-*` tokens
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArtTokens {
+    /// `--art-well-width`
+    pub well_width: Px,
+    /// `--art-well-height`
+    pub well_height: Px,
+    /// `--art-item-width`
+    pub item_width: Px,
+    /// `--art-item-height`
+    pub item_height: Px,
+    /// `--art-row-width`
+    pub row_width: Px,
+    /// `--art-row-height`
+    pub row_height: Px,
 }
 
 /// `--panel-*` tokens
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelTokens {
+    /// `--panel-compact-width`
+    pub compact_width: Px,
     /// `--panel-lg-width`
     pub lg_width: Px,
     /// `--panel-sm-width`
@@ -160,6 +192,8 @@ pub struct IconTokens {
     pub sm: Px,
     /// `--icon-md`
     pub md: Px,
+    /// `--icon-lg`
+    pub lg: Px,
     /// `--icon-baseline`
     pub baseline: Em,
 }
@@ -178,6 +212,8 @@ pub struct FocusTokens {
 pub struct ListingTokens {
     /// `--listing-row-height`
     pub row_height: Px,
+    /// `--listing-min-height`
+    pub min_height: Px,
 }
 
 /// `--color-*` tokens
@@ -294,6 +330,10 @@ pub struct Tokens {
     pub typography: TypeTokens,
     /// `--card-*` tokens
     pub card: CardTokens,
+    /// `--logo-*` tokens
+    pub logo: LogoTokens,
+    /// `--art-*` tokens
+    pub art: ArtTokens,
     /// `--panel-*` tokens
     pub panel: PanelTokens,
     /// `--icon-*` tokens

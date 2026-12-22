@@ -176,7 +176,7 @@ mod tests {
             );
 
             drop(host.update(message));
-            assert_eq!(host.snapshot().game, Game::Poe2);
+            assert_eq!(host.ui().theme().game(), Game::Poe2);
 
             shutdown_tx.send(true).expect("send shutdown signal");
             let shutdown_msg = tokio::time::timeout(Duration::from_secs(1), rx.next())
