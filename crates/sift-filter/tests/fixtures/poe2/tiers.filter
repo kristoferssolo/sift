@@ -1,0 +1,23 @@
+# Sift PoE2 filter with FilterBlade style tier tags, CRLF, no final newline
+# Written by hand for sift-filter tests; the edit tests change it.
+
+Show # %H8 $type->sockets->general $tier->a !currency_a
+    BaseType == "Greater Iron Rune"
+    SetFontSize 45
+    PlayEffect Purple
+
+Show # %H7 $type->sockets->general $tier->b !currency_b
+    BaseType == "Iron Rune" "Body Rune"
+    SetFontSize 38
+
+Show # %H5 $type->waystones $tier->t15
+    Class == "Waystones"
+    WaystoneTier >= 15
+
+Show # $type->bases $tier->one
+    BaseType == "Divine Crown"
+    Continue
+
+Show # $type->bases $tier->two
+    BaseType == "Soldier Cuirass" "Gold Ring"
+    SetTextColor 244 248 255

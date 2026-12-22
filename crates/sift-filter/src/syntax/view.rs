@@ -3,8 +3,8 @@
 use crate::{
     keyword::{Action, Keyword, Visibility},
     syntax::{
-        BlockData, Document, ImportData, LineData, LineEnding, LineKind, RuleData, StatementData,
-        Token, TokenKind, unquote,
+        BlockData, Document, ImportData, LineData, LineEnding, LineKind, RuleData, Span,
+        StatementData, Token, TokenKind, unquote,
     },
     value::Operator,
 };
@@ -51,6 +51,18 @@ impl<'d> Line<'d> {
     #[must_use]
     pub fn text(&self) -> &'d str {
         self.data().map_or("", |line| self.doc.slice(line.span))
+    }
+
+    /// Bytes of [`Line::text`] in the document text
+    #[must_use]
+    pub fn span(&self) -> Span {
+        self.data().map_or(Span::new(0, 0), |line| line.span)
+    }
+
+    /// The line with its ending
+    pub(crate) fn full_span(&self) -> Span {
+        let Span { start, end } = self.span();
+        Span::new(start, end.saturating_add(self.ending().as_str().len()))
     }
 
     #[must_use]
@@ -103,6 +115,28 @@ impl<'d> Statement<'d> {
     }
 }
 
+/// Names a block across edits, when a borrowed [`Block`] cannot be kept
+///
+/// An id works for the document it came from and, in an
+/// [`Editor`](crate::Editor), for every version with the same blocks. Only
+/// an edit that comments a block out changes them: ids from before it name
+/// nothing until it is undone, and ids from after it nothing once it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BlockId {
+    index: usize,
+    shape: u32,
+}
+
+impl BlockId {
+    pub(super) fn find(self, doc: &Document) -> Option<Block<'_>> {
+        let same_shape = self.shape == doc.shape;
+        match doc.statements.get(self.index).filter(|_| same_shape)? {
+            StatementData::Block(data) => Some(Block { doc, data }),
+            StatementData::Import(_) => None,
+        }
+    }
+}
+
 /// `Show`, `Hide` or `Minimal` and the lines under it
 #[derive(Clone, Copy, Debug)]
 pub struct Block<'d> {
@@ -111,6 +145,18 @@ pub struct Block<'d> {
 }
 
 impl<'d> Block<'d> {
+    #[must_use]
+    pub const fn id(&self) -> BlockId {
+        BlockId {
+            index: self.data.index,
+            shape: self.doc.shape,
+        }
+    }
+
+    pub(crate) const fn document(&self) -> &'d Document {
+        self.doc
+    }
+
     #[must_use]
     pub const fn visibility(&self) -> Visibility {
         self.data.visibility

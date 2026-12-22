@@ -43,6 +43,7 @@ pub(super) fn parse(text: String, game: Game) -> Document {
     Document {
         game,
         text,
+        shape: 0,
         bom,
         lines,
         tokens,
@@ -170,6 +171,7 @@ impl<'t> Builder<'t> {
         }
         let at = self.rules.len();
         self.block = Some(BlockData {
+            index: self.statements.len(),
             visibility,
             header: index,
             last: index,

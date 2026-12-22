@@ -15,6 +15,8 @@ accept, so these files exercise the syntax instead.
 | `poe1/crlf-bom.filter` | CRLF line endings and a UTF-8 byte order mark |
 | `poe2/showcase.filter` | `PoE2`-only conditions, `Minimal`, an `Import` before the catch-all |
 | `poe2/mixed-endings.filter` | Mixed LF, CRLF and lone CR endings, lowercase keywords, an unknown keyword, malformed lines and no final newline |
+| `poe1/tiers.filter` | Tier tags in the FilterBlade style, a disabled tier, and base lists that cannot trade names |
+| `poe2/tiers.filter` | The same tags with CRLF line endings and no final newline |
 
 `.gitattributes` keeps Git from rewriting line endings. Tests generate the
 2 MB performance input instead of committing it.

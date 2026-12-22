@@ -14,7 +14,7 @@ use std::fmt;
 
 use sift_game::Game;
 
-pub use crate::syntax::view::{Block, Import, Line, LineSpan, Rule, Statement};
+pub use crate::syntax::view::{Block, BlockId, Import, Line, LineSpan, Rule, Statement};
 use crate::{
     diagnostic::{Diagnostic, EncodingError},
     keyword::{Keyword, Visibility},
@@ -129,6 +129,8 @@ struct RuleData {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct BlockData {
+    /// Position in the statement list
+    index: usize,
     visibility: Visibility,
     header: usize,
     /// Last condition or action line; trailing comments and blank lines are
@@ -161,6 +163,9 @@ enum StatementData {
 pub struct Document {
     game: Game,
     text: String,
+    /// Tells block ids apart across versions with other blocks; see
+    /// [`Document::with_shape`]
+    shape: u32,
     bom: bool,
     lines: Vec<LineData>,
     tokens: Vec<Token>,
@@ -195,6 +200,19 @@ impl Document {
                 Err(EncodingError::InvalidUtf8 { line, column })
             }
         }
+    }
+
+    /// Mark which set of blocks this version of an edited document has
+    ///
+    /// Block ids work only between versions with the same shape. A parsed
+    /// document has shape 0.
+    pub(crate) const fn with_shape(mut self, shape: u32) -> Self {
+        self.shape = shape;
+        self
+    }
+
+    pub(crate) const fn shape(&self) -> u32 {
+        self.shape
     }
 
     #[must_use]
@@ -243,6 +261,13 @@ impl Document {
             Statement::Block(block) => Some(block),
             Statement::Import(_) => None,
         })
+    }
+
+    /// The block an id names; `None` once blocks were added or removed since
+    /// the id was taken
+    #[must_use]
+    pub fn block(&self, id: BlockId) -> Option<Block<'_>> {
+        id.find(self)
     }
 
     fn slice(&self, span: Span) -> &str {

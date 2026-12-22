@@ -50,6 +50,13 @@ impl<'a> Context<'a> {
     pub const fn game(&self) -> Game {
         self.game
     }
+
+    /// Base type a filter sees for the item; `None` when the clipboard text
+    /// and the known base names do not settle it
+    #[must_use]
+    pub fn base_type<'i>(&self, item: &'i Item) -> Option<&'i str> {
+        Facts::new(item, self.area_level, self.bases).base_type
+    }
 }
 
 /// The document, item and context name different games
