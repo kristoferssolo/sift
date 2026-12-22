@@ -57,7 +57,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 4 | `sift-widgets` | Custom iced widgets and wgpu primitives, `SiftTheme` catalogs, bundled fonts, gallery example | iced, image |
 | 4 | `sift-ui` | Screens, views, `AppMessage`, view models | iced |
 | 5 | `sift-platform` | Facade: backend selection, `FocusArbiter`, coordinate conversion, `regular-window` and `replay` backends | arboard |
-| 5 | `sift-platform-windows` | Win32 tracking, hotkeys, clipboard, `SendInput`, window styling | windows |
+| 5 | `sift-platform-windows` | Win32 tracking, hotkeys, clipboard, `SendInput`, window styling | windows-sys |
 | 5 | `sift-platform-x11` | x11rb tracking, XInput2, XTest, selections, Wine grab handling | x11rb 0.13 |
 | 5 | `sift-platform-wayland` | Compositor IPC trackers, foreign-toplevel, data-control, portals, virtual keyboard | wayland-client, zbus |
 | 5 | `sift-platform-macos` | Deferred | objc2 |
@@ -67,6 +67,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 6 | `sift-plugin-host` | Phase 2 Wasmtime component host | wasmtime |
 | 6 | `sift-app` | Binary `sift`: CLI, runtime, telemetry, single instance, composition | clap, color-eyre |
 | dev | `sift-testkit` | Fakes, fixtures, snapshot helpers (dev-dependency only) | insta |
+| dev | `sift-fakegame` | Fake game window and the Windows backend's integration tests | windows-sys, tempfile |
 | dev | `xtask` | `layers`, `codegen`, data builds, fixture refresh | cargo_metadata |
 
 Intra-layer edges (the complete list; adding one is a reviewed change to `xtask/layers.toml` and this table, and Cargo rejects cycles):

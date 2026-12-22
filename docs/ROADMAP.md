@@ -127,7 +127,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | P4 XWayland hybrid | Hotkeys and XTest from a layer-shell process | P4, G1 |
 | PoC-X1 X11 overlay with SHAPE regions | X11 presentation and focus | P3 |
 | FocusBroker strategies | Wine fullscreen pointer grabs | P3, G1 |
-| PoC-W1 Windows transparency, no-activate, styles, DPI | Windows presentation | P5 |
+| PoC-W1 Windows transparency, no-activate, styles, DPI | Windows presentation | P5, P7 (transparency) |
 | PoC-W2 Windows region click-through | Windows input | P5 |
 | D1 host strategy | Fork or patch iced_winit | P6 |
 
@@ -136,7 +136,7 @@ Repository visibility: the user chose to make the repository public after M0's w
 | Risk | Likelihood | Impact | Mitigation | Owner |
 | --- | --- | --- | --- | --- |
 | Wine and Proton fullscreen pointer grabs send overlay clicks to the game | High | High | Two FocusBroker strategies, live PoC on the seat | P3 |
-| Windows transparency needs patches or a fork of iced's winit shell | High | High | DirectComposition patch, PoC-W1, gate D1 | P5, P6 |
+| Windows transparency needs patches or a fork of iced's winit shell | High | High | DirectComposition patch, PoC-W1, gate D1 | P6, P7 |
 | `iced_exwlshell` breaks APIs or stalls | Medium | High | Exact pin, isolated crate, smithay-client-toolkit fallback budgeted | P4 |
 | Windows behavior unverified without hardware | Certain until hardware | High | CI with a fake game window; Windows live gate tracked as open | P5, B15 |
 | GGG changes or blocks the trade endpoints, or PoE2 host migration | Medium | High | Adapter boundary, recorded fixtures, host in data manifest | A4, A5 |
