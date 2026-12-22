@@ -1,5 +1,8 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# Evaluate the container engine probe only for recipes that use it
+set lazy
+
 alias b := build
 alias c := check
 alias f := fmt
@@ -184,3 +187,26 @@ test-doc:
 linux-deps:
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libegl1-mesa-dev libudev-dev
+
+# Container engine for the container-* recipes: podman when installed, otherwise docker
+container := env("SIFT_CONTAINER", `command -v podman >/dev/null && echo podman || echo docker`)
+
+# Keep files written to the checkout owned by the host user: podman maps it into the
+# container, docker runs as its uid
+container-user := if container == "podman" { "--userns=keep-id" } else { '--user "$(id -u):$(id -g)"' }
+container-run := container + " run --rm " + container-user + ' --env HOME=/tmp --env CARGO_TARGET_DIR=/src/target/container --volume "' + justfile_directory() + ':/src:Z" --volume sift-cargo-registry:/usr/local/cargo/registry'
+
+# Build the Linux test image from ci/Containerfile
+[group("container")]
+container-build:
+    {{ container }} build --tag sift-ci --file ci/Containerfile .
+
+# Run the smoke test and the test suite in the Linux test image with Sway and Xvfb up
+[group("container")]
+container-test *ARGS:
+    {{ container-run }} sift-ci ci/session.sh bash -c 'ci/smoke.sh && just test {{ ARGS }}'
+
+# Open a shell in the Linux test image with Sway and Xvfb up
+[group("container")]
+container-shell:
+    {{ container-run }} --interactive --tty sift-ci ci/session.sh

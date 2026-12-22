@@ -1,0 +1,47 @@
+# Linux build and display test image for Sift: Rust, the -dev packages the
+# workspace links against, headless Sway, Xvfb with openbox, and lavapipe.
+# Build and run it through `just container-build` and `just container-test`;
+# see ci/README.md.
+FROM docker.io/library/debian:trixie-slim
+
+# Keep in step with the mise version in .github/workflows/ci.yml
+ARG MISE_VERSION=2026.11.14
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates curl gcc g++ libc6-dev make pkgconf \
+        libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev \
+        libx11-dev libx11-xcb-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev \
+        libvulkan-dev libudev-dev libfontconfig-dev libfreetype-dev \
+        libegl-dev libgl-dev libdrm-dev libgbm-dev \
+        sway wayland-utils xvfb openbox x11-utils mesa-vulkan-drivers \
+    && rm -rf /var/lib/apt/lists/*
+
+# The container runs as the host user, so the cargo home stays writable for any uid
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+COPY rust-toolchain.toml /tmp/toolchain/
+RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+        | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none \
+    && cd /tmp/toolchain \
+    && rustup toolchain install --no-self-update \
+    && rm -rf /tmp/toolchain "$RUSTUP_HOME/downloads" "$RUSTUP_HOME/tmp" \
+    && mkdir -p "$CARGO_HOME/registry" \
+    && chmod 1777 "$CARGO_HOME" "$CARGO_HOME/registry"
+
+# just and cargo-nextest at the versions and checksums pinned in mise.toml and mise.lock
+COPY mise.toml mise.lock /tmp/mise/
+RUN case "$(dpkg --print-architecture)" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) exit 1 ;; esac \
+    && curl -fsSLo /tmp/mise/mise \
+        "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${arch}" \
+    && chmod +x /tmp/mise/mise \
+    && cd /tmp/mise \
+    && export MISE_DATA_DIR=/usr/local/mise MISE_CACHE_DIR=/tmp/mise/cache MISE_TRUSTED_CONFIG_PATHS=/tmp/mise \
+    && ./mise install --locked just cargo-nextest \
+    && ln -s "$(./mise which just)" /usr/local/bin/just \
+    && ln -s "$(./mise which cargo-nextest)" /usr/local/bin/cargo-nextest \
+    && rm -rf /tmp/mise
+
+# Xvfb runs unprivileged, so its socket directory has to exist already
+RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+
+WORKDIR /src
