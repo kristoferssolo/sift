@@ -7,6 +7,10 @@
 //! down before the next attempt. Every call takes an
 //! explicit [`Game`] and, where prices are per league, a [`LeagueId`].
 //!
+//! [`PricingService::start`] runs a [`Refresher`] on the app's runtime that
+//! keeps the watched leagues' feeds fresh on a timer, so reads such as
+//! [`PricingService::item_price`] are served from memory.
+//!
 //! Sources and their freshness:
 //!
 //! | Data | Source | Fresh | Served stale up to |
@@ -18,6 +22,8 @@ mod error;
 mod fetch;
 mod keys;
 mod limit;
+mod refresh;
+mod switch;
 
 use std::{
     collections::HashMap,
@@ -27,17 +33,18 @@ use std::{
 use sift_game::{Game, LeagueId};
 use sift_net::HttpTransport;
 use sift_pricing::{
-    CHAOS_ORB, CurrencyName, EXALTED_ORB, ExchangeFeed, ItemNames, League, LeagueSelection,
-    LeaguesFeed, NinjaFeed, PriceBook, Rates, Resolved,
+    CHAOS_ORB, CurrencyName, EXALTED_ORB, ExchangeFeed, HOUR, ItemNames, League, LeagueSelection,
+    LeaguesFeed, NinjaFeed, Price, PriceBook, Rates, Resolved,
 };
 use sift_store::Cache;
 
-use crate::pricing::fetch::Fetcher;
 pub use crate::pricing::{
     error::PricingError,
     fetch::{Age, Fetched, SystemWallClock, WallClock},
     limit::{Limiters, SharedLimiter},
+    refresh::Refresher,
 };
+use crate::pricing::{fetch::Fetcher, refresh::earliest};
 
 /// Fetches and caches pricing data for both games
 pub struct PricingService<T, W = SystemWallClock> {
@@ -140,11 +147,36 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
         merged.ok_or_else(|| first_error.unwrap_or_else(|| PricingError::NoRates(league.0.clone())))
     }
 
+    /// The poe.ninja estimate for an item of `league`, in the price book's
+    /// base currency, or `None` when the book does not list it
+    ///
+    /// See [`PriceBook::estimate`] for how `variant` is matched. Show the
+    /// result's [`Fetched::source`] credit next to the price.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Self::price_book`] error when no prices load.
+    pub async fn item_price(
+        &self,
+        game: Game,
+        league: &LeagueId,
+        name: &str,
+        variant: Option<&str>,
+    ) -> Result<Option<Fetched<Price>>, PricingError> {
+        let book = self.price_book(game, league).await?;
+        Ok(book
+            .value
+            .estimate(name, variant)
+            .map(|price| book.map(|_| price)))
+    }
+
     /// Currency values from GGG's Currency Exchange, in chaos for `PoE1` and
     /// exalted orbs for `PoE2`
     ///
     /// Uses the newest complete hour, or the hour before it while the newest
-    /// is not yet published or has no trades in the league.
+    /// is not yet published or has no trades in the league. The hour before
+    /// is only read from the cache, never requested: once the stream has
+    /// ended, GGG asks for no other request until the next hour boundary.
     ///
     /// # Errors
     ///
@@ -165,8 +197,20 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
         });
         let latest = ExchangeFeed::latest(game, self.fetcher.now());
         let mut last_error = PricingError::NoRates(league.0.clone());
-        for feed in [Some(latest), latest.previous()].into_iter().flatten() {
-            let digest = match self.fetcher.get(feed).await {
+        let attempts = [
+            Some((latest, true)),
+            latest.previous().map(|hour| (hour, false)),
+        ];
+        for (feed, may_request) in attempts.into_iter().flatten() {
+            let result = if may_request {
+                self.fetcher.get(feed).await
+            } else {
+                match self.fetcher.cached(&feed).await {
+                    Some(digest) => Ok(digest),
+                    None => continue,
+                }
+            };
+            let digest = match result {
                 Ok(digest) if digest.value.covers(feed.hour()) => digest,
                 Ok(_) => {
                     last_error = PricingError::NotPublished(feed.hour());
@@ -203,6 +247,33 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
         }
         let book = self.price_book(game, league).await?;
         Ok(book.map(|book| book.rates().clone()))
+    }
+
+    /// Renew every feed of `game` and `league` that is due; the earliest
+    /// time one of them is due again
+    async fn renew(&self, game: Game, league: &LeagueId) -> Option<u64> {
+        let mut due = self.fetcher.renew(&LeaguesFeed::new(game)).await;
+        for feed in NinjaFeed::for_league(game, league) {
+            due = earliest(due, self.fetcher.renew(&feed).await);
+        }
+        if self.names.contains_key(&game) {
+            due = earliest(due, self.renew_exchange(game).await);
+        }
+        due
+    }
+
+    /// Renew the newest complete Currency Exchange hour; due again at the
+    /// next hour boundary at the latest, when a newer hour completes
+    ///
+    /// The hour before is never requested, as [`Self::exchange_rates`]
+    /// explains; it stays in the cache from when it was the newest.
+    async fn renew_exchange(&self, game: Game) -> Option<u64> {
+        let now = self.fetcher.now();
+        let next_hour = now
+            .saturating_sub(now.rem_euclid(HOUR))
+            .saturating_add(HOUR);
+        let latest = ExchangeFeed::latest(game, now);
+        earliest(Some(next_hour), self.fetcher.renew(&latest).await)
     }
 
     fn selections(&self) -> MutexGuard<'_, HashMap<Game, LeagueSelection>> {

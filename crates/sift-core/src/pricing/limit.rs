@@ -4,19 +4,24 @@
 //! sent. GGG hosts name their policies in `X-Rate-Limit-*` headers; a host
 //! that names none (a CDN, poe.ninja) is limited to one request in flight
 //! and a pause after each response, the limiter's discovery behaviour.
+//!
+//! The limiters read Tokio's clock, as the trade client's does, so their
+//! waits and the sleeps that honour them agree, including in tests that
+//! pause time.
 use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
 
-use sift_game::SystemClock;
+use sift_game::Clock;
+use sift_net::TokioClock;
 use sift_pricing::Host;
 use sift_trade::{Completion, Denied, Endpoint, Headers, LimiterConfig, Permit, RateLimiter};
 
 use crate::pricing::PricingError;
 
 /// A limiter shared between services that call the same host
-pub type SharedLimiter = Arc<Mutex<RateLimiter<SystemClock>>>;
+pub type SharedLimiter = Arc<Mutex<RateLimiter<TokioClock>>>;
 
 /// The longest a request waits for its slot before giving up
 const MAX_WAIT: Duration = Duration::from_secs(30);
@@ -49,7 +54,7 @@ impl Default for Limiters {
 }
 
 fn shared(config: LimiterConfig) -> SharedLimiter {
-    Arc::new(Mutex::new(RateLimiter::with_config(SystemClock, config)))
+    Arc::new(Mutex::new(RateLimiter::with_config(TokioClock, config)))
 }
 
 impl Limiters {
@@ -86,7 +91,7 @@ impl Limiters {
         host: Host,
         endpoint: &Endpoint,
     ) -> Result<PermitGuard<'_>, PricingError> {
-        let deadline = later(Instant::now(), MAX_WAIT);
+        let deadline = later(TokioClock.now(), MAX_WAIT);
         loop {
             let acquired = lock(self.get(host)).acquire(endpoint);
             let denied = match acquired {
@@ -101,7 +106,7 @@ impl Limiters {
             };
             let until = match denied {
                 Denied::Wait { until, .. } => until,
-                Denied::Discovering | Denied::InFlight => later(Instant::now(), POLL),
+                Denied::Discovering | Denied::InFlight => later(TokioClock.now(), POLL),
                 Denied::Challenged => return Err(PricingError::RateLimited(denied)),
             };
             if until > deadline {
@@ -145,7 +150,7 @@ impl Drop for PermitGuard<'_> {
     }
 }
 
-fn lock(limiter: &SharedLimiter) -> MutexGuard<'_, RateLimiter<SystemClock>> {
+fn lock(limiter: &SharedLimiter) -> MutexGuard<'_, RateLimiter<TokioClock>> {
     limiter.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

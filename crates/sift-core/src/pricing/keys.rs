@@ -4,10 +4,12 @@
 //! Every write prunes what can no longer matter, so a long-running service
 //! holds only live keys: values past their cache lifetime, cooldowns in the
 //! past and refresh locks nobody holds. Currency Exchange keys name an hour,
-//! so without pruning each hour would stay in memory for good.
+//! so without pruning each hour would stay in memory for good. Holds stay
+//! until a refresh of their key succeeds or the user retries, so they are
+//! bounded by the 4xx responses since then.
 use std::{
     any::Any,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -18,8 +20,6 @@ struct Memo {
     fetched_at: u64,
     expires_at: u64,
     value: Arc<dyn Any + Send + Sync>,
-    /// A refresh answered 4xx: no background refresh until released
-    held: bool,
 }
 
 #[derive(Default)]
@@ -27,6 +27,11 @@ pub(super) struct Keys {
     memo: Mutex<HashMap<String, Memo>>,
     flights: Mutex<HashMap<String, Flight>>,
     cooldowns: Mutex<HashMap<String, u64>>,
+    /// When the refresher may try a key again after a failure
+    deferrals: Mutex<HashMap<String, u64>>,
+    /// Keys whose last refresh answered 4xx: no background refresh until
+    /// released
+    held: Mutex<HashSet<String>>,
 }
 
 impl Keys {
@@ -37,7 +42,8 @@ impl Keys {
             .map(|memo| (memo.fetched_at, Arc::clone(&memo.value)))
     }
 
-    /// Keep `value` until `expires_at`, dropping expired values
+    /// Keep `value` until `expires_at`, dropping expired values and
+    /// releasing a hold on `key`
     pub(super) fn remember(
         &self,
         key: &str,
@@ -54,27 +60,24 @@ impl Keys {
                 fetched_at,
                 expires_at,
                 value,
-                held: false,
             },
         );
+        drop(memo);
+        lock(&self.held).remove(key);
     }
 
-    /// Stop background refreshes of `key` after a 4xx
+    /// Stop background and scheduled refreshes of `key` after a 4xx
     pub(super) fn hold(&self, key: &str) {
-        if let Some(memo) = lock(&self.memo).get_mut(key) {
-            memo.held = true;
-        }
+        lock(&self.held).insert(key.to_owned());
     }
 
     pub(super) fn is_held(&self, key: &str) -> bool {
-        lock(&self.memo).get(key).is_some_and(|memo| memo.held)
+        lock(&self.held).contains(key)
     }
 
-    /// Allow background refreshes of every held key again
+    /// Allow background and scheduled refreshes of every held key again
     pub(super) fn release_all(&self) {
-        for memo in lock(&self.memo).values_mut() {
-            memo.held = false;
-        }
+        lock(&self.held).clear();
     }
 
     /// The refresh lock of `key`, dropping idle locks of other keys
@@ -90,18 +93,39 @@ impl Keys {
 
     /// Until when `key` cools down, if it still does at `now`
     pub(super) fn cooling(&self, key: &str, now: u64) -> Option<u64> {
-        lock(&self.cooldowns)
-            .get(key)
-            .copied()
-            .filter(|until| *until > now)
+        pending(&self.cooldowns, key, now)
     }
 
     /// Hold back requests for `key` until `until`, dropping past cooldowns
     pub(super) fn cool(&self, key: &str, until: u64, now: u64) {
-        let mut cooldowns = lock(&self.cooldowns);
-        cooldowns.retain(|_, until| *until > now);
-        cooldowns.insert(key.to_owned(), until);
+        set(&self.cooldowns, key, until, now);
     }
+
+    /// Until when the refresher leaves `key` alone, if it still does at `now`
+    pub(super) fn deferred(&self, key: &str, now: u64) -> Option<u64> {
+        pending(&self.deferrals, key, now)
+    }
+
+    /// Keep the refresher from trying `key` again before `until`, dropping
+    /// past deferrals; reads the user starts are not affected
+    pub(super) fn defer(&self, key: &str, until: u64, now: u64) {
+        set(&self.deferrals, key, until, now);
+    }
+}
+
+/// The deadline of `key` in `deadlines`, if it is still ahead at `now`
+fn pending(deadlines: &Mutex<HashMap<String, u64>>, key: &str, now: u64) -> Option<u64> {
+    lock(deadlines)
+        .get(key)
+        .copied()
+        .filter(|until| *until > now)
+}
+
+/// Set the deadline of `key`, dropping deadlines already past at `now`
+fn set(deadlines: &Mutex<HashMap<String, u64>>, key: &str, until: u64, now: u64) {
+    let mut deadlines = lock(deadlines);
+    deadlines.retain(|_, until| *until > now);
+    deadlines.insert(key.to_owned(), until);
 }
 
 fn lock<V>(mutex: &Mutex<V>) -> MutexGuard<'_, V> {
@@ -163,11 +187,14 @@ mod tests {
         let keys = Keys::default();
         keys.remember("a", 0, 10, Arc::new(1), 0);
         keys.hold("a");
+        // A key without a value can be held too, so a 4xx on the first
+        // request stops scheduled refreshes as well
         keys.hold("missing");
         assert!(keys.is_held("a"));
-        assert!(!keys.is_held("missing"));
+        assert!(keys.is_held("missing"));
         keys.release_all();
         assert!(!keys.is_held("a"));
+        assert!(!keys.is_held("missing"));
         keys.hold("a");
         keys.remember("a", 5, 15, Arc::new(2), 5);
         assert!(!keys.is_held("a"));
