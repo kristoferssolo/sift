@@ -12,6 +12,10 @@ pub enum CheckboxClass {
     /// dim to the strong accent
     #[default]
     Accent,
+    /// Something the user wants: the colour of Show
+    Want,
+    /// Something the user avoids: the colour of Hide
+    Avoid,
 }
 
 impl Catalog for SiftTheme {
@@ -22,13 +26,17 @@ impl Catalog for SiftTheme {
     }
 
     fn style(&self, class: &Self::Class<'_>, status: Status) -> Style {
-        let CheckboxClass::Accent = class;
         let c = &self.tokens.color;
+        // The colour of a choice says which it is, so it stays under the
+        // pointer
+        let (checked, hovered) = match class {
+            CheckboxClass::Accent => (c.accent, c.accent_strong),
+            CheckboxClass::Want => (c.positive, c.positive),
+            CheckboxClass::Avoid => (c.negative, c.negative),
+        };
         let (fill, edge, text) = match status {
-            Status::Active { is_checked: true } => (c.accent, c.accent, c.accent_strong),
-            Status::Hovered { is_checked: true } => {
-                (c.accent_strong, c.accent_strong, c.accent_strong)
-            }
+            Status::Active { is_checked: true } => (checked, checked, c.accent_strong),
+            Status::Hovered { is_checked: true } => (hovered, c.accent_strong, c.accent_strong),
             Status::Active { is_checked: false } => {
                 (c.surface_sunken, c.frame_highlight, c.text_dim)
             }
@@ -57,6 +65,26 @@ impl Catalog for SiftTheme {
 mod tests {
     use super::*;
     use crate::theme::tests::THEMES;
+
+    #[test]
+    fn want_and_avoid_take_the_colours_of_show_and_hide() {
+        for theme in THEMES {
+            let c = &theme.tokens().color;
+            for (class, token) in [
+                (CheckboxClass::Want, c.positive),
+                (CheckboxClass::Avoid, c.negative),
+            ] {
+                let is_checked = true;
+                for status in [
+                    Status::Active { is_checked },
+                    Status::Hovered { is_checked },
+                ] {
+                    let fill = Catalog::style(&theme, &class, status).background;
+                    assert_eq!(fill, Background::Color(color(token)));
+                }
+            }
+        }
+    }
 
     #[test]
     fn checking_fills_with_the_accent_and_strengthens_the_label() {

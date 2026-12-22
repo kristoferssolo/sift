@@ -44,6 +44,26 @@ fn newer_settings_survive_stale_writers() {
 }
 
 #[tokio::test]
+async fn a_prefix_lists_its_own_keys_and_reports_each_bad_value() {
+    let dir = tempdir().unwrap();
+    let state = State::open(dir.path()).await.unwrap();
+    for (key, value) in [("a/two", "2"), ("a/one%", "1"), ("b/one", "3")] {
+        state.put(key, &value).await.unwrap();
+    }
+    state.put("a/bad", &4).await.unwrap();
+    let listed = state.list::<String>("a/").await.unwrap();
+    let values: Vec<_> = listed
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_deref().ok()))
+        .collect();
+    assert_eq!(
+        values,
+        [("bad", None), ("one%", Some("1")), ("two", Some("2"))]
+    );
+    assert!(state.list::<String>("%").await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn state_migrates_once_and_preserves_types_across_reopen() {
     let dir = tempdir().unwrap();
     let state = State::open(dir.path()).await.unwrap();

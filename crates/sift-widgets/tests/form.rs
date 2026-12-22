@@ -84,7 +84,7 @@ impl Form {
                 .height(30)
                 .into()
         });
-        let form = FocusWalk::new(scrollable(column(rows)).height(60), Message::Submit);
+        let form = FocusWalk::new(scrollable(column(rows)).height(60)).on_submit(Message::Submit);
         Floating::new(form, Point::ORIGIN, 0.0, |_| Message::Moved, Message::Close).into()
     }
 

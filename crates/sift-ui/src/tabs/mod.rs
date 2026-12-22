@@ -7,8 +7,12 @@
 pub mod filter;
 mod parts;
 pub mod price;
+pub mod regex;
 
-use iced::widget::{container, svg::Handle};
+use iced::{
+    advanced::widget::Id,
+    widget::{container, svg::Handle},
+};
 use sift_core::Command;
 use sift_widgets::{
     Element,
@@ -38,6 +42,10 @@ pub enum Action {
     Show(Tab),
     /// Scroll to what the tab just opened
     Reveal,
+    /// Put this text on the clipboard
+    Copy(String),
+    /// Give a control of the new view the keyboard focus
+    Focus(Id),
 }
 
 /// The behaviour of one tab
@@ -147,7 +155,7 @@ macro_rules! unfinished {
     )+};
 }
 
-unfinished!(economy, regex, history, settings);
+unfinished!(economy, history, settings);
 
 tabs! {
     #[default]

@@ -19,6 +19,7 @@ sift-item.workspace = true
 sift-net.workspace = true
 sift-platform-api.workspace = true
 sift-pricing.workspace = true
+sift-regex.workspace = true
 sift-stats.workspace = true
 sift-store.workspace = true
 sift-trade.workspace = true

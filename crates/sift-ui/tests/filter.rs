@@ -413,7 +413,7 @@ fn every_state_fits_every_window() {
             desk.ui.filter(&state, NOW);
             desk
         };
-        [
+        vec![
             ruled(|desk| {
                 desk.send(FilterMessage::ToggleEffects);
                 desk.send(FilterMessage::TogglePaint(Paint::Text));

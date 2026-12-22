@@ -129,6 +129,7 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - Item text is split into sections and parsed by ordered section parsers; unknown sections are preserved and reported.
 - Stat matching normalizes numbers to `#` and looks up a precomputed index from repoe-fork data joined with trade stat ids, with a disambiguation step and a runtime `/data/stats` freshness check.
 - The core loop is: hotkey, one copy keystroke, clipboard capture and restore, parse, match, show the item card with the filter verdict, query prices, refine filters.
+- Search strings come from `sift-regex`. `sift-core`'s regex service builds an engine per game and tool, searches off the UI thread, answers only the newest selection and keeps presets in `state.db`; the regex tab owns the selection.
 - Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. The price check's verdict always follows the saved version.
 
 ## Services and runtime
