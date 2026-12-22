@@ -55,28 +55,36 @@ impl Triggers {
     /// Handles a `WM_INPUT` message sent at `time`; the caller leaves the
     /// message to default handling, which frees its data
     pub(super) fn raw_input(&mut self, input: LPARAM, time: u32) {
+        self.note_release(input, time);
+        self.stop_when_idle();
+    }
+
+    fn note_release(&mut self, input: LPARAM, time: u32) {
         if let Some(key) = released_key(ptr::with_exposed_provenance_mut(input.cast_unsigned())) {
             self.keys.release(key, time);
         }
-        self.stop_when_idle();
     }
 
     /// Whether a press of `key` at message time `time` is the held key
     /// repeating rather than a new press
     pub(super) fn is_repeat(&mut self, key: u16, time: u32) -> bool {
         // Hotkey messages overtake raw input in the queue
-        self.drain();
+        if self.keys.any_held() {
+            self.drain();
+            self.stop_when_idle();
+        }
         self.keys.is_repeat(key, time)
     }
 
-    /// Handles every raw input message already queued
+    /// Handles every raw input message already queued; the caller decides
+    /// afterwards whether raw input is still needed
     fn drain(&mut self) {
         let mut message = MSG::default();
         // SAFETY: `message` outlives the call; the window is this thread's
         while unsafe { PeekMessageW(&raw mut message, self.window, WM_INPUT, WM_INPUT, PM_REMOVE) }
             != 0
         {
-            self.raw_input(message.lParam, message.time);
+            self.note_release(message.lParam, message.time);
             // SAFETY: a message just retrieved for this window; frees its data
             unsafe { DefWindowProcW(self.window, WM_INPUT, message.wParam, message.lParam) };
         }
