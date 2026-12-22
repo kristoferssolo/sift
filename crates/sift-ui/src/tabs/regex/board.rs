@@ -118,6 +118,8 @@ impl Board {
         self.notice = Some(match (pending, outcome) {
             (Pending::Save(_, preset), Outcome::Done) => {
                 self.naming = None;
+                // Another tool may hold what the name stood for until now
+                self.forget(&preset.name);
                 let tool = preset.tool;
                 if let Some(draft) = self.drafts().find(|draft| draft.tool == tool) {
                     draft.preset = Some(preset);
@@ -127,14 +129,19 @@ impl Board {
             (Pending::Save(..), Outcome::Taken) => Notice::NameTaken,
             (Pending::Save(..), Outcome::Failed) => Notice::SaveFailed,
             (Pending::Delete(_, name), Outcome::Done) => {
-                for draft in self.drafts() {
-                    draft.preset.take_if(|preset| preset.name == name);
-                }
+                self.forget(&name);
                 Notice::Deleted
             }
             (Pending::Delete(..), _) => Notice::DeleteFailed,
         });
         true
+    }
+
+    /// No selection is the preset `name` any more
+    fn forget(&mut self, name: &str) {
+        for draft in self.drafts() {
+            draft.preset.take_if(|preset| preset.name == name);
+        }
     }
 
     fn drafts(&mut self) -> impl Iterator<Item = &mut Draft> {
@@ -262,6 +269,9 @@ impl Board {
 
     /// Save the selection; the name field stays open until that worked
     fn save(&mut self) -> Option<Action> {
+        if matches!(self.pending, Some(Pending::Save(..))) {
+            return None;
+        }
         let overwrite = self.overwrites();
         let name = self.naming.as_ref()?.name()?.to_owned();
         if self.draft.is_empty() {

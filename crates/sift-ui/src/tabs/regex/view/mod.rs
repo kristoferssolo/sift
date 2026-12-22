@@ -6,11 +6,10 @@ mod result;
 
 use iced::{
     Alignment, Length, Padding,
-    widget::{
-        Button, TextInput, button, column, container, keyed_column, responsive, sensor, text_input,
-    },
+    widget::{Button, TextInput, button, column, container, responsive, sensor, space, text_input},
 };
 use sift_core::regex::Mods;
+use sift_game::Game;
 use sift_regex::{Engine, Tool};
 use sift_theme::Tokens;
 use sift_widgets::{
@@ -63,6 +62,12 @@ pub(super) fn board(board: &Board, theme: SiftTheme) -> Element<'_, Event> {
     let view = responsive(move |size| {
         let metrics = Metrics::new(theme.tokens(), size.width);
         let header = header(&theme, metrics, board);
+        // Showing the tab again tries again to read the presets
+        let header = if board.presets_failed {
+            sensor(header).on_show(|_| Event::Load).into()
+        } else {
+            header
+        };
         let content: Element<'_, Event> = match &board.draft.mods {
             Some(Mods::Ready(engine)) => {
                 let rest = loaded(&theme, metrics, board, engine.engine());
@@ -81,12 +86,24 @@ pub(super) fn board(board: &Board, theme: SiftTheme) -> Element<'_, Event> {
         };
         scroll(&theme, content).into()
     });
-    // Keyed, so another tool's list starts scrolled to the top
-    FocusWalk::new(keyed_column([(
-        (board.game(), board.draft.tool),
-        view.into(),
-    )]))
-    .into()
+    FocusWalk::new(view).into()
+}
+
+/// `content` with widget state of its own for each tool, so that another
+/// tool's list starts at the top
+///
+/// Each tool has its own place in the column, because iced hands the state of
+/// a single keyed child on to the next key.
+fn per_tool<'a>(board: &Board, content: Element<'a, Event>) -> Element<'a, Event> {
+    let shown = (board.game(), board.draft.tool);
+    let games = [Game::Poe1, Game::Poe2].into_iter();
+    let places = games.flat_map(|game| Tool::ALL.into_iter().map(move |tool| (game, tool)));
+    let mut content = Some(content);
+    let places = places.map(|place| {
+        let content = content.take_if(|_| place == shown);
+        content.unwrap_or_else(|| space().into())
+    });
+    column(places).into()
 }
 
 /// The mod list and the search string below the header

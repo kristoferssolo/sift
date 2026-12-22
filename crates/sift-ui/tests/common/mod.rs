@@ -1,6 +1,7 @@
 //! Price checks and loot filters for the window tests
 
 pub mod filter;
+pub mod regex;
 pub mod screen;
 pub mod sweep;
 

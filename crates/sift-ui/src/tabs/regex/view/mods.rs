@@ -19,7 +19,7 @@ use crate::tabs::{
     regex::{
         Choice, Event,
         board::Board,
-        view::{Metrics, control, field, message, sides, text_button},
+        view::{Metrics, control, field, message, per_tool, sides, text_button},
     },
 };
 
@@ -53,7 +53,7 @@ pub(super) fn mods<'a>(
         .map(|(index, (entry, choice))| mod_row(theme, metrics, index, entry, choice))
         .peekable();
     let list = if rows.peek().is_some() {
-        scroll(theme, column(rows)).into()
+        per_tool(board, scroll(theme, column(rows)).into())
     } else {
         let all = ("Show all mods", Event::ShowAll);
         message(theme, "No matching mods.", Some(all))
