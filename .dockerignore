@@ -1,0 +1,5 @@
+# Build context for ci/Containerfile: only the files it copies
+*
+!rust-toolchain.toml
+!mise.toml
+!mise.lock
