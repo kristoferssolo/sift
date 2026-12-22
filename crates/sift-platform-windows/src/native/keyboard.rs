@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// Tags Sift's injected input in `dwExtraInfo`
-const INJECTED_TAG: usize = 0x5349_4654;
+pub(super) const INJECTED_TAG: usize = 0x5349_4654;
 
 pub(super) struct SystemKeyboard<'a> {
     pub(super) shared: &'a Shared,

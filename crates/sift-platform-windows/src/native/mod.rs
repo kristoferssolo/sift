@@ -5,6 +5,7 @@ mod input;
 mod keyboard;
 mod overlay;
 mod tracker;
+mod trigger;
 mod util;
 
 use std::sync::{
