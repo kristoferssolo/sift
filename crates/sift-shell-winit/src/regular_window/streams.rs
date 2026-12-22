@@ -13,6 +13,7 @@ pub(super) const SNAPSHOT_SUBSCRIPTION_ID: u64 = 1;
 pub(super) const SHUTDOWN_SUBSCRIPTION_ID: u64 = 2;
 pub(super) const PRICE_CHECK_SUBSCRIPTION_ID: u64 = 3;
 const DEADLINE_SUBSCRIPTION_ID: u64 = 4;
+pub(super) const FILTER_SUBSCRIPTION_ID: u64 = 5;
 
 /// A `watch` receiver identified by a fixed id, so iced keeps one
 /// subscription per channel across view rebuilds

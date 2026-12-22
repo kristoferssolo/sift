@@ -13,6 +13,10 @@
 //! mod, Enter searches and Escape undoes the edit. Edits mark the listings
 //! as out of date and send nothing.
 //!
+//! The filter editor works on a copy of a fixture filter in a temporary
+//! folder, whose path is printed, so that you can change the file behind
+//! the editor's back. The folder goes when the demo quits.
+//!
 //! ```text
 //! cargo run -p sift-app --example price_check -- poe1
 //! cargo run -p sift-app --example price_check -- poe2 --delay-ms 2000
@@ -26,6 +30,7 @@
 //! the hotkey opens it again.
 
 use std::{
+    fs,
     future::{Future, ready},
     sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
@@ -35,10 +40,10 @@ use clap::{Parser, ValueEnum};
 use color_eyre::eyre::Result;
 use sift_core::{
     GameAction, UnixClock,
+    filter_editor::FilterEditor,
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
 };
-use sift_filter::Document;
 use sift_game::{Game, LeagueId};
 use sift_net::{
     FixtureTransport, HttpRequest, HttpResponse, HttpTransport, Method, TokioClock, TradeClient,
@@ -72,8 +77,9 @@ const POE1_NO_MATCHES: &str = fixture!("sift-core", "price_check/poe1-no-matches
 const POE2_ARMOUR_LISTED: &str = fixture!("sift-core", "price_check/poe2-armour.json");
 const POE2_THROTTLED: &str = fixture!("sift-core", "price_check/poe2-throttled.json");
 
-/// A loot filter that hides rare rings and shows the rest
-const FILTER: &str = "Hide\n  Class \"Rings\"\n  Rarity Rare\n\nShow\n";
+/// Loot filters with tiers of rare armour that hide rare rings
+const POE1_FILTER: &str = fixture!("sift-core", "filter_editor/poe1.filter");
+const POE2_FILTER: &str = fixture!("sift-core", "filter_editor/poe2.filter");
 
 /// 2026-12-21 16:20 UTC, minutes after the cassettes' listings
 const NOW: u64 = 1_797_870_000;
@@ -119,6 +125,14 @@ impl Scenario {
             Self::Unique => POE1_UNIQUE,
             Self::NoMatches => POE1_RING,
             Self::Throttled => POE2_RING,
+        }
+    }
+
+    /// The name and text of the game's loot filter
+    const fn filter(self) -> (&'static str, &'static str) {
+        match self.game() {
+            Game::Poe1 => ("Mapping.filter", POE1_FILTER),
+            Game::Poe2 => ("Atlas.filter", POE2_FILTER),
         }
     }
 
@@ -220,6 +234,8 @@ fn main() -> Result<()> {
     let (actions, mut clicks) = mpsc::channel(4);
     channels.services.prices = Some(prices);
     channels.services.game = Some(actions);
+    let (filter, filter_requests) = mpsc::channel(64);
+    channels.services.filter = Some(filter);
 
     let transport = Demo {
         cassette: scenario.cassette(),
@@ -227,12 +243,20 @@ fn main() -> Result<()> {
         delay: Duration::from_millis(args.delay_ms),
     };
     let client = TradeClient::new(transport, TradeApi::new(game), RateLimiter::new(TokioClock));
-    let data = GameData::baseline(game)?.with_filter(Document::parse(FILTER, game));
+    let data = GameData::baseline(game)?;
+    let folder = tempfile::tempdir()?;
+    let (name, text) = scenario.filter();
+    let path = folder.path().join(name);
+    fs::write(&path, text)?;
+    eprintln!("filter: {}", path.display());
+    let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
+        .with_filter(data.filter(), path, folder.path().join("data"));
     let checker = PriceChecker::new(channels.price_check.clone(), clock)
         .with_books(DemoBooks)
         .with_game(data, client);
     let core_task = runtime.spawn(sift_core::run(channels));
 
+    let editor = runtime.spawn(editor.serve(filter_requests));
     let check = runtime.spawn(async move {
         let league = LeagueId("Standard".to_owned());
         let check = async {
@@ -257,6 +281,7 @@ fn main() -> Result<()> {
     let window = RegularWindow::new(core, runtime.handle().clone(), shutdown);
     window.run()?;
 
+    editor.abort();
     check.abort();
     core_task.abort();
     runtime.shutdown_timeout(Duration::from_secs(1));

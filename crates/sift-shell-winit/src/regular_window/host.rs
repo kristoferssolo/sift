@@ -3,19 +3,21 @@
 //! After every message that can change where the window is, the host asks
 //! the UI for its surfaces, applies only the differences to its windows and
 //! recollects interactive regions, which are logged when they change.
-//! Nothing polls: the host wakes for core snapshots, price checks, shutdown,
-//! window events and, while a listing age or countdown shows, the moment it
-//! next reads differently.
+//! Nothing polls: the host wakes for core snapshots, price checks, loot
+//! filter changes, shutdown, window events and, while a listing age or
+//! countdown shows, the moment it next reads differently.
 use iced::{Element, Subscription, Task, window};
-use sift_core::{AppSnapshot, CoreHandle, price_check::PriceCheckState};
+use sift_core::{
+    AppSnapshot, CoreHandle, filter_editor::FilterState, price_check::PriceCheckState,
+};
 use sift_shell::{Surfaces, open_link};
 use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::price::reveal};
 use tokio::sync::watch;
 
 use crate::regular_window::{
     streams::{
-        Deadline, PRICE_CHECK_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID,
-        WatchSource, changes, deadline_stream, shutdown_stream,
+        Deadline, FILTER_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID,
+        SNAPSHOT_SUBSCRIPTION_ID, WatchSource, changes, deadline_stream, shutdown_stream,
     },
     windows::Windows,
 };
@@ -24,6 +26,7 @@ use crate::regular_window::{
 pub(super) enum Message {
     SnapshotChanged(AppSnapshot),
     PriceCheck(PriceCheckState),
+    Filter(FilterState),
     Ui(sift_ui::Message),
     /// A shown age or countdown is due to change
     Tick,
@@ -55,6 +58,7 @@ impl Host {
         let now = core.clock.now();
         let mut ui = Ui::new(snapshot.game, now);
         ui.price_check(&core.price_check.borrow_and_update(), now);
+        ui.filter(&core.filter.borrow_and_update(), now);
         Self {
             core,
             shutdown,
@@ -88,6 +92,10 @@ impl Host {
                 } else {
                     Task::none()
                 }
+            }
+            Message::Filter(state) => {
+                self.ui.filter(&state, self.core.clock.now());
+                Task::none()
             }
             Message::Ui(message) => {
                 let response = self.ui.update(message, self.core.clock.now());
@@ -183,6 +191,14 @@ impl Host {
             changes,
         )
         .map(Message::PriceCheck);
+        let filters = Subscription::run_with(
+            WatchSource {
+                id: FILTER_SUBSCRIPTION_ID,
+                rx: self.core.filter.clone(),
+            },
+            changes,
+        )
+        .map(Message::Filter);
         let shutdown = Subscription::run_with(
             WatchSource {
                 id: SHUTDOWN_SUBSCRIPTION_ID,
@@ -198,6 +214,7 @@ impl Host {
         Subscription::batch([
             snapshots,
             price_checks,
+            filters,
             shutdown,
             tick,
             window::close_requests().map(Message::CloseRequested),
