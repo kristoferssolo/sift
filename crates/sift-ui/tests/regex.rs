@@ -412,10 +412,10 @@ fn keys_and_clicks_reach_want_and_avoid() {
             let mark = stops.bounds[stops.focused.unwrap()];
             assert_eq!(screen.click(mark.center()), [expected], "one message");
         }
-        // The row beside a mark belongs to it too
+        // The space around a box belongs to it too
         let last = stops(&mut screen);
         let mark = last.bounds[last.focused.unwrap()];
-        let beside = Point::new(mark.x - 8.0, mark.center_y());
+        let beside = Point::new(mark.x + 2.0, mark.center_y());
         assert_eq!(screen.click(beside), [toggle(game, 1, Choice::Want)]);
         assert_eq!(press(&mut screen, Named::Escape), [Message::Close]);
     }
