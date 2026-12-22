@@ -1,9 +1,6 @@
 //! Hotkeys, injection and the clipboard against the fake game (PoC-W4 on
 //! the runner)
-use std::{
-    thread,
-    time::{Duration, Instant},
-};
+use std::time::Duration;
 
 use sift_platform_api::{
     Chord, Clipboard, ClipboardOwner, GameWindowTracker, HotkeyBinding, HotkeyId, HotkeyService,
@@ -14,7 +11,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, VK_CONTROL, VK_F11, VK_MENU, VK_SHIFT,
 };
 
-use crate::{FakeGame, Recorder, TIMEOUT, focus, send, serial};
+use crate::{FakeGame, Recorder, focus, send, serial, wait_until};
 
 /// Starts tracking and waits until the fake game is attached and focused
 fn focused_game(args: &[&str]) -> (WindowsBackend, std::sync::Arc<Recorder>, FakeGame) {
@@ -84,7 +81,10 @@ fn copy_injections_reach_the_game_and_leave_no_modifier_down() {
     // Answered only after the queued injection has finished
     backend.bind(&[]).unwrap();
     for modifier in [VK_CONTROL, VK_MENU, VK_SHIFT] {
-        assert!(!key_down(modifier), "modifier {modifier:#x} left down");
+        // `SendInput` returns before the key state catches up
+        wait_until(&format!("modifier {modifier:#x} is up"), || {
+            !key_down(modifier)
+        });
     }
 }
 
@@ -142,16 +142,6 @@ fn release_chord() {
     unsafe { UnregisterHotKey(std::ptr::null_mut(), 1) };
 }
 
-/// Waits until Sift has let go of the test chord
-fn wait_until_chord_is_free() {
-    let deadline = Instant::now().checked_add(TIMEOUT).unwrap();
-    while !take_chord() {
-        assert!(Instant::now() < deadline, "Sift still holds the chord");
-        thread::sleep(Duration::from_millis(10));
-    }
-    release_chord();
-}
-
 fn press_chord() {
     send(&[
         (VK_CONTROL, true),
@@ -192,7 +182,8 @@ fn hotkeys_fire_only_while_the_game_is_focused() {
         matches!(event, PlatformEvent::Window(WindowEvent::Focus { window, focused: false }) if *window == id)
             .then_some(())
     });
-    wait_until_chord_is_free();
+    wait_until("Sift lets go of the chord", take_chord);
+    release_chord();
     press_chord();
     assert!(
         sink.wait(Duration::from_millis(500), &mut hotkey).is_none(),

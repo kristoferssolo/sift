@@ -90,6 +90,16 @@ impl Recorder {
     }
 }
 
+/// Polls system state that has no event until `done`, or panics after
+/// [`TIMEOUT`]
+fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+    let deadline = Instant::now().checked_add(TIMEOUT).unwrap();
+    while !done() {
+        assert!(Instant::now() < deadline, "not within {TIMEOUT:?}: {what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// Serialises tests across nextest's processes: they share the desktop,
 /// the foreground window and the clipboard
 struct Serial(File);
