@@ -1,4 +1,4 @@
-//! The List panel: a flat surface with elevation and no frame art
+//! The panel: a flat surface with elevation and no frame art
 use crate::theme::{ContainerClass, SiftTheme};
 use iced::{
     Padding, Renderer,

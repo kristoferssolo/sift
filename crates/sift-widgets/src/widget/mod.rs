@@ -1,4 +1,4 @@
-//! Widgets for the List look: the flat panel, hairline rules and labels
+//! Widgets for the Sift look: the flat panel, hairline rules and labels
 mod label;
 mod panel;
 

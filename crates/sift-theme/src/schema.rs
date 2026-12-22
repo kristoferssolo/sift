@@ -32,6 +32,8 @@ pub struct RadiusTokens {
     pub sm: Px,
     /// `--radius-md`
     pub md: Px,
+    /// `--radius-lg`
+    pub lg: Px,
     /// `--radius-round`
     pub round: Px,
 }
@@ -249,6 +251,10 @@ pub struct DensityTokens {
 pub struct ControlTokens {
     /// `--control-height`
     pub height: Px,
+    /// `--control-row-height`
+    pub row_height: Px,
+    /// `--control-action-height`
+    pub action_height: Px,
     /// `--control-pad-x`
     pub pad_x: Px,
 }

@@ -1,7 +1,7 @@
 //! Layer 4 custom iced widgets and the `SiftTheme` catalogs
 //!
 //! - [`theme`]: `SiftTheme` and the semantic class of each widget catalog
-//! - [`widget`]: the flat List panel, hairline rules and the tracked [`widget::Label`]
+//! - [`widget`]: the flat panel, hairline rules and the tracked [`widget::Label`]
 //! - [`fonts`]: the bundled OFL faces and their roles
 pub mod fonts;
 pub mod theme;

@@ -65,7 +65,10 @@ mod tests {
             let expected = color(t.color.surface).scale_alpha(t.surface.alpha);
             assert_eq!(style.background, Some(Background::Color(expected)));
             assert_eq!(style.shadow, shadow(t.elevation.overlay));
-            assert!(style.border.width.abs() < f32::EPSILON, "List has no frame");
+            assert!(
+                style.border.width.abs() < f32::EPSILON,
+                "panels have no frame"
+            );
         }
     }
 

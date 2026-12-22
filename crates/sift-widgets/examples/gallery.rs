@@ -1,4 +1,4 @@
-//! The List look for both games, at a choice of UI scales: the price card,
+//! The Sift look for both games, at a choice of UI scales: a price card,
 //! every font role and text class, and the control states
 //!
 //! Build with `cargo build --examples`; run with
@@ -257,7 +257,7 @@ fn main() -> iced::Result {
         })
         .scale_factor(|gallery: &Gallery| gallery.scale)
         .default_font(Font::with_name("Source Sans 3"))
-        .window_size(Size::new(1320.0, 900.0));
+        .window_size(Size::new(1480.0, 900.0));
     for bytes in fonts::ALL {
         app = app.font(bytes);
     }
