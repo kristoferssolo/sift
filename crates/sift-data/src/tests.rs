@@ -55,6 +55,20 @@ fn fixture() -> Tables {
             level: 1,
             stats: vec![Text(3)],
         }],
+        search: Search {
+            limit: 250,
+            pools: vec![Pool {
+                name: Text(0),
+                classes: vec![0],
+                mods: vec![PoolMod {
+                    modifier: 0,
+                    lines: vec![PoolLine {
+                        texts: vec![Text(4)],
+                        stat: Some(Text(3)),
+                    }],
+                }],
+            }],
+        },
     }
 }
 
@@ -84,10 +98,10 @@ fn rejects_incompatible_headers_and_trailing_bytes() {
             Tables::load(Game::Poe1, &bytes),
             Err(Error::Trailing)
         ));
-        let future = zstd::bulk::compress(&[2, 1], 1)?;
+        let future = zstd::bulk::compress(&[3, 1], 1)?;
         assert!(matches!(
             Tables::load(Game::Poe1, &future),
-            Err(Error::Schema(2))
+            Err(Error::Schema(3))
         ));
         assert!(matches!(
             Tables::load(Game::Poe1, b"bad"),
@@ -110,6 +124,19 @@ fn validates_references_after_decoding() {
         ));
         Ok(())
     });
+}
+
+#[test]
+fn rejects_pool_rows_outside_their_tables() {
+    let mut class = fixture();
+    class.search.pools[0].classes = vec![1];
+    let mut modifier = fixture();
+    modifier.search.pools[0].mods[0].modifier = 1;
+    let mut text = fixture();
+    text.search.pools[0].mods[0].lines[0].texts.clear();
+    for tables in [class, modifier, text] {
+        assert!(matches!(tables.encode(Game::Poe1), Err(Error::Reference)));
+    }
 }
 
 #[test]

@@ -168,7 +168,7 @@ fn literals_agree(slots: &[Slot], numbers: &[Roll]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use sift_data::{Condition, Description, Modifier, Tables, Text, Trade as DataTrade};
+    use sift_data::{Condition, Description, Modifier, Search, Tables, Text, Trade as DataTrade};
     use sift_game::Game;
 
     use super::*;
@@ -260,6 +260,10 @@ mod tests {
                     bases: Vec::new(),
                     descriptions: self.descriptions,
                     modifiers: self.modifiers,
+                    search: Search {
+                        limit: 0,
+                        pools: Vec::new(),
+                    },
                 },
             )
         }

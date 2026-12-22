@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use sift_game::Game;
 use thiserror::Error;
 
-const SCHEMA: u16 = 1;
+const SCHEMA: u16 = 2;
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +64,42 @@ pub struct Modifier {
     pub stats: Vec<Text>,
 }
 
+/// Text one modifier shows on an item, with every number written as `#`
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoolLine {
+    /// Wordings the roll picks from; more than one only when the roll range
+    /// crosses a plural
+    pub texts: Vec<Text>,
+    /// Game stat id behind the line, with a leading `-` for the wording of
+    /// negative rolls. `None` for reward lines, which items sum into their
+    /// properties instead of showing
+    pub stat: Option<Text>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoolMod {
+    /// Row in the modifiers table.
+    pub modifier: u32,
+    pub lines: Vec<PoolLine>,
+}
+
+/// Modifiers that can roll on one kind of searchable item
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pool {
+    pub name: Text,
+    /// Rows in the classes table.
+    pub classes: Vec<u32>,
+    pub mods: Vec<PoolMod>,
+}
+
+/// What the in-game item search accepts and what it can find
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Search {
+    /// Longest search string in characters
+    pub limit: u16,
+    pub pools: Vec<Pool>,
+}
+
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tables {
     pub patch: String,
@@ -73,6 +109,7 @@ pub struct Tables {
     pub bases: Vec<Base>,
     pub descriptions: Vec<Description>,
     pub modifiers: Vec<Modifier>,
+    pub search: Search,
 }
 
 #[derive(Debug, Error)]
@@ -126,6 +163,9 @@ impl Tables {
             || self.modifiers.is_empty()
             || !self.descriptions.iter().any(|d| !d.trades.is_empty())
             || self.descriptions.iter().any(|d| d.stats.is_empty())
+            || self.search.limit == 0
+            || self.search.pools.is_empty()
+            || self.search.pools.iter().any(|p| p.mods.is_empty())
         {
             return Err(Error::Incomplete);
         }
@@ -151,10 +191,26 @@ impl Tables {
                     || invalid(&m.generation_type)
                     || m.name.iter().chain(&m.stats).any(invalid)
             })
+            || self.search.pools.iter().any(|p| !self.valid_pool(p))
         {
             return Err(Error::Reference);
         }
         Ok(())
+    }
+
+    fn valid_pool(&self, pool: &Pool) -> bool {
+        let valid = |id: &Text| self.text(*id).is_some_and(|s| !s.trim().is_empty());
+        valid(&pool.name)
+            && pool
+                .classes
+                .iter()
+                .all(|row| usize::try_from(*row).is_ok_and(|i| i < self.classes.len()))
+            && pool.mods.iter().all(|m| {
+                usize::try_from(m.modifier).is_ok_and(|i| i < self.modifiers.len())
+                    && m.lines.iter().all(|line| {
+                        !line.texts.is_empty() && line.texts.iter().chain(&line.stat).all(valid)
+                    })
+            })
     }
 
     /// Encode preordered tables for one game.
