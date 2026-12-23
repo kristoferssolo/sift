@@ -226,14 +226,30 @@ fn may_rewrite(edit: &Edit, keyword: Keyword) -> bool {
     }
 }
 
-/// Byte range from a block's header to the end of its last line's text
-fn bytes(block: Block<'_>) -> Range<usize> {
+/// Whether the edit deletes the block's last line; a comment would keep it
+fn deletes_last_line(block: Block<'_>, edit: &Edit) -> bool {
     let last = block.lines().last().unwrap();
-    block.header().span().start..last.span().end
+    matches!(edit, Edit::Unset { .. })
+        && last.comment().is_none()
+        && block
+            .rules()
+            .any(|rule| rule.line().number() == last.number() && may_rewrite(edit, rule.keyword()))
 }
 
-/// Lines of a touched block that the edit must keep
-fn kept_lines(block: Block<'_>, edit: &Edit, commented_out: bool) -> Vec<String> {
+/// Byte range from a block's header to the end of its last line's text, or of
+/// its ending when the edit deletes that line
+fn bytes(block: Block<'_>, edit: &Edit) -> Range<usize> {
+    let last = block.lines().last().unwrap();
+    let ending = if deletes_last_line(block, edit) {
+        last.ending().as_str().len()
+    } else {
+        0
+    };
+    block.header().span().start..last.span().end.strict_add(ending)
+}
+
+/// Lines of a touched block that the edit must keep, with their endings
+fn kept_lines(block: Block<'_>, edit: &Edit, commented_out: bool) -> Vec<(String, LineEnding)> {
     let mut rewritten: Vec<_> = block
         .rules()
         .filter(|rule| may_rewrite(edit, rule.keyword()))
@@ -247,12 +263,15 @@ fn kept_lines(block: Block<'_>, edit: &Edit, commented_out: bool) -> Vec<String>
         _ => format!("#{}", line.text()),
     };
     if commented_out {
-        return block.lines().map(commented).collect();
+        return block
+            .lines()
+            .map(|line| (commented(line), line.ending()))
+            .collect();
     }
     block
         .lines()
         .filter(|line| !rewritten.contains(&line.number()))
-        .map(|line| line.text().to_owned())
+        .map(|line| (line.text().to_owned(), line.ending()))
         .collect()
 }
 
@@ -271,7 +290,7 @@ fn check(before: &Document, edit: &Edit, applied: Applied, after: &Document) {
     // Text before, between and after the touched blocks
     let (mut from, mut rest) = (0, after.text());
     for (index, block) in blocks.iter().enumerate() {
-        let span = bytes(*block);
+        let span = bytes(*block, edit);
         let gap = before.text().get(from..span.start).unwrap();
         let at = rest
             .find(gap)
@@ -281,17 +300,18 @@ fn check(before: &Document, edit: &Edit, applied: Applied, after: &Document) {
         from = span.end;
     }
     let tail = before.text().get(from..).unwrap();
-    assert!(
-        rest.ends_with(tail) || cut_last_line(before, after),
-        "{edit:?}"
-    );
+    assert!(rest.ends_with(tail), "{tail:?} lost by {edit:?}");
 
     // Lines inside them that the edit does not name, in order
-    let mut lines = after.lines().map(|line| line.text());
+    let mut lines = after.lines();
     for block in blocks {
         let commented_out = applied == Applied::CommentedOut && ids.first() == Some(&block.id());
-        for line in kept_lines(block, edit, commented_out) {
-            assert!(lines.any(|new| new == line), "{line:?} lost by {edit:?}");
+        for (text, ending) in kept_lines(block, edit, commented_out) {
+            // The file's last line gains an ending when a new line follows it
+            let kept = lines.any(|new| {
+                new.text() == text && (new.ending() == ending || ending == LineEnding::None)
+            });
+            assert!(kept, "{text:?} with {ending:?} lost by {edit:?}");
         }
     }
 
@@ -307,12 +327,6 @@ fn check(before: &Document, edit: &Edit, applied: Applied, after: &Document) {
     if endings(before).len() == 1 {
         assert_eq!(endings(before), endings(after), "{edit:?}");
     }
-}
-
-/// Deleting the file's last line leaves the ending of the line before it
-fn cut_last_line(before: &Document, after: &Document) -> bool {
-    let unterminated = before.lines().last().map(|line| line.ending()) == Some(LineEnding::None);
-    unterminated && after.lines().len() < before.lines().len()
 }
 
 fn run(game: Game, text: &str, plans: Vec<(Index, Plan)>) {
@@ -364,5 +378,32 @@ proptest! {
         plans in vec(plan(), 1..12),
     ) {
         run(game, &text, plans);
+    }
+}
+
+/// The first block's last line ends in `\r\n` and the line before it in `\n`
+#[test]
+fn a_deleted_line_takes_its_own_ending_and_no_other() {
+    let text = include_str!("fixtures/poe2/mixed-endings.filter").trim_end();
+    let without_last = text.strip_suffix("\tSetFontSize 32").unwrap();
+    let without_both = without_last.replace(
+        "\tItemLevel>=30\n\tSetFontSize 38\r\n\r\nshow",
+        "\tItemLevel>=30\n\r\nshow",
+    );
+    assert_ne!(without_both, without_last);
+
+    let mut editor = Editor::new(Document::parse(text, Game::Poe2));
+    let blocks: Vec<_> = editor.document().blocks().map(|block| block.id()).collect();
+    let deletions = [
+        (*blocks.last().unwrap(), without_last),
+        (*blocks.first().unwrap(), without_both.as_str()),
+    ];
+    for (block, expected) in deletions {
+        let before = editor.document().clone();
+        let property = Property::FontSize;
+        let edit = Edit::Unset { block, property };
+        let applied = editor.apply(&edit).unwrap();
+        assert_eq!(editor.document().text(), expected);
+        check(&before, &edit, applied, editor.document());
     }
 }
