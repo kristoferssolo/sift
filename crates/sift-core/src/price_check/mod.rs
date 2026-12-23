@@ -9,7 +9,9 @@
 //! card and cancels the older check's requests.
 //!
 //! [`PriceChecker::serve`] takes the card's own requests: another search
-//! with an edited query, or the next page of listings.
+//! with an edited query, or the next page of listings. It also reopens items
+//! from the [history](crate::history), which sends nothing: such a card has
+//! no listings until the user searches from it.
 //!
 //! The state goes out on a `watch` channel: views always see the newest
 //! check and never a queue of stale ones. Every check takes an explicit
@@ -19,6 +21,7 @@ mod checker;
 mod estimate;
 mod failure;
 mod prepare;
+mod shown;
 
 use std::sync::Arc;
 
@@ -30,7 +33,8 @@ pub use crate::price_check::{
     checker::PriceChecker,
     estimate::{Estimate, PriceBooks},
     failure::Failure,
-    prepare::{GameData, ItemCard, PrepareError},
+    prepare::{GameData, ItemCard, ItemText, PrepareError},
+    shown::{Reopen, Reopened, ShownPrice},
 };
 
 /// Identifies one price check, so a view can tell a new card from new prices
@@ -67,11 +71,16 @@ pub struct PriceCheck {
     /// moved on and the prices are out of date
     pub searched: TradeQuery,
     pub prices: Prices,
+    /// The earlier check this one shows again; `None` for an item copied
+    /// just now
+    pub reopened: Option<Reopened>,
 }
 
 /// The prices of a check
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prices {
+    /// Nothing was asked for yet: the item was reopened from the history
+    Unsearched,
     /// The search or fetch is in flight
     Loading,
     Listed(Results),
@@ -111,6 +120,8 @@ pub enum Request {
     Search { check: CheckId, query: TradeQuery },
     /// Fetch the next page of listings of this search
     More(SearchId),
+    /// Show an item from the history again, without a request
+    Reopen(Reopen),
 }
 
 /// Why a check produced no card

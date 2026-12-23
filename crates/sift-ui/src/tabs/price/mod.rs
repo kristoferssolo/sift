@@ -17,15 +17,17 @@ mod line;
 mod listing;
 pub(super) mod metrics;
 mod mods;
+mod scroll;
 pub(super) mod text;
 mod view;
 
 use iced::widget::responsive;
 use sift_core::price_check::{CheckId, PriceCheckState};
+use sift_game::Game;
 use sift_trade::ListingId;
 use sift_widgets::{Element, widget::Keyed};
 
-pub use crate::tabs::price::{bounds::Side, chips::ChipFilter, mods::ModChange, view::reveal};
+pub use crate::tabs::price::{bounds::Side, chips::ChipFilter, mods::ModChange};
 use crate::tabs::{Action, Context, TabModule, note, price::card::Card};
 
 /// What the user did in the tab
@@ -46,6 +48,8 @@ pub enum Message {
     Search,
     /// Open that query on the official trade site
     OpenTrade,
+    /// Go back to the past checks
+    History,
     /// Edit the loot filter rule that decided the verdict
     EditRule,
     /// Show or hide a listing's full item
@@ -69,7 +73,11 @@ pub struct State {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taken {
     /// A new check replaced the card
-    New(sift_game::Game),
+    New {
+        game: Game,
+        /// It is a past check, opened again
+        reopened: bool,
+    },
     /// The card has new prices
     Prices,
     Unchanged,
@@ -94,7 +102,10 @@ impl State {
             }
             _ => {
                 self.card = Some(Card::new(check));
-                Taken::New(check.card.item.game())
+                Taken::New {
+                    game: check.card.item.game(),
+                    reopened: check.reopened.is_some(),
+                }
             }
         }
     }

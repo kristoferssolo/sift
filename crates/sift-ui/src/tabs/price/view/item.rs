@@ -15,22 +15,34 @@ use sift_widgets::{
 
 use crate::tabs::{
     parts,
-    price::{Message, card::Card, metrics::Metrics},
+    price::{Message, card::Card, clock, metrics::Metrics, text},
 };
 
 /// The raised band with the item's name in its rarity colour, its base type,
 /// the loot filter verdict and the estimate
-pub(super) fn item<'a>(theme: &SiftTheme, metrics: Metrics, card: &Card) -> Element<'a, Message> {
+///
+/// A past check opened again shows its old price, dim and with its age, until
+/// there is a current estimate.
+pub(super) fn item<'a>(
+    theme: &SiftTheme,
+    metrics: Metrics,
+    card: &Card,
+    now: u64,
+) -> Element<'a, Message> {
     let t = theme.tokens();
     let art = parts::art(theme, metrics);
     let names = parts::names(theme, &card.name, card.rarity, card.base.as_deref());
     let verdict = card
         .verdict
         .map(|verdict| verdict_button(theme, metrics, verdict));
-    let price = card
-        .estimate
-        .as_ref()
-        .map(|price| parts::estimate(theme, price));
+    let current = card.estimate.as_ref();
+    let price = current.map(|price| parts::estimate(theme, price));
+    let price = price.or_else(|| {
+        let earlier = card.earlier()?;
+        let value = (text::shown(earlier.price.as_ref()), TextClass::Dim);
+        let source = format!("Checked {}", clock::age(earlier.at, now));
+        Some(parts::price(theme, value, source))
+    });
     container(
         row![art, names, verdict, price]
             .spacing(t.space.lg.0)

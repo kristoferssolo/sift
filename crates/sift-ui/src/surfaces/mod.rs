@@ -10,7 +10,8 @@ mod window;
 
 use iced::{Point, advanced::widget::Id, widget::space};
 use sift_core::{
-    Command, filter_editor::FilterState, price_check::PriceCheckState, regex::RegexState,
+    Command, filter_editor::FilterState, history::HistoryState, price_check::PriceCheckState,
+    regex::RegexState,
 };
 use sift_game::Game;
 use sift_platform_api::{
@@ -47,7 +48,7 @@ pub enum Effect {
     Command(Command),
     /// Open this web page in the user's browser
     OpenLink(String),
-    /// Run [`tabs::price::reveal`] once the view shows the new state
+    /// Run [`tabs::reveal`] once the view shows the new state
     Reveal,
     /// Put this text on the clipboard, exactly as it is
     Copy(String),
@@ -98,14 +99,16 @@ impl Ui {
     ///
     /// A new check opens the window on the price tab of its game. New prices
     /// for the shown check update it in place and keep what the user
-    /// changed.
+    /// changed. A past check opened again does not open a window that the
+    /// user closed meanwhile.
     pub fn price_check(&mut self, state: &PriceCheckState, now: u64) -> bool {
         self.tabs.filter.price_check(state);
+        self.tabs.history.price_check(state);
         match self.tabs.price.price_check(state) {
-            Taken::New(game) => {
+            Taken::New { game, reopened } => {
                 self.game = game;
                 self.tab = Tab::Price;
-                self.open = true;
+                self.open |= !reopened;
             }
             Taken::Prices => {}
             Taken::Unchanged => return false,
@@ -129,6 +132,17 @@ impl Ui {
     /// returns whether the view changed
     pub fn regex(&mut self, state: &RegexState) -> bool {
         self.tabs.regex.take(state) && self.open && self.tab == Tab::Regex
+    }
+
+    /// Take the newest past checks from the core; returns whether the view
+    /// changed
+    pub fn history(&mut self, state: &HistoryState, now: u64) -> bool {
+        let shows = self.open && self.tab == Tab::History;
+        let changed = self.tabs.history.take(state) && shows;
+        if changed {
+            self.now = now;
+        }
+        changed
     }
 
     /// Follow the game selected in the core; returns whether the view

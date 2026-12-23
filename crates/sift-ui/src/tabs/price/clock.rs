@@ -40,7 +40,7 @@ fn age_changes(then: u64, now: u64) -> u64 {
 ///
 /// Listings of the last hour each change at their own second. Letting an age
 /// lag by up to a minute redraws them all together.
-pub(super) fn ages_change(listed: impl Iterator<Item = u64>, now: u64) -> Option<u64> {
+pub(in crate::tabs) fn ages_change(listed: impl Iterator<Item = u64>, now: u64) -> Option<u64> {
     listed
         .map(|then| age_changes(then, now))
         .min()

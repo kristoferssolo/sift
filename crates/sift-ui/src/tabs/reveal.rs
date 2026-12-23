@@ -1,4 +1,4 @@
-//! Scrolls an opened listing into view
+//! Scrolls the open row of a tab's list into view
 
 use iced::{
     Rectangle, Task, Vector,
@@ -12,30 +12,30 @@ use iced::{
 };
 use sift_widgets::widget::reveal_offset;
 
-/// The scrollable around the listings
-pub(super) const LISTINGS: Id = Id::new("listings");
+/// The scrollable around the rows of the tab that shows
+pub(super) const LIST: Id = Id::new("list");
 
-/// The open listing with its full item
-pub(super) const OPEN_LISTING: Id = Id::new("open-listing");
+/// The open row in it
+pub(super) const OPEN_ROW: Id = Id::new("open-row");
 
-/// A task that scrolls the listings by as little as shows the open one, or
-/// its top if it is taller than they are; it sends no message
+/// A task that scrolls the list by as little as shows the open row, or its
+/// top if it is taller than the list; it sends no message
 pub fn reveal<Message: Send + 'static>() -> Task<Message> {
     operate(Reveal::default())
 }
 
-/// Finds the listings and the open one, then scrolls in a second pass
+/// Finds the list and the open row, then scrolls in a second pass
 #[derive(Debug, Default)]
 struct Reveal {
-    /// The visible part of the listings and how far they are scrolled
-    listings: Option<(Rectangle, Vector)>,
+    /// The visible part of the list and how far it is scrolled
+    list: Option<(Rectangle, Vector)>,
     open: Option<Rectangle>,
 }
 
 impl Reveal {
-    /// The offset to scroll to, if the open listing is not in view
+    /// The offset to scroll to, if the open row is not in view
     fn offset(&self) -> Option<f32> {
-        let (view, translation) = self.listings?;
+        let (view, translation) = self.list?;
         reveal_offset(view, translation.y, self.open?)
     }
 }
@@ -46,7 +46,7 @@ impl<T: Send + 'static> Operation<T> for Reveal {
     }
 
     fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
-        if id == Some(&OPEN_LISTING) {
+        if id == Some(&OPEN_ROW) {
             self.open = Some(bounds);
         }
     }
@@ -59,8 +59,8 @@ impl<T: Send + 'static> Operation<T> for Reveal {
         translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
-        if id == Some(&LISTINGS) {
-            self.listings = Some((bounds, translation));
+        if id == Some(&LIST) {
+            self.list = Some((bounds, translation));
         }
     }
 
@@ -70,7 +70,7 @@ impl<T: Send + 'static> Operation<T> for Reveal {
                 x: None,
                 y: Some(y),
             };
-            Outcome::Chain(Box::new(scroll_to(LISTINGS, offset)))
+            Outcome::Chain(Box::new(scroll_to(LIST, offset)))
         })
     }
 }

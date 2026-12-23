@@ -5,7 +5,6 @@ mod item;
 mod listings;
 mod meta;
 mod mods;
-mod reveal;
 
 use iced::{
     Length, Padding, Size,
@@ -18,13 +17,12 @@ use sift_widgets::{
 };
 
 use crate::tabs::parts::scroll;
-pub use crate::tabs::price::view::reveal::reveal;
 use crate::tabs::price::{
     Message,
     card::Card,
     metrics::Metrics,
     view::{
-        controls::{actions, chip_row},
+        controls::{actions, back, chip_row},
         item::item,
         listings::listings,
         meta::meta,
@@ -45,6 +43,7 @@ pub(super) fn card<'a>(
     let t = theme.tokens();
     let metrics = Metrics::new(t, size.width);
     let controls = column![
+        card.reopened.is_some().then(|| back(theme)),
         chip_row(theme, card),
         mods(theme, metrics, card),
         actions(theme, card.unusable().is_none()),
@@ -53,7 +52,7 @@ pub(super) fn card<'a>(
     ]
     .spacing(t.space.md.0)
     .padding(Padding::from([0.0, metrics.pad_x]).top(t.space.md.0));
-    let top = column![item(theme, metrics, card), hairline(theme), controls];
+    let top = column![item(theme, metrics, card, now), hairline(theme), controls];
     // Keyed, so a new search starts scrolled to the top
     let listings = Keyed::new(card.search, listings(theme, metrics, card, now));
     let listings = container(listings)

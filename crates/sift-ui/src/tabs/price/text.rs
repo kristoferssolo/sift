@@ -1,6 +1,6 @@
 //! How the price tab words numbers, currencies, prices and failures
 
-use sift_core::price_check::{Estimate, Failure, More, Prices, Results};
+use sift_core::price_check::{Estimate, Failure, More, Prices, Results, ShownPrice};
 use sift_item::Rarity;
 use sift_theme::Rarity as RarityToken;
 use sift_widgets::theme::TextClass;
@@ -41,14 +41,36 @@ pub(in crate::tabs) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass 
 /// The estimate as `≈ 38 Chaos`
 pub(in crate::tabs) fn estimate(estimate: &Estimate) -> String {
     let price = &estimate.price;
-    let currency = price.currency.as_str();
+    approximate(price.amount, price.currency.as_str())
+}
+
+/// An amount of the currency with this name as `≈ 38 Chaos`
+fn approximate(amount: f64, currency: &str) -> String {
     let currency = currency.strip_suffix(" Orb").unwrap_or(currency);
-    format!("≈ {} {currency}", number(price.amount))
+    format!("≈ {} {currency}", number(amount))
+}
+
+/// The price of an earlier check in the words it was shown with
+pub(in crate::tabs) fn shown(price: Option<&ShownPrice>) -> String {
+    price.map_or_else(
+        || "No price".to_owned(),
+        |price| {
+            if price.estimated {
+                approximate(price.amount, &price.currency)
+            } else {
+                amount(price.amount, &price.currency)
+            }
+        },
+    )
 }
 
 /// A listing's price, such as `32 Chaos`
 pub(super) fn price(price: &sift_trade::Price) -> String {
-    format!("{} {}", number(price.amount), currency(&price.currency))
+    amount(price.amount, &price.currency)
+}
+
+fn amount(amount: f64, id: &str) -> String {
+    format!("{} {}", number(amount), currency(id))
 }
 
 /// A trade currency id such as `exalted` as a name: `Exalted`
@@ -79,12 +101,12 @@ pub(super) fn status(card: &Card) -> Option<(String, TextClass)> {
     })
 }
 
-/// The listing count, or that the search is running; a failed check has none
+/// The listing count, or that the search is running
 fn count(prices: &Prices) -> Option<String> {
     match prices {
         Prices::Loading => Some("Searching…".to_owned()),
         Prices::Listed(results) => Some(total(results.total, results.inexact)),
-        Prices::Failed(_) => None,
+        Prices::Failed(_) | Prices::Unsearched => None,
     }
 }
 
@@ -110,6 +132,7 @@ pub(super) fn notice(card: &Card, now: u64) -> Option<(String, TextClass)> {
             "No matches. Try a wider range or uncheck a filter.".to_owned(),
             TextClass::Dim,
         )),
+        Prices::Unsearched => Some(("Search for current prices.".to_owned(), TextClass::Dim)),
         Prices::Listed(_) | Prices::Loading => None,
     }
 }

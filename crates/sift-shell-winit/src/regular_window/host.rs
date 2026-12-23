@@ -4,22 +4,22 @@
 //! the UI for its surfaces, applies only the differences to its windows and
 //! recollects interactive regions, which are logged when they change.
 //! Nothing polls: the host wakes for core snapshots, price checks, loot
-//! filter changes, search strings, shutdown, window events and, while a
+//! filter changes, search strings, past checks, shutdown, window events and, while a
 //! listing age or countdown shows, the moment it next reads differently.
 use iced::{Element, Subscription, Task, clipboard, widget::operation, window};
 use sift_core::{
-    AppSnapshot, Command, CoreHandle, filter_editor::FilterState, price_check::PriceCheckState,
-    regex::RegexState,
+    AppSnapshot, Command, CoreHandle, filter_editor::FilterState, history::HistoryState,
+    price_check::PriceCheckState, regex::RegexState,
 };
 use sift_shell::{Surfaces, open_link};
-use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::price::reveal};
+use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::reveal};
 use tokio::sync::{mpsc::error::TrySendError, watch};
 
 use crate::regular_window::{
     streams::{
-        Deadline, FILTER_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID, REGEX_SUBSCRIPTION_ID,
-        SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource, changes, deadline_stream,
-        shutdown_stream,
+        Deadline, FILTER_SUBSCRIPTION_ID, HISTORY_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID,
+        REGEX_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource,
+        deadline_stream, shutdown_stream, watched,
     },
     windows::Windows,
 };
@@ -30,6 +30,7 @@ pub(super) enum Message {
     PriceCheck(PriceCheckState),
     Filter(FilterState),
     Regex(RegexState),
+    History(HistoryState),
     Ui(sift_ui::Message),
     /// A shown age or countdown is due to change
     Tick,
@@ -63,6 +64,7 @@ impl Host {
         ui.price_check(&core.price_check.borrow_and_update(), now);
         ui.filter(&core.filter.borrow_and_update(), now);
         ui.regex(&core.regex.borrow_and_update());
+        ui.history(&core.history.borrow_and_update(), now);
         Self {
             core,
             shutdown,
@@ -104,6 +106,10 @@ impl Host {
             // The window keeps its size, so its regions stay as they are
             Message::Regex(state) => {
                 self.ui.regex(&state);
+                Task::none()
+            }
+            Message::History(state) => {
+                self.ui.history(&state, self.core.clock.now());
                 Task::none()
             }
             Message::Ui(message) => {
@@ -206,38 +212,12 @@ impl Host {
     }
 
     pub(super) fn subscription(&self) -> Subscription<Message> {
-        let snapshots = Subscription::run_with(
-            WatchSource {
-                id: SNAPSHOT_SUBSCRIPTION_ID,
-                rx: self.core.snapshot.clone(),
-            },
-            changes,
-        )
-        .map(Message::SnapshotChanged);
-        let price_checks = Subscription::run_with(
-            WatchSource {
-                id: PRICE_CHECK_SUBSCRIPTION_ID,
-                rx: self.core.price_check.clone(),
-            },
-            changes,
-        )
-        .map(Message::PriceCheck);
-        let filters = Subscription::run_with(
-            WatchSource {
-                id: FILTER_SUBSCRIPTION_ID,
-                rx: self.core.filter.clone(),
-            },
-            changes,
-        )
-        .map(Message::Filter);
-        let regex = Subscription::run_with(
-            WatchSource {
-                id: REGEX_SUBSCRIPTION_ID,
-                rx: self.core.regex.clone(),
-            },
-            changes,
-        )
-        .map(Message::Regex);
+        let core = &self.core;
+        let snapshots = watched(SNAPSHOT_SUBSCRIPTION_ID, &core.snapshot);
+        let price_checks = watched(PRICE_CHECK_SUBSCRIPTION_ID, &core.price_check);
+        let filters = watched(FILTER_SUBSCRIPTION_ID, &core.filter);
+        let regex = watched(REGEX_SUBSCRIPTION_ID, &core.regex);
+        let history = watched(HISTORY_SUBSCRIPTION_ID, &core.history);
         let shutdown = Subscription::run_with(
             WatchSource {
                 id: SHUTDOWN_SUBSCRIPTION_ID,
@@ -251,10 +231,11 @@ impl Host {
             Subscription::run_with(Deadline { at, clock }, deadline_stream).map(|()| Message::Tick)
         });
         Subscription::batch([
-            snapshots,
-            price_checks,
-            filters,
-            regex,
+            snapshots.map(Message::SnapshotChanged),
+            price_checks.map(Message::PriceCheck),
+            filters.map(Message::Filter),
+            regex.map(Message::Regex),
+            history.map(Message::History),
             shutdown,
             tick,
             window::close_requests().map(Message::CloseRequested),
@@ -286,12 +267,14 @@ mod tests {
     use sift_core::{
         UnixClock, channels,
         filter_editor::{self, FilterAction, FilterRequest},
+        history::{Checks, EntryId, PastCheck},
         price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
         pricing::WallClock,
         regex,
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
+    use sift_ui::tabs::Tab;
 
     use super::*;
 
@@ -312,6 +295,7 @@ mod tests {
             searched: card.query.clone(),
             card,
             estimate: None,
+            reopened: None,
             search: SearchId(1),
             prices,
         }))
@@ -375,6 +359,32 @@ mod tests {
         let (_shutdown_tx, shutdown) = watch::channel(false);
         let (host, _) = Host::boot(core, shutdown, true);
         assert!(host.ui().is_open());
+    }
+
+    #[test]
+    fn past_checks_published_before_boot_show_in_their_tab() {
+        let (mut core, channels) = channels(Game::Poe1);
+        core.clock = UnixClock::new(FixedClock);
+        channels.price_check.send_replace(check(Prices::Loading));
+        let past = PastCheck {
+            id: EntryId(1),
+            name: "Rapture Loop".to_owned(),
+            base: None,
+            price: None,
+            at: 0,
+            utc_offset: 0,
+            unreadable: false,
+        };
+        channels
+            .history
+            .send_modify(|state| state.set_checks(Game::Poe1, Checks::Ready([past].into())));
+        let (_shutdown_tx, shutdown) = watch::channel(false);
+        let (mut host, _) = Host::boot(core, shutdown, true);
+        let open = sift_ui::Message::Open(Tab::History);
+        drop(host.update(Message::Ui(open)));
+        assert_eq!(host.next_tick(), Some(160), "its age counts");
+        drop(host.update(Message::History(HistoryState::default())));
+        assert_eq!(host.next_tick(), None);
     }
 
     #[test]

@@ -15,14 +15,14 @@ use sift_widgets::{
 };
 
 use crate::tabs::{
-    parts::scroll,
+    parts::{control, field, scroll, text_button},
     regex::{
         Event,
         board::{self, Board},
         draft::Draft,
         naming::Naming,
         status,
-        view::{Metrics, control, field, text_button},
+        view::Metrics,
     },
 };
 

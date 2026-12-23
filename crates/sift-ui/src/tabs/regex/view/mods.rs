@@ -2,26 +2,29 @@
 
 use iced::{
     Alignment, Length,
+    advanced::widget::Id,
     alignment::Horizontal,
-    widget::{checkbox, column, container, row, stack},
+    widget::{checkbox, column, container, row},
 };
 use sift_regex::{Engine, Entry, Mode};
 use sift_widgets::{
     Element,
     fonts::FontRole,
-    icons,
     theme::{ButtonClass, CheckboxClass, ContainerClass, SiftTheme, TextClass},
     widget::{Label, SwitchRow, hairline},
 };
 
 use crate::tabs::{
-    parts::scroll,
+    parts::{control, message, scroll, search_field, text_button},
     regex::{
         Choice, Event,
         board::Board,
-        view::{Metrics, control, field, message, per_tool, sides, text_button},
+        view::{Metrics, per_tool, sides},
     },
 };
+
+/// The filter field
+const FILTER: Id = Id::new("regex-filter");
 
 /// The filter, the headings, and the mods that match in the height that is
 /// left
@@ -91,12 +94,13 @@ fn tools<'a>(
     selected: usize,
 ) -> Element<'a, Event> {
     let t = theme.tokens();
-    let inset = t.space.md.0;
-    let left = inset.mul_add(2.0, t.icon.sm.0);
-    let field = field(theme, "Filter mods", &board.draft.filter, left).on_input(Event::Filter);
-    let glass = container(icons::icon(icons::search(), t.icon.sm, TextClass::Dim))
-        .padding([0.0, inset])
-        .center_y(Length::Fill);
+    let field = search_field(
+        theme,
+        FILTER,
+        "Filter mods",
+        &board.draft.filter,
+        Event::Filter,
+    );
     let on = board.draft.only_selected;
     let only = text_button(
         theme,
@@ -106,7 +110,7 @@ fn tools<'a>(
     let clear = text_button(theme, "Clear", ButtonClass::Secondary);
     let any = !board.draft.is_empty();
     row![
-        stack![field, glass],
+        field,
         control(only, Some(Event::ToggleSelected)),
         control(clear, any.then_some(Event::Clear)),
     ]
