@@ -39,7 +39,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | Layer | Crate | Responsibility | Heavy deps allowed |
 | --- | --- | --- | --- |
 | 0 | `sift-game` | `Game`, league and realm ids, typed ids, shared value types, `Clock` | serde, thiserror |
-| 0 | `sift-platform-api` | Platform traits and events, `Capabilities`, geometry, `SurfaceSpec`, input regions | thiserror |
+| 0 | `sift-platform-api` | Platform traits and events, `Capabilities`, geometry and offscreen recovery, `SurfaceSpec`, input regions | thiserror |
 | 1 | `sift-data` | Versioned game data bundles per game and patch, embedded English baselines, validated loading | serde, postcard, zstd |
 | 1 | `sift-item` | Item model and clipboard text parser, canonical serializer | none |
 | 1 | `sift-stats` | Mod line to trade stat matching with disambiguation, roll ranges | none |
@@ -49,7 +49,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 1 | `sift-regex` | Stash and map search regex generation | serde |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
 | 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport; `TradeClient` price checks (search then fetch, each under a `sift-trade` limiter permit, with cancellation) | reqwest, rustls, tokio |
-| 2 | `sift-store` | Settings files and migrations, loot filter files (atomic saves, conflict detection, checkpoints), past price checks, SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
+| 2 | `sift-store` | Typed settings, their file and migrations, loot filter files (atomic saves, conflict detection, checkpoints, the games' filter folders), past price checks, SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
 | 2 | `sift-diag` | Tracing subscriber, rolling logs, ring buffer, crash files, diagnostics bundle | tracing-* |
 | 2 | `sift-ipc` | Local socket protocol: single instance, `sift ctl`, external event stream | interprocess |
 | 3 | `sift-core` | App state, `Command`, `CoreEvent`, services, policies, extension registries | tokio, tokio-util |
@@ -130,21 +130,23 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - Stat matching normalizes numbers to `#` and looks up a precomputed index from repoe-fork data joined with trade stat ids, with a disambiguation step and a runtime `/data/stats` freshness check.
 - The core loop is: hotkey, one copy keystroke, clipboard capture and restore, parse, match, show the item card with the filter verdict, query prices, refine filters.
 - Search strings come from `sift-regex`. `sift-core`'s regex service builds an engine per game and tool, searches off the UI thread, answers only the newest selection and keeps presets in `state.db`; the regex tab owns the selection.
-- Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. Its requests have a queue of their own, from the view to the service, that never drops one or changes their order; the values of one slider drag share a place in it. The price check's verdict always follows the saved version.
+- Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. Its requests have a queue of their own, from the view to the service, that never drops one or changes their order; the values of one slider drag share a place in it. The price check's verdict always follows the saved version. The settings name the open filter; while it has unsaved edits, the next one waits until they are saved or taken back.
 - `sift-core`'s history service records each price check in `state.db` with its item text, league, time and the price Sift showed, and keeps the newest 500 of each game. The price checker hands it events without waiting, so storage never delays a check. A past check opens again from its text with its old price, marked with its age; only a search from there asks the trade site. Item text can hold player notes, so its type prints only its length and log messages leave it out.
 - The economy audit is a `sift-core` service over that open filter and the pricing service. It works only for the game whose audit is on screen, compares off the UI thread when the filter or the prices change, and drops a comparison that a newer version overtakes. Its tier limits come from the filter itself: between two neighbouring tiers, the price gap with the fewest items on its wrong side. An item is suggested only when both its price and its usual price of the week are at least 1.5 times beyond the limit, and only with enough price history and, in PoE2, trade volume. Applying is one undo step of the filter editor in memory, made for one version of the filter and its prices or not at all, so it asks the pricing service again first; Save writes the file.
+- `sift-store` owns the types of the settings together with their file, because migrations produce them and keys that this version does not know stay next to them. The league, loot filter, sellers, currency, hotkeys and size are kept per profile, with one profile in use per game; the window's position is kept per game. `sift-core`'s settings service is the only writer. It merges changes that arrive during a write, calls them saved only after the write, and never writes over a file it cannot read.
+- Services follow the choices in use on a `watch` channel of `Preferences`. A new league, seller choice or currency marks the shown prices as out of date or converts the estimate; only the user starts a search. A league that has ended stays chosen and gets no requests. The settings read the league list again whenever the pricing service gets a new one, so an old list from the cache or a failed request at the start corrects itself.
 
 ## Services and runtime
 
 - One Tokio runtime owned by `sift-app`, shared with iced through a custom executor (pending PoC) ([ADR 0009](adr/0009-runtime-and-persistence.md)).
-- Services are Tokio tasks with cancellation tokens and bounded channels. A full channel drops a click rather than run it late; filter requests are the exception (see Domain model). The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
+- Services are Tokio tasks with cancellation tokens and bounded channels. A full channel drops a click rather than run it late; filter requests and changes to the settings are the exceptions, as losing the last one would lose the user's choice (see Domain model). The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
 - HTTP goes through `sift-net`. Price feeds are described by `sift-pricing`; `sift-core`'s pricing service fetches them on a schedule and caches them in `cache.db`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
 - Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state and `cache.db` holds disposable data. Each file has its own SQLx pool and embedded SQLx migrations on the shared Tokio runtime ([ADR 0014](adr/0014-sqlx-for-sqlite.md)).
 
 ## Observability
 
 - `tracing` everywhere, assembled in `sift-diag`: reloadable filter, rolling file logs, in-memory ring buffer for the diagnostics view, optional Tracy.
-- `sift diagnose` writes a redacted bundle (versions, capabilities, backend choices, recent logs, settings without secrets) used for bug reports and live gate evidence.
+- `sift diagnose` writes a redacted bundle (versions, capabilities, backend choices, recent logs, settings without secrets or the folders of loot filters) used for bug reports and live gate evidence.
 - Panic hook writes crash files; minidumps arrive behind a feature before public builds.
 - Every backend choice and fallback is logged as one structured event and shown in the diagnostics view.
 
