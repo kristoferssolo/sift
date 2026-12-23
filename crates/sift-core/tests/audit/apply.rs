@@ -25,6 +25,11 @@ fn changed<'a>(before: &'a str, after: &'a str) -> Vec<(&'a str, &'a str)> {
     before.zip(after).filter(|(old, new)| old != new).collect()
 }
 
+/// The fixture as the editor has it after its first load
+fn opened(game: Game) -> sift_filter::Document {
+    sift_filter::Document::parse(filter(game), game).with_load(1)
+}
+
 /// Any other edit of the filter
 fn restyle(document: &sift_filter::Document) -> FilterAction {
     let block = document.blocks().next().unwrap().id();
@@ -36,8 +41,7 @@ fn restyle(document: &sift_filter::Document) -> FilterAction {
 impl Bench {
     /// Make another edit, as if in the filter tab
     async fn restyle(&mut self) {
-        let document = sift_filter::Document::parse(filter(self.game), self.game);
-        self.edit(restyle(&document));
+        self.edit(restyle(&opened(self.game)));
         self.view(|view| view.modified && view.can_undo).await;
     }
 }
@@ -126,8 +130,7 @@ fn a_list_from_before_an_edit_or_new_prices_is_not_applied() {
     run(async {
         let (mut bench, old) = Bench::ready(Game::Poe1).await;
         // The edit is on its way to the editor when the user clicks
-        let document = sift_filter::Document::parse(filter(Game::Poe1), Game::Poe1);
-        bench.edit(restyle(&document));
+        bench.edit(restyle(&opened(Game::Poe1)));
         let state = bench.apply(&old, ORBS, &["Vaal Orb"]).await;
         assert_eq!(state.notice, Some(Notice::Outdated));
         let current = bench.audit().await;

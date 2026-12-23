@@ -40,7 +40,7 @@ pub(in crate::tabs) const fn rarity_class(rarity: Option<&Rarity>) -> TextClass 
 
 /// The estimate as `≈ 38 Chaos`
 pub(in crate::tabs) fn estimate(estimate: &Estimate) -> String {
-    let price = &estimate.price;
+    let price = estimate.price();
     approximate(price.amount, price.currency.as_str())
 }
 
@@ -159,12 +159,14 @@ fn failure_text(failure: Failure, now: u64) -> String {
         Failure::Busy => "Trade busy, try again",
         Failure::Unreachable => "Trade site unreachable",
         Failure::Rejected => "Search refused",
+        Failure::LeagueEnded => "This league has ended",
     };
     text.to_owned()
 }
 
 #[cfg(test)]
 mod tests {
+    use sift_core::settings::Currency;
     use sift_pricing::Price;
 
     use super::*;
@@ -198,7 +200,9 @@ mod tests {
     fn estimates_are_marked_as_approximate() {
         let of = |amount, currency: &str| {
             estimate(&Estimate {
-                price: Price::new(amount, currency),
+                base: Price::new(amount, currency),
+                divine: None,
+                currency: Currency::default(),
                 credit: "",
             })
         };

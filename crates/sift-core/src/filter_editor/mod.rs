@@ -10,7 +10,12 @@
 //!
 //! A saved filter reaches the price checker through the [`SavedFilter`] both
 //! share, and the verdict of the shown price check follows at once.
+//!
+//! Which file is open follows the [settings](crate::settings). While the
+//! open one has unsaved edits, another one waits until they are saved or
+//! taken back.
 
+mod desk;
 mod queue;
 mod rule;
 mod saved;
@@ -49,15 +54,16 @@ impl FilterState {
         }
     }
 
-    /// Show `view` for `game`; returns whether that changed anything
-    pub fn set(&mut self, game: Game, view: FilterView) -> bool {
+    /// Show `view` for `game`, or no filter; returns whether that changed
+    /// anything
+    pub fn set(&mut self, game: Game, view: Option<FilterView>) -> bool {
         let slot = match game {
             Game::Poe1 => &mut self.poe1,
             Game::Poe2 => &mut self.poe2,
         };
-        let changed = slot.as_deref() != Some(&view);
+        let changed = slot.as_deref() != view.as_ref();
         if changed {
-            *slot = Some(Arc::new(view));
+            *slot = view.map(Arc::new);
         }
         changed
     }
@@ -70,12 +76,23 @@ pub struct FilterView {
     pub file: String,
     /// Whether edits wait to be saved
     pub modified: bool,
+    pub wanted: Wanted,
     pub can_undo: bool,
     pub can_redo: bool,
     /// When each version that can be restored was replaced, newest first
     pub backups: Vec<SystemTime>,
     pub notice: Option<Notice>,
     pub focus: Focus,
+}
+
+/// Which filter the settings name
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wanted {
+    #[default]
+    Open,
+    /// Another one, which opens once the edits of this one are saved or
+    /// taken back
+    Other,
 }
 
 /// What the editor is about

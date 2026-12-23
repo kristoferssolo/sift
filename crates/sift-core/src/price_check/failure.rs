@@ -18,6 +18,8 @@ pub enum Failure {
     Unreachable,
     /// The trade site refused the search or answered with an error
     Rejected,
+    /// The chosen league is over, so nothing was asked for
+    LeagueEnded,
 }
 
 impl Failure {
@@ -27,7 +29,11 @@ impl Failure {
     pub const fn retry_at(self) -> Option<u64> {
         match self {
             Self::RateLimited { until } => Some(until),
-            Self::Challenged | Self::Busy | Self::Unreachable | Self::Rejected => None,
+            Self::Challenged
+            | Self::Busy
+            | Self::Unreachable
+            | Self::Rejected
+            | Self::LeagueEnded => None,
         }
     }
 

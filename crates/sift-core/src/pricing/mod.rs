@@ -37,6 +37,7 @@ use sift_pricing::{
     LeaguesFeed, NinjaFeed, Price, PriceBook, Rates, Resolved,
 };
 use sift_store::Cache;
+use tokio::sync::watch;
 
 pub use crate::pricing::{
     error::PricingError,
@@ -80,6 +81,16 @@ impl<T: HttpTransport + 'static, W: WallClock> PricingService<T, W> {
     /// fetchable.
     pub async fn leagues(&self, game: Game) -> Result<Fetched<Vec<League>>, PricingError> {
         self.fetcher.get(LeaguesFeed::new(game)).await
+    }
+
+    /// Changes each time a league list arrives from the trade site
+    ///
+    /// [`Self::leagues`] serves an old list while it asks for a new one, and
+    /// a [`Refresher`] renews the list and repeats a failed request, so
+    /// whoever keeps a list reads it again then.
+    #[must_use]
+    pub fn league_lists(&self) -> watch::Receiver<u64> {
+        self.fetcher.league_lists()
     }
 
     /// Allow background refreshes of sources that answered 4xx again, such

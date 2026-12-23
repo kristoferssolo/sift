@@ -25,6 +25,7 @@ use sift_core::{
     },
     pricing::{Age, Fetched, WallClock},
     run,
+    settings::Preferences,
 };
 use sift_game::{Game, LeagueId};
 use sift_net::{
@@ -36,7 +37,7 @@ use sift_trade::{RateLimiter, TradeApi};
 use tempfile::TempDir;
 use tokio::{
     runtime::Builder,
-    sync::{Semaphore, mpsc},
+    sync::{Semaphore, mpsc, watch},
     task::JoinHandle,
     time::timeout,
 };
@@ -177,6 +178,7 @@ struct Bench {
     time: Time,
     dir: TempDir,
     service: JoinHandle<()>,
+    preferences: watch::Sender<Preferences>,
 }
 
 impl Bench {
@@ -208,9 +210,11 @@ impl Bench {
         let client = TradeClient::new(site.clone(), TradeApi::new(Game::Poe1), limiter);
         let checker = PriceChecker::new(channels.price_check.clone(), time.clone())
             .with_history(recorder)
+            .with_preferences(channels.preferences.subscribe())
             .with_books(Books)
             .with_game(GameData::baseline(Game::Poe1).unwrap(), client);
         let checker = Arc::new(checker);
+        let preferences = channels.preferences.clone();
         let (prices, price_requests) = mpsc::channel(4);
         let (requests, inbox) = mpsc::channel(4);
         channels.services.prices = Some(prices.clone());
@@ -231,6 +235,7 @@ impl Bench {
             time,
             dir,
             service,
+            preferences,
         }
     }
 
@@ -277,10 +282,7 @@ impl Bench {
     fn start_check(&self, text: &str) -> JoinHandle<Result<CheckId, CheckError>> {
         let checker = Arc::clone(&self.checker);
         let text = text.to_owned();
-        tokio::spawn(async move {
-            let league = LeagueId("Standard".to_owned());
-            checker.check(Game::Poe1, &text, league).await
-        })
+        tokio::spawn(async move { checker.check(Game::Poe1, &text).await })
     }
 
     fn active(&self) -> Arc<PriceCheck> {

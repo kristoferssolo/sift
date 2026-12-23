@@ -13,13 +13,19 @@ use sift_game::{Game, LeagueId};
 use sift_item::{Item, Rarity, Sockets};
 use sift_net::HttpTransport;
 use sift_pricing::{DIVINE_ORB, Price, PriceBook, PriceLine};
+use sift_store::Currency;
 
 use crate::pricing::{Fetched, PricingService, WallClock};
 
 /// A typical price and who to credit for it
 #[derive(Clone, Debug, PartialEq)]
 pub struct Estimate {
-    pub price: Price,
+    /// In the base currency of the price data, chaos or exalted orbs
+    pub base: Price,
+    /// The same in divine orbs, from one divine on
+    pub divine: Option<Price>,
+    /// Which of them the user prefers
+    pub currency: Currency,
     /// The credit the UI shows with the price
     pub credit: &'static str,
 }
@@ -57,16 +63,27 @@ impl<T: HttpTransport + 'static, W: WallClock> PriceBooks for Arc<PricingService
 
 impl Estimate {
     pub(super) fn of(item: &Item, book: &Fetched<PriceBook>) -> Option<Self> {
-        price(item, &book.value).map(|price| Self {
-            price,
+        price(item, &book.value).map(|(base, divine)| Self {
+            base,
+            divine,
+            currency: Currency::default(),
             credit: book.source.credit().text,
         })
     }
+
+    /// The price to show, in the preferred currency where it has one
+    #[must_use]
+    pub const fn price(&self) -> &Price {
+        match (self.currency, &self.divine) {
+            (Currency::Divine, Some(divine)) => divine,
+            (Currency::Divine | Currency::Base, _) => &self.base,
+        }
+    }
 }
 
-/// The price of `item` in divine orbs from one divine on, else in the
-/// book's base currency
-fn price(item: &Item, book: &PriceBook) -> Option<Price> {
+/// The price of `item` in the book's base currency, and in divine orbs from
+/// one divine on
+fn price(item: &Item, book: &PriceBook) -> Option<(Price, Option<Price>)> {
     let line = line(item, book)?;
     let base = book.base();
     if line.name == base.as_str() {
@@ -78,7 +95,7 @@ fn price(item: &Item, book: &PriceBook) -> Option<Price> {
         .rates()
         .convert(&price, DIVINE_ORB)
         .filter(|divine| divine.amount >= 1.0 && line.name != DIVINE_ORB);
-    Some(divine.unwrap_or(price))
+    Some((price, divine))
 }
 
 /// The one line of `book` that prices `item`
@@ -154,7 +171,10 @@ mod tests {
 
     fn priced(text: &str, book: &PriceBook) -> Option<(f64, String)> {
         let item = sift_item::parse(text, Game::Poe1, Language::English).unwrap();
-        price(&item, book).map(|price| (price.amount, price.currency.as_str().to_owned()))
+        price(&item, book).map(|(base, divine)| {
+            let price = divine.unwrap_or(base);
+            (price.amount, price.currency.as_str().to_owned())
+        })
     }
 
     fn currency(name: &str) -> String {

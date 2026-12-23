@@ -4,8 +4,9 @@ use sift_core::{
     Command,
     history::{Checks, HistoryState, LIMIT, PastCheck, Problem},
     price_check::{Prices, Request, ShownPrice},
+    settings::{GamePreferences, Preferences},
 };
-use sift_game::Game;
+use sift_game::{Game, LeagueId};
 use sift_store::CheckRecord;
 
 use crate::{Bench, Reply, block_on, entries, ring, row, starforge};
@@ -113,6 +114,34 @@ fn an_estimate_leads_and_a_new_search_only_replaces_a_listing() {
         bench.search_again().await;
         bench.settle().await;
         wait(&mut bench, &rows).await;
+    });
+}
+
+#[test]
+fn a_price_of_another_league_gets_a_row_of_its_own() {
+    block_on(async {
+        let mut bench = Bench::start().await;
+        bench.check(&ring("Rapture Loop")).await;
+        wait(&mut bench, &[("Rapture Loop", Some("5 chaos"))]).await;
+        let mut preferences = Preferences::default();
+        let chosen = GamePreferences {
+            league: LeagueId("Keepers".to_owned()),
+            ..GamePreferences::default()
+        };
+        preferences.set_game(Game::Poe1, chosen);
+        bench.preferences.send_replace(preferences);
+        bench.reply(Reply::Listed(9.0));
+        bench.search_again().await;
+        let rows = [
+            ("Rapture Loop", Some("9 chaos")),
+            ("Rapture Loop", Some("5 chaos")),
+        ];
+        let listed = wait(&mut bench, &rows).await;
+        assert_eq!(bench.history().current.unwrap().1, listed[0].id);
+        bench.reply(Reply::Listed(7.0));
+        bench.search_again().await;
+        let rows = [("Rapture Loop", Some("7 chaos")), rows[1]];
+        assert_eq!(wait(&mut bench, &rows).await[0].id, listed[0].id);
     });
 }
 

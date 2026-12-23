@@ -1,16 +1,18 @@
 //! One price check as the tab shows it: the item, the query its controls
 //! edit, and the listings with the open one
 
+mod prices;
+
 use iced::Size;
 use sift_core::{
     Command, GameAction,
     price_check::{
-        CheckId, Estimate, Failure, More, PriceCheck, Prices, Reopened, Request, SearchId,
+        CheckId, Estimate, More, PriceCheck, Prices, Reopened, Request, SearchId, SearchTerms,
     },
 };
 use sift_filter::Visibility;
 use sift_game::{Game, LeagueId};
-use sift_trade::{Listing, ListingId, TradeQuery, search_page};
+use sift_trade::{ListingId, TradeQuery, search_page};
 use sift_widgets::{
     Element,
     theme::{SiftTheme, TextClass},
@@ -21,7 +23,7 @@ use crate::tabs::{
     price::{
         Message,
         bounds::Unusable,
-        chips, clock, listing,
+        chips, listing,
         mods::{ModChange, ModEntry, ModList},
         scroll::Scroll,
         text, view,
@@ -33,7 +35,10 @@ use crate::tabs::{
 pub(super) struct Card {
     pub(super) id: CheckId,
     pub(super) game: Game,
+    /// The league the shown prices are from
     pub(super) league: LeagueId,
+    /// Where Search looks, as the settings say
+    terms: SearchTerms,
     pub(super) name: String,
     pub(super) base: Option<String>,
     /// The name's colour
@@ -64,6 +69,7 @@ impl Card {
             id: check.id,
             game: item.game(),
             league: check.league.clone(),
+            terms: check.terms.clone(),
             name: item.name().to_owned(),
             base: item.base().map(str::to_owned),
             rarity: text::rarity_class(item.rarity()),
@@ -80,17 +86,20 @@ impl Card {
         }
     }
 
-    /// Take new prices and a new verdict, keep edits; returns whether anything changed
+    /// Take new prices, search terms and a new verdict, keep edits; returns
+    /// whether anything changed
     pub(super) fn refresh(&mut self, check: &PriceCheck) -> bool {
         if self.search == check.search
             && self.prices == check.prices
             && self.estimate == check.estimate
             && self.verdict == check.card.verdict
+            && self.terms == check.terms
         {
             return false;
         }
         if self.search != check.search {
             self.search = check.search;
+            self.league.clone_from(&check.league);
             self.searched.clone_from(&check.searched);
             self.open = None;
             self.scroll = Scroll::default();
@@ -98,6 +107,8 @@ impl Card {
         self.prices = check.prices.clone();
         self.estimate.clone_from(&check.estimate);
         self.verdict = check.card.verdict;
+        self.terms.clone_from(&check.terms);
+        self.query.status = check.terms.status;
         true
     }
 
@@ -118,35 +129,6 @@ impl Card {
     /// Why the search the controls show cannot run
     pub(super) fn unusable(&self) -> Option<Unusable> {
         self.mods.unusable(&self.query)
-    }
-
-    /// Whether the prices belong to another search than the controls show
-    pub(super) fn is_stale(&self) -> bool {
-        self.unusable().is_some() || !self.query.same_search(&self.searched)
-    }
-
-    /// What the past check showed, until a current estimate replaces it
-    pub(super) fn earlier(&self) -> Option<&Reopened> {
-        self.reopened.as_ref().filter(|_| self.estimate.is_none())
-    }
-
-    /// The priced listings, cheapest first
-    pub(super) fn listings(&self) -> impl Iterator<Item = &Listing> {
-        let results = match &self.prices {
-            Prices::Listed(results) => results.listings.as_slice(),
-            Prices::Unsearched | Prices::Loading | Prices::Failed(_) => &[],
-        };
-        results.iter().filter(|listing| listing.price.is_some())
-    }
-
-    /// Whether listings are left to fetch; out-of-date ones are not worth a
-    /// request
-    pub(super) fn more(&self) -> More {
-        match &self.prices {
-            _ if self.is_stale() => More::None,
-            Prices::Listed(results) => results.more,
-            Prices::Unsearched | Prices::Loading | Prices::Failed(_) => More::None,
-        }
     }
 
     pub(super) fn update(&mut self, message: Message) -> Option<Action> {
@@ -175,7 +157,7 @@ impl Card {
                     query: self.query.clone(),
                 })))
             }
-            Message::OpenTrade => search_page(&self.league, &self.query)
+            Message::OpenTrade => search_page(&self.terms.league, &self.query)
                 .ok()
                 .map(Action::OpenLink),
             Message::History => Some(Action::Show(Tab::History)),
@@ -204,22 +186,6 @@ impl Card {
         Action::Command(Command::Prices(Request::More(self.search)))
     }
 
-    /// When a shown age or countdown next reads differently
-    pub(super) fn next_tick(&self, now: u64) -> Option<u64> {
-        let listed = self.listings().map(|listing| listing.listed.unix_seconds());
-        let earlier = self.earlier().map(|earlier| earlier.at);
-        let ages = clock::ages_change(listed.chain(earlier), now);
-        let failure = match (&self.prices, self.more()) {
-            (Prices::Failed(failure), _) => Some(*failure),
-            (_, More::Failed(failure)) => Some(failure),
-            _ => None,
-        };
-        let countdown = failure
-            .and_then(Failure::retry_at)
-            .and_then(|until| clock::wait_changes(until, now));
-        ages.into_iter().chain(countdown).min()
-    }
-
     pub(super) fn view(&self, theme: &SiftTheme, now: u64, size: Size) -> Element<'_, Message> {
         view::card(self, theme, now, size)
     }
@@ -229,21 +195,24 @@ impl Card {
 mod tests {
     use std::fmt::Write as _;
 
-    use sift_core::price_check::{GameData, Results};
-    use sift_trade::FetchResult;
+    use sift_core::{
+        price_check::{Failure, GameData, Results},
+        settings::GamePreferences,
+    };
+    use sift_trade::{FetchResult, ListingStatus};
 
     use super::*;
-    use crate::tabs::price::{ChipFilter, Side, line::ModLine};
+    use crate::tabs::price::{ChipFilter, Side, clock, line::ModLine};
 
     const POE1_RING: &str =
-        include_str!("../../../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
+        include_str!("../../../../../sift-item/tests/fixtures/poe1/rare-ring-basic.txt");
     const POE2_RING: &str =
-        include_str!("../../../../sift-item/tests/fixtures/poe2/ee2-rare-with-implicit.txt");
+        include_str!("../../../../../sift-item/tests/fixtures/poe2/ee2-rare-with-implicit.txt");
     const POE1_BOOTS: &str = include_str!(
-        "../../../../sift-item/tests/fixtures/poe1/influenced-fractured-boots-advanced.txt"
+        "../../../../../sift-item/tests/fixtures/poe1/influenced-fractured-boots-advanced.txt"
     );
     const POE1_FLASK: &str =
-        include_str!("../../../../sift-item/tests/fixtures/poe1/magic-life-flask-advanced.txt");
+        include_str!("../../../../../sift-item/tests/fixtures/poe1/magic-life-flask-advanced.txt");
     /// 2026-12-21 16:20 UTC
     const NOW: u64 = 1_797_870_000;
 
@@ -261,6 +230,7 @@ mod tests {
         PriceCheck {
             id: CheckId(7),
             league: LeagueId("Standard".to_owned()),
+            terms: SearchTerms::from(&GamePreferences::default()),
             searched: card.query.clone(),
             card,
             estimate: None,
@@ -479,6 +449,33 @@ Searching… | Standard
         card.refresh(&check);
         assert_eq!(scroll(&mut card, 99.0, true), None, "failures wait");
         assert_eq!(card.update(Message::More), more, "for a click");
+    }
+
+    #[test]
+    fn new_settings_put_the_listings_out_of_date_and_apply_to_the_next_search() {
+        let mut check = check(Game::Poe1, listed("chaos", &[(5.0, 83, 4)]));
+        let mut card = Card::new(&check);
+        let current = check.terms.clone();
+
+        check.terms.league = LeagueId("Hardcore".to_owned());
+        assert!(card.refresh(&check));
+        assert!(outline(&card).contains("18 listings · Out of date | Standard"));
+        let Some(Action::OpenLink(page)) = card.update(Message::OpenTrade) else {
+            panic!("the trade site opens");
+        };
+        assert!(page.contains("/Hardcore"), "{page}");
+
+        check.terms = SearchTerms {
+            status: ListingStatus::Any,
+            ..current.clone()
+        };
+        assert!(card.refresh(&check));
+        assert!(card.is_stale());
+        assert_eq!(card.query.status, ListingStatus::Any);
+
+        check.terms = current;
+        assert!(card.refresh(&check));
+        assert!(!card.is_stale(), "back to what was searched");
     }
 
     #[test]

@@ -21,6 +21,7 @@ use sift_core::{
     channels,
     filter_editor::{self, FilterAction, FilterEditor, FilterRequest, FilterView, SavedFilter},
     pricing::{Age, Fetched, WallClock},
+    settings::GamePreferences,
 };
 use sift_filter::BaseTypes;
 use sift_game::{Game, LeagueId};
@@ -180,8 +181,16 @@ impl Bench {
         let (requests, received) = mpsc::channel(4);
         channels.services.filter = Some(edits.clone());
         channels.services.audit = Some(requests);
+        let chosen = GamePreferences {
+            filter: Some(path),
+            ..GamePreferences::default()
+        };
+        channels
+            .preferences
+            .send_modify(|preferences| preferences.set_game(game, chosen));
         let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
-            .with_filter(saved.clone(), path, dir.path().join("data"));
+            .with_filter(saved.clone(), dir.path().join("data"))
+            .with_preferences(channels.preferences.subscribe());
         let audit = AuditService::new(
             Prices(Arc::clone(&prices)),
             clock,

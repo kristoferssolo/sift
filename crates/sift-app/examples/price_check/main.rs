@@ -57,6 +57,7 @@ use sift_core::{
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
     regex::{self, RegexService},
+    settings::GamePreferences,
 };
 use sift_game::{Game, LeagueId};
 use sift_net::{
@@ -252,8 +253,17 @@ fn open_filter(
     let path = folder.join(name);
     fs::write(&path, text)?;
     eprintln!("filter: {}", path.display());
+    let chosen = GamePreferences {
+        filter: Some(path),
+        ..GamePreferences::default()
+    };
+    channels
+        .preferences
+        .send_modify(|preferences| preferences.set_game(scenario.game(), chosen));
     let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone());
-    Ok(editor.with_filter(filter.clone(), path, folder.join("data")))
+    Ok(editor
+        .with_filter(filter.clone(), folder.join("data"))
+        .with_preferences(channels.preferences.subscribe()))
 }
 
 fn main() -> Result<()> {
@@ -289,6 +299,7 @@ fn main() -> Result<()> {
     let (recorder, events) = recorder();
     let mut checker = PriceChecker::new(channels.price_check.clone(), clock)
         .with_history(recorder)
+        .with_preferences(channels.preferences.subscribe())
         .with_books(DemoBooks);
     for game in [Game::Poe1, Game::Poe2] {
         let data = GameData::baseline(game)?;
@@ -330,8 +341,7 @@ fn main() -> Result<()> {
         while let Some(item) = copied.recv().await {
             let checker = Arc::clone(&checks);
             tokio::spawn(async move {
-                let league = LeagueId("Standard".to_owned());
-                if let Err(error) = checker.check(game, item, league).await {
+                if let Err(error) = checker.check(game, item).await {
                     eprintln!("price check failed: {error}");
                 }
             });

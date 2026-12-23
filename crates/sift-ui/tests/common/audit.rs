@@ -7,7 +7,7 @@ use sift_core::{
         Audit, AuditState, Category, Change, Direction, GameAudit, Hides, Request, Status,
         TierLimit,
     },
-    filter_editor::{FilterState, FilterView, Focus},
+    filter_editor::{FilterState, FilterView, Focus, Wanted},
 };
 use sift_filter::Document;
 use sift_game::Game;
@@ -118,6 +118,7 @@ impl Tester {
         let view = FilterView {
             file: FILE.to_owned(),
             modified,
+            wanted: Wanted::Open,
             can_undo: modified,
             can_redo: false,
             backups: Vec::new(),
@@ -125,7 +126,7 @@ impl Tester {
             focus: Focus::NoItem,
         };
         let mut state = FilterState::default();
-        state.set(self.game, view);
+        state.set(self.game, Some(view));
         self.ui.filter(&state, NOW);
     }
 

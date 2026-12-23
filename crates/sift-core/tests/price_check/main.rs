@@ -3,6 +3,7 @@
 
 mod limits;
 mod paging;
+mod settings;
 
 use std::{
     cmp::Ordering,
@@ -116,11 +117,7 @@ fn the_card_shows_before_its_listings() {
     block_on(async move {
         let task = tokio::spawn({
             let checker = Arc::clone(&checker);
-            async move {
-                checker
-                    .check(Game::Poe2, &item(Game::Poe2), standard())
-                    .await
-            }
+            async move { checker.check(Game::Poe2, &item(Game::Poe2)).await }
         });
         updates.changed().await.unwrap();
         let PriceCheckState::Active(check) = updates.borrow_and_update().clone() else {
@@ -158,7 +155,7 @@ fn a_search_without_matches_lists_nothing() {
         data(Game::Poe1),
         client(cassette("poe1-no-matches.json"), Game::Poe1),
     );
-    block_on(checker.check(Game::Poe1, &item(Game::Poe1), standard())).unwrap();
+    block_on(checker.check(Game::Poe1, &item(Game::Poe1))).unwrap();
     let PriceCheckState::Active(check) = handle.price_check.borrow().clone() else {
         panic!("expected a card");
     };
@@ -176,7 +173,7 @@ fn a_throttled_fetch_reports_the_wait() {
         data(Game::Poe2),
         client(cassette("poe2-throttled.json"), Game::Poe2),
     );
-    block_on(checker.check(Game::Poe2, &item(Game::Poe2), standard())).unwrap();
+    block_on(checker.check(Game::Poe2, &item(Game::Poe2))).unwrap();
     let PriceCheckState::Active(check) = handle.price_check.borrow().clone() else {
         panic!("expected a card");
     };
@@ -193,9 +190,9 @@ fn an_unknown_game_or_text_publishes_nothing() {
         data(Game::Poe1),
         client(FixtureTransport::default(), Game::Poe1),
     );
-    let other = block_on(checker.check(Game::Poe2, &item(Game::Poe2), standard()));
+    let other = block_on(checker.check(Game::Poe2, &item(Game::Poe2)));
     assert!(matches!(other, Err(CheckError::Unsupported(Game::Poe2))));
-    let garbage = block_on(checker.check(Game::Poe1, "not an item", standard()));
+    let garbage = block_on(checker.check(Game::Poe1, "not an item"));
     assert!(matches!(garbage, Err(CheckError::Prepare(_))));
     assert_eq!(*handle.price_check.borrow(), PriceCheckState::Idle);
 }
@@ -221,7 +218,7 @@ fn a_check_of_the_other_game_cancels_the_older_requests() {
     block_on(async move {
         let start = |game| {
             let checker = Arc::clone(&checker);
-            tokio::spawn(async move { checker.check(game, &item(game), standard()).await })
+            tokio::spawn(async move { checker.check(game, &item(game)).await })
         };
         let older = start(Game::Poe1);
         tokio::task::yield_now().await;
@@ -343,7 +340,7 @@ impl Served {
             async move { checker.serve(receiver).await }
         });
         let text = read(&format!("../sift-item/tests/fixtures/poe1/{item}"));
-        checker.check(Game::Poe1, &text, standard()).await.unwrap();
+        checker.check(Game::Poe1, &text).await.unwrap();
         Self {
             checker,
             requests,
@@ -426,7 +423,7 @@ fn requests_out_of_date_send_nothing() {
         let served = Served::armour().await;
         let old = active(&served.state);
         let text = read("../sift-item/tests/fixtures/poe1/rare-body-armour-advanced.txt");
-        let checked = served.checker.check(Game::Poe1, &text, standard()).await;
+        let checked = served.checker.check(Game::Poe1, &text).await;
         let newest = active(&served.state);
         assert_eq!(checked.unwrap(), newest.id);
         for request in [
@@ -456,8 +453,8 @@ fn only_items_the_book_prices_get_an_estimate() {
 
         let served = Served::new("poe1-unique.json", "unique-two-hand-sword-basic.txt").await;
         let estimate = active(&served.state).estimate.clone().unwrap();
-        assert_eq!(estimate.price.amount.total_cmp(&705.0), Ordering::Equal);
-        assert_eq!(estimate.price.currency.as_str(), "Chaos Orb");
+        assert_eq!(estimate.price().amount.total_cmp(&705.0), Ordering::Equal);
+        assert_eq!(estimate.price().currency.as_str(), "Chaos Orb");
         assert_eq!(estimate.credit, "Prices by poe.ninja");
     });
 }

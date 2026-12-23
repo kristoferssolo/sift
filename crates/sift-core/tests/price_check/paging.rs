@@ -16,7 +16,7 @@ use sift_net::{
 use sift_trade::{RateLimiter, TradeApi};
 use tokio::sync::mpsc;
 
-use crate::{Fixed, active, block_on, data, item, standard};
+use crate::{Fixed, active, block_on, data, item};
 
 const SOLD: &str = r#"["a0","a1","a2","a3","a4","a5","a6"]"#;
 
@@ -54,7 +54,7 @@ fn a_short_first_page_skips_no_listing() {
     let checker = PriceChecker::new(core.price_check, Fixed).with_game(data(Game::Poe1), client);
     block_on(async {
         let text = item(Game::Poe1);
-        checker.check(Game::Poe1, &text, standard()).await.unwrap();
+        checker.check(Game::Poe1, &text).await.unwrap();
         let (requests, receiver) = mpsc::channel(1);
         let search = active(&handle.price_check).search;
         requests.send(Request::More(search)).await.unwrap();

@@ -9,7 +9,8 @@
 //! - Each check of a copied item is one row. Its price is the one the card
 //!   leads with, and its time is when that price arrived. Without a price the
 //!   row says so.
-//! - A new search replaces the price once it finds one.
+//! - A new search replaces the price once it finds one. In another league
+//!   than before it gets a row of its own.
 //! - An item checked again replaces its older rows once it has a price.
 //! - Opening an item records nothing until a search from there finds a
 //!   price.
@@ -136,6 +137,8 @@ pub(crate) enum Event {
     },
     Priced {
         check: CheckId,
+        /// The league the price is from, which a new search can change
+        league: LeagueId,
         price: ShownPrice,
         at: u64,
     },

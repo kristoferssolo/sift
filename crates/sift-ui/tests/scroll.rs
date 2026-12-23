@@ -70,8 +70,8 @@ fn new_listings_start_at_their_top_and_more_of_them_do_not_move() {
 fn the_other_game_starts_at_the_top_of_the_filter_tab() {
     let (mut poe1, poe2) = (Desk::new(Game::Poe1), Desk::new(Game::Poe2));
     let mut filters = FilterState::default();
-    filters.set(Game::Poe1, poe1.view.clone());
-    filters.set(Game::Poe2, poe2.view);
+    filters.set(Game::Poe1, Some(poe1.view.clone()));
+    filters.set(Game::Poe2, Some(poe2.view));
     let other = check(2, Game::Poe2, Prices::Loading);
     poe1.ui.price_check(&active(other), NOW);
     poe1.ui.filter(&filters, NOW);

@@ -43,6 +43,7 @@ pub(super) fn parse(text: String, game: Game) -> Document {
     Document {
         game,
         text,
+        load: 0,
         shape: 0,
         bom,
         lines,

@@ -241,8 +241,10 @@ impl Editor {
     /// Switch to another version and return the way back
     fn go_to(&mut self, version: &Version) -> Version {
         let text = version.step.apply(self.document.text());
-        let shape = self.document.shape();
-        let document = Document::parse(text, self.document.game()).with_shape(version.shape);
+        let (load, shape) = (self.document.load(), self.document.shape());
+        let document = Document::parse(text, self.document.game())
+            .with_load(load)
+            .with_shape(version.shape);
         self.document = Arc::new(document);
         Version {
             step: version.step.inverse(),
