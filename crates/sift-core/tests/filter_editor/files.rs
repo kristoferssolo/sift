@@ -366,6 +366,48 @@ fn a_refused_edit_says_why_until_the_next_request() {
 }
 
 #[test]
+fn a_loaded_file_tells_its_kind_or_leaves_it_as_it_was() {
+    run(async {
+        let ruthless = [Visibility::Show, Visibility::Minimal];
+        let normal = [Visibility::Show, Visibility::Hide];
+        let mut bench = Bench::start(Some("Minimal\n"));
+        bench.check(&armour_text(GAME));
+        let first = bench.until(has_rule).await;
+        assert_eq!(rule(&first.focus).choices, ruthless);
+        let block = rule(&first.focus).id;
+        let to = Visibility::Show;
+        let edit = Edit::Visibility { block, to };
+        bench.send(FilterAction::Edit { edit, drag: None });
+        bench.send(FilterAction::Save);
+        let saved = bench.until(|view| !view.backups.is_empty()).await;
+        assert_eq!(bench.on_disk(), "Show\n");
+        assert_eq!(rule(&saved.focus).choices, ruthless);
+
+        // Nothing in the file says what it is, so it is what it was
+        fs::write(bench.path(), "Show\n\tSetFontSize 20\n").unwrap();
+        bench.send(FilterAction::Reload);
+        let sized = |size| {
+            move |view: &FilterView| {
+                has_rule(view) && rule(&view.focus).style.font_size == FontSize::new(size).ok()
+            }
+        };
+        let same = bench.until(sized(20)).await;
+        assert_eq!(rule(&same.focus).choices, ruthless);
+
+        // Another filter took its place
+        fs::write(bench.path(), "Hide\n\tSetFontSize 21\n").unwrap();
+        bench.send(FilterAction::Reload);
+        let other = bench.until(sized(21)).await;
+        assert_eq!(rule(&other.focus).choices, normal);
+
+        bench.send(FilterAction::Restore(saved.backups[0]));
+        let restored = bench.until(|view| view.backups.len() == 2).await;
+        assert_eq!(bench.on_disk(), "Minimal\n");
+        assert_eq!(rule(&restored.focus).choices, ruthless);
+    });
+}
+
+#[test]
 fn a_flood_of_drag_values_ends_on_the_last_one() {
     run(async {
         let (mut bench, block) = Bench::with_armour().await;

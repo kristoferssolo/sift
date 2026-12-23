@@ -201,6 +201,9 @@ impl Desk {
         })?;
         let document = self.parse(file.bytes().to_vec())?;
         let mut session = FilterSession::new(self.filter.clone(), Arc::new(document));
+        if let Ok(former) = &self.opened {
+            session = session.following(&former.session);
+        }
         if let Some(item) = &self.item {
             session.check(item.clone());
         }
