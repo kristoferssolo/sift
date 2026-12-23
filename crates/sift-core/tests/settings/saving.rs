@@ -95,7 +95,7 @@ async fn check_untouched(bench: &mut Bench, text: &str, why: Unusable) {
         .until(|state| !state.game(GAME).taken.is_empty())
         .await;
     assert_eq!(state.save, SaveState::Unchanged);
-    assert_eq!(state.game(GAME).profiles, Vec::<String>::new());
+    assert_eq!(state.game(GAME).profiles, []);
     assert_eq!(bench.on_disk(), text);
 }
 

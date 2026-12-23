@@ -110,7 +110,38 @@ fn opening_the_tab_looks_for_filters_again() {
         bench.send(Request::Refresh(GAME));
         let none = Filters::Listed(Vec::new().into());
         let game = bench.until_game(|game| game.filters == none).await;
-        assert_eq!(game.chosen.filter, Some(path), "it stays chosen");
+        assert_eq!(game.chosen.filter, Some(path.clone()), "it stays chosen");
+        assert!(game.filter_missing);
+        fs::write(&path, "Show\n").unwrap();
+        bench.send(Request::Refresh(GAME));
+        bench.until_game(|game| !game.filter_missing).await;
+    });
+}
+
+#[test]
+fn a_missing_filter_can_be_anywhere_and_is_forgotten_with_the_choice() {
+    block_on(async {
+        let mut bench = Bench::with_profile().await;
+        let elsewhere = bench.dir.path().join("Elsewhere.filter");
+        fs::write(&elsewhere, "Show\n").unwrap();
+        bench.change(Change::Filter(elsewhere.clone()));
+        bench.send(Request::Refresh(GAME));
+        let game = bench
+            .until_game(|game| game.filters == Filters::NoFolder)
+            .await;
+        assert!(!game.filter_missing, "it is only not in the folder");
+        fs::remove_file(&elsewhere).unwrap();
+        bench.send(Request::Refresh(GAME));
+        bench.until_game(|game| game.filter_missing).await;
+
+        let other = bench.dir.path().join("Other.filter");
+        for path in [other, elsewhere] {
+            bench.change(Change::Filter(path.clone()));
+            let game = bench
+                .until_game(|game| game.chosen.filter == Some(path.clone()))
+                .await;
+            assert!(!game.filter_missing, "nobody looked yet");
+        }
     });
 }
 
@@ -127,9 +158,10 @@ fn profiles_keep_their_own_choices_and_the_other_game_has_its_own() {
             .until_game(|game| game.active.as_deref() == Some("Mapping"))
             .await;
         assert_eq!(game.chosen.size, 125.into());
-        assert_eq!(game.profiles, ["Mapping", "Leveling"]);
+        let names: Vec<_> = game.profiles.iter().map(|it| it.name.as_str()).collect();
+        assert_eq!(names, ["Mapping", "Leveling"]);
         let other = bench.core.settings.borrow().game(Game::Poe2).clone();
-        assert_eq!(other.profiles, Vec::<String>::new());
+        assert_eq!(other.profiles, []);
         assert_eq!(other.chosen.size, 100.into());
     });
 }

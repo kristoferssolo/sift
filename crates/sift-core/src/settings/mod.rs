@@ -144,16 +144,25 @@ pub enum SaveState {
 /// One game's settings as the tab shows them
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameState {
-    /// Names of the profiles
-    pub profiles: Vec<String>,
+    pub profiles: Vec<ProfileEntry>,
     /// Name of the profile in use; `None` without profiles
     pub active: Option<String>,
     /// Its choices, or the defaults
     pub chosen: GamePreferences,
     pub leagues: Leagues,
     pub filters: Filters,
+    /// The chosen filter was not on the disk when Sift last looked
+    pub filter_missing: bool,
     /// Actions whose hotkey another program owns
     pub taken: Vec<HotkeyAction>,
+}
+
+/// One profile to choose
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileEntry {
+    pub name: String,
+    /// The loot filter that opens with it
+    pub filter: Option<PathBuf>,
 }
 
 /// The leagues to choose from

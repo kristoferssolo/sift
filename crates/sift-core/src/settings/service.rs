@@ -14,7 +14,7 @@ use crate::{
     PerGame,
     settings::{
         Change, FileState, Filters, GamePreferences, GameState, HotkeyAction, Inbox, LeagueLists,
-        Leagues, Preferences, Request, SaveState, SettingsState, Unusable,
+        Leagues, Preferences, ProfileEntry, Request, SaveState, SettingsState, Unusable,
     },
 };
 
@@ -43,6 +43,8 @@ pub struct SettingsService<L> {
 struct Known {
     leagues: Leagues,
     filters: Filters,
+    /// The chosen filter, if it was not on the disk
+    missing: Option<PathBuf>,
     taken: Vec<HotkeyAction>,
     /// The league that the pricing service knows
     selected: Option<LeagueChoice>,
@@ -56,7 +58,15 @@ struct Known {
 enum Done {
     Saved(Result<(), Error>),
     Leagues(Game, Option<Arc<Vec<League>>>),
-    Filters(Game, Option<Vec<PathBuf>>),
+    Filters(Game, Found),
+}
+
+/// What a look at the disk found
+#[derive(Default)]
+struct Found {
+    /// `None` without a folder
+    filters: Option<Vec<PathBuf>>,
+    missing: Option<PathBuf>,
 }
 
 const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
@@ -236,11 +246,15 @@ impl<L: LeagueLists> SettingsService<L> {
             .into_iter()
             .filter(|action| chord(settings, *action) != chord(&before, *action))
             .collect();
+        let known = self.known.get_mut(game);
         // The platform layer tries those again and reports what it finds
-        self.known
-            .get_mut(game)
-            .taken
-            .retain(|action| !moved.contains(action));
+        known.taken.retain(|action| !moved.contains(action));
+        let filter = |settings: &GameSettings| settings.active().and_then(|it| it.filter.clone());
+        if filter(settings) != filter(&before) {
+            // The filter editor looks for the new one, and for this one
+            // when it is chosen again
+            known.missing = None;
+        }
     }
 
     /// Start writing the newest settings, unless a write still runs; its end
@@ -273,9 +287,15 @@ impl<L: LeagueLists> SettingsService<L> {
     fn search(&mut self, game: Game) {
         if !mem::replace(&mut self.known.get_mut(game).searching, true) {
             let folders = Arc::clone(&self.folders);
+            let active = self.settings.game(game).active();
+            let chosen = active.and_then(|profile| profile.filter.clone());
             self.tasks.spawn(async move {
-                let found = spawn_blocking(move || list_filters(&folders(game))).await;
-                Done::Filters(game, found.unwrap_or_default())
+                let look = move || Found {
+                    filters: list_filters(&folders(game)),
+                    // One that cannot be looked at may still be there
+                    missing: chosen.filter(|path| matches!(path.try_exists(), Ok(false))),
+                };
+                Done::Filters(game, spawn_blocking(look).await.unwrap_or_default())
             });
         }
     }
@@ -316,11 +336,12 @@ impl<L: LeagueLists> SettingsService<L> {
                     self.fetch(game);
                 }
             }
-            Done::Filters(game, filters) => {
+            Done::Filters(game, Found { filters, missing }) => {
                 let known = self.known.get_mut(game);
                 known.searching = false;
                 known.filters =
                     filters.map_or(Filters::NoFolder, |filters| Filters::Listed(filters.into()));
+                known.missing = missing;
             }
         }
     }
@@ -345,13 +366,18 @@ impl<L: LeagueLists> SettingsService<L> {
     fn shown(&self, game: Game) -> GameState {
         let settings = self.settings.game(game);
         let known = self.known.get(game);
-        let profiles = settings.profiles().iter().map(Profile::name);
+        let profiles = settings.profiles().iter().map(|profile| ProfileEntry {
+            name: profile.name().to_owned(),
+            filter: profile.filter.clone(),
+        });
+        let chosen = GamePreferences::of(settings, &known.leagues);
         GameState {
-            profiles: profiles.map(str::to_owned).collect(),
+            profiles: profiles.collect(),
             active: settings.active().map(|profile| profile.name().to_owned()),
-            chosen: GamePreferences::of(settings, &known.leagues),
             leagues: known.leagues.clone(),
             filters: known.filters.clone(),
+            filter_missing: chosen.filter.is_some() && chosen.filter == known.missing,
+            chosen,
             taken: known.taken.clone(),
         }
     }

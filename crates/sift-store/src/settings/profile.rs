@@ -135,6 +135,29 @@ pub enum NameRefused {
     Taken,
 }
 
+impl NameRefused {
+    /// The name a new profile gets when the user types `name` while others
+    /// have the names `taken`
+    ///
+    /// # Errors
+    ///
+    /// Returns why it cannot have it.
+    pub fn check<'n, 't>(
+        name: &'n str,
+        mut taken: impl Iterator<Item = &'t str>,
+    ) -> Result<&'n str, Self> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > PROFILE_NAME_LIMIT {
+            return Err(Self::Unusable);
+        }
+        let lower = name.to_lowercase();
+        if taken.any(|other| other.to_lowercase() == lower) {
+            return Err(Self::Taken);
+        }
+        Ok(name)
+    }
+}
+
 impl Profile {
     #[must_use]
     pub fn name(&self) -> &str {
@@ -188,15 +211,7 @@ impl GameSettings {
     /// Returns [`NameRefused`] and changes nothing for an empty, long or
     /// taken name.
     pub fn create(&mut self, name: &str) -> Result<(), NameRefused> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > PROFILE_NAME_LIMIT {
-            return Err(NameRefused::Unusable);
-        }
-        let lower = name.to_lowercase();
-        let same = |profile: &Profile| profile.name.to_lowercase() == lower;
-        if self.profiles.iter().any(same) {
-            return Err(NameRefused::Taken);
-        }
+        let name = NameRefused::check(name, self.profiles.iter().map(Profile::name))?;
         let choices = self.active().cloned().unwrap_or_default();
         self.profiles.push(Profile {
             name: name.to_owned(),
