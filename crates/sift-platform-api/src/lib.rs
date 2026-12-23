@@ -6,12 +6,14 @@
 //! policy. Windows and outputs are opaque ids: no native handle appears in
 //! this crate, and it depends on no OS crate, toolkit or runtime.
 mod capabilities;
+mod chord;
 mod clipboard;
 mod error;
 mod event;
 mod focus;
 mod geometry;
 mod input;
+mod recovery;
 mod surface;
 mod window;
 
@@ -19,6 +21,7 @@ pub use crate::{
     capabilities::{
         Backend, Capabilities, ClickThrough, ClipboardAccess, HotkeyMode, Presentation, Tracking,
     },
+    chord::UnknownChord,
     clipboard::{Clipboard, ClipboardOwner, ClipboardSequence, ClipboardText},
     error::{Feature, PlatformError},
     event::{EventSink, PlatformEvent, SharedSink, SinkError},
@@ -28,6 +31,7 @@ pub use crate::{
         Chord, HotkeyBinding, HotkeyId, HotkeyPress, HotkeyService, Injection, InputInjector, Key,
         KeyPress, Modifiers,
     },
+    recovery::keep_visible,
     surface::{
         InputMode, KeyboardMode, SurfaceId, SurfacePlacement, SurfaceRect, SurfaceRole, SurfaceSpec,
     },

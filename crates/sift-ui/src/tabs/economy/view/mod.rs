@@ -21,7 +21,11 @@ use sift_widgets::{
 
 use crate::tabs::{
     Context,
-    economy::{Board, Event, view::changes::changes, wording},
+    economy::{
+        Board, Event,
+        view::changes::changes,
+        wording::{self, Units},
+    },
     filter,
     parts::{Choice, action, control, message, neighbours, picker, scroll, text_button},
     price::clock,
@@ -91,6 +95,10 @@ struct Show<'a> {
 }
 
 impl Show<'_> {
+    fn units(&self) -> Units {
+        Units::new(self.theme.game(), &self.board.audit)
+    }
+
     fn text(&self, class: TextClass, text: impl Into<String>) -> Label {
         let size = self.theme.tokens().typography.label_size.0;
         Label::new(self.theme, FontRole::Body, size, text).class(class)
@@ -150,6 +158,10 @@ pub(super) fn tab<'a>(
                     None => "Couldn’t load prices. Your filter is unchanged.",
                 };
                 column![band, say(text, retry), edits].into()
+            }
+            (Status::LeagueEnded, Some(file)) => {
+                let text = "This league has ended. Choose another one in Settings.";
+                column![band, say(text, None), bottom(show, file, false)].into()
             }
             (Status::Stale(at), Some(file)) => {
                 let text = format!(
@@ -221,7 +233,7 @@ fn legend<'a>(show: Show<'_>, category: Option<&Category>) -> Option<Element<'a,
     if tiers.is_empty() {
         return None;
     }
-    let limits = wording::limits(tiers, show.theme.game());
+    let limits = wording::limits(tiers, show.units());
     let limits = limits
         .into_iter()
         .map(|limit| show.caption(TextClass::Dim, limit).into());

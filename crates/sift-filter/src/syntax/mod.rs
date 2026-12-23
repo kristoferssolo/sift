@@ -163,6 +163,8 @@ enum StatementData {
 pub struct Document {
     game: Game,
     text: String,
+    /// Tells block ids apart across files; see [`Document::with_load`]
+    load: u32,
     /// Tells block ids apart across versions with other blocks; see
     /// [`Document::with_shape`]
     shape: u32,
@@ -202,6 +204,17 @@ impl Document {
         }
     }
 
+    /// Number the document among those a program loads one after another
+    ///
+    /// Block ids work only in documents with the same number, so an edit
+    /// meant for one filter never changes the next. A parsed document has
+    /// number 0.
+    #[must_use]
+    pub const fn with_load(mut self, load: u32) -> Self {
+        self.load = load;
+        self
+    }
+
     /// Mark which set of blocks this version of an edited document has
     ///
     /// Block ids work only between versions with the same shape. A parsed
@@ -209,6 +222,10 @@ impl Document {
     pub(crate) const fn with_shape(mut self, shape: u32) -> Self {
         self.shape = shape;
         self
+    }
+
+    pub(crate) const fn load(&self) -> u32 {
+        self.load
     }
 
     pub(crate) const fn shape(&self) -> u32 {

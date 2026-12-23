@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use sift_game::Game;
+use sift_game::{Game, LeagueId};
 use sift_store::{Error, History, State};
 use tokio::sync::{mpsc, watch};
 
@@ -106,7 +106,12 @@ impl HistoryService {
     async fn take(&mut self, event: Event) {
         match event {
             Event::Checked { check, item, entry } => self.checked(check, item, entry).await,
-            Event::Priced { check, price, at } => self.priced(check, &price, at).await,
+            Event::Priced {
+                check,
+                league,
+                price,
+                at,
+            } => self.priced(check, league, &price, at).await,
             Event::Unreadable(entry) => {
                 tracing::warn!("this version cannot read the item of a past price check");
                 self.unreadable.insert(entry);
@@ -130,10 +135,15 @@ impl HistoryService {
         self.refresh(&[game]).await;
     }
 
-    async fn priced(&mut self, check: CheckId, price: &ShownPrice, at: u64) {
-        let Some(newest) = self.newest.take_if(|newest| newest.check == check) else {
+    async fn priced(&mut self, check: CheckId, league: LeagueId, price: &ShownPrice, at: u64) {
+        let Some(mut newest) = self.newest.take_if(|newest| newest.check == check) else {
             return;
         };
+        if newest.item.league != league {
+            // The older price stays true for its own league
+            newest.item.league = league;
+            newest.row = Row::Missing;
+        }
         let row = match newest.row {
             Row::Own(entry) => self.set_price(entry, &newest.item, price, at).await,
             Row::Missing | Row::Reopened(_) => {

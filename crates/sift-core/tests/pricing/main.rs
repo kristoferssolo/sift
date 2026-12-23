@@ -4,6 +4,7 @@
 
 mod cache;
 mod refresh;
+mod settings;
 mod sources;
 
 use std::{

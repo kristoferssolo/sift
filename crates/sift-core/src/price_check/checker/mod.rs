@@ -1,28 +1,39 @@
 //! The checker: runs searches and fetches and publishes what they find
 
+mod estimate;
+mod paging;
+
 use std::{
     future::{Future, pending},
-    ops::Range,
     pin::Pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use sift_game::{Clock as _, Game, LeagueId};
-use sift_item::Item;
 use sift_net::{HttpTransport, TokioClock, TradeClient, TradeError};
-use sift_trade::{FETCH_LIMIT, FetchResult, SearchResult, TradeQuery};
+use sift_trade::TradeQuery;
 use tokio::sync::{mpsc, watch};
 
 use crate::{
     history::{EntryId, Event, Recorder},
     price_check::{
-        CheckError, CheckId, Estimate, Failure, GameData, ItemCard, More, PriceBooks, PriceCheck,
-        PriceCheckState, Prices, Reopen, Reopened, Request, Results, SearchId, ShownPrice,
+        CheckError, CheckId, Failure, GameData, ItemCard, PriceBooks, PriceCheck, PriceCheckState,
+        Prices, Reopen, Reopened, Request, Results, SearchId, SearchTerms, ShownPrice,
+        checker::{estimate::Unpriced, paging::Page},
     },
     pricing::{SystemWallClock, WallClock},
+    settings::{GamePreferences, Preferences},
 };
 
 type Running<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
+
+/// What a request started
+struct Started<'a> {
+    /// Finds listings, instead of the requests before it
+    listings: Running<'a>,
+    /// The estimate that the check still needs
+    unpriced: Option<Unpriced>,
+}
 
 /// One game's data and trade client
 struct Engine<T> {
@@ -30,32 +41,11 @@ struct Engine<T> {
     client: TradeClient<T>,
 }
 
-/// The newest search and how far its listings are fetched
-struct Page {
-    search: SearchId,
-    game: Game,
-    found: SearchResult,
-    /// Index of the first listing not fetched yet
-    next: usize,
-}
-
-impl Page {
-    /// The listings the next fetch asks for; empty after the last page
-    fn range(&self) -> Range<usize> {
-        let end = self
-            .next
-            .saturating_add(FETCH_LIMIT)
-            .min(self.found.ids.len());
-        self.next..end
-    }
-
-    fn more(&self) -> More {
-        if self.range().is_empty() {
-            More::None
-        } else {
-            More::Available
-        }
-    }
+/// What the history knows about an item it reopens
+struct Earlier {
+    entry: EntryId,
+    league: LeagueId,
+    reopened: Reopened,
 }
 
 /// Runs price checks and publishes their state
@@ -65,6 +55,7 @@ pub struct PriceChecker<T, W = SystemWallClock, B = ()> {
     state: watch::Sender<PriceCheckState>,
     clock: W,
     history: Option<Recorder>,
+    preferences: watch::Receiver<Preferences>,
     /// `None` until a search succeeds. Held while a search starts and
     /// cancels older requests, so one that lost the race never cancels the
     /// newest one
@@ -72,15 +63,17 @@ pub struct PriceChecker<T, W = SystemWallClock, B = ()> {
 }
 
 impl<T: HttpTransport, W: WallClock> PriceChecker<T, W> {
-    /// A checker without games or estimates that publishes to `state`
+    /// A checker without games or estimates that publishes to `state` and
+    /// uses the default settings
     #[must_use]
-    pub const fn new(state: watch::Sender<PriceCheckState>, clock: W) -> Self {
+    pub fn new(state: watch::Sender<PriceCheckState>, clock: W) -> Self {
         Self {
             engines: Vec::new(),
             books: (),
             state,
             clock,
             history: None,
+            preferences: Preferences::unchanging(),
             page: Mutex::new(None),
         }
     }
@@ -89,6 +82,13 @@ impl<T: HttpTransport, W: WallClock> PriceChecker<T, W> {
     #[must_use]
     pub fn with_history(mut self, history: Recorder) -> Self {
         self.history = Some(history);
+        self
+    }
+
+    /// Search and show prices as `preferences` say, also after they change
+    #[must_use]
+    pub fn with_preferences(mut self, preferences: watch::Receiver<Preferences>) -> Self {
+        self.preferences = preferences;
         self
     }
 
@@ -101,6 +101,7 @@ impl<T: HttpTransport, W: WallClock> PriceChecker<T, W> {
             state: self.state,
             clock: self.clock,
             history: self.history,
+            preferences: self.preferences,
             page: self.page,
         }
     }
@@ -117,7 +118,7 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         self
     }
 
-    /// Price `text` as an item of `game` in `league`
+    /// Price `text` as an item of `game` in the league of the settings
     ///
     /// Publishes the card with [`Prices::Loading`] before the first request,
     /// then the listings or the failure and the estimate as they arrive,
@@ -128,72 +129,105 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
     ///
     /// Returns [`CheckError`], publishing nothing, when `game` has no data
     /// or the text is not one of its items.
-    pub async fn check(
-        &self,
-        game: Game,
-        text: &str,
-        league: LeagueId,
-    ) -> Result<CheckId, CheckError> {
+    pub async fn check(&self, game: Game, text: &str) -> Result<CheckId, CheckError> {
         let engine = self.engine(game).ok_or(CheckError::Unsupported(game))?;
         let card = engine.data.prepare(text)?;
         let item = card.item.clone();
-        let query = card.query.clone();
-        let (id, listings) = {
+        let mut query = card.query.clone();
+        let (id, terms, listings) = {
             let mut page = self.page();
-            let (id, search) = self.publish(card, league.clone());
+            let (id, search, terms) = self.publish(card);
+            query.status = terms.status;
             for other in &self.engines {
                 if other.data.game() != game {
                     other.client.cancel();
                 }
             }
-            let listings = self.search(&mut page, engine, search, &league, &query);
+            let listings = self.search(&mut page, engine, search, &terms, &query);
             drop(page);
-            (id, listings)
+            (id, terms, listings)
         };
-        tokio::join!(listings, self.estimate(id, &item, &league));
+        let unpriced = (!terms.league_ended).then_some(Unpriced {
+            check: id,
+            item,
+            league: terms.league,
+        });
+        let estimate = async {
+            if let Some(unpriced) = unpriced {
+                self.estimate(unpriced).await;
+            }
+        };
+        tokio::join!(listings, estimate);
         Ok(id)
     }
 
-    /// Look up what `item` usually sells for and publish it for `id`
-    async fn estimate(&self, id: CheckId, item: &Item, league: &LeagueId) {
-        if let Some(book) = self.books.price_book(item.game(), league).await
-            && let Some(estimate) = Estimate::of(item, &book)
-        {
-            self.update(|check| {
-                let newest = check.id == id;
-                if newest {
-                    check.estimate = Some(estimate);
-                    self.record_price(check);
-                }
-                newest
-            });
-        }
-    }
-
-    /// Run the card's requests until every sender is dropped
+    /// Run the card's requests until every sender is dropped, and keep the
+    /// card in line with the settings
     ///
     /// A request that no longer fits the newest check or search does
     /// nothing. A new search drops the request in flight, as it replaces
-    /// what that would have found.
+    /// what that would have found. The lookup of an estimate goes on, as it
+    /// is the same for every search of the item.
     pub async fn serve(&self, mut requests: mpsc::Receiver<Request>) {
         let mut running: Running<'_> = Box::pin(pending());
+        let mut pricing: Running<'_> = Box::pin(pending());
+        // What `pricing` is about
+        let mut sought = None;
+        let mut preferences = self.preferences.clone();
+        self.follow();
         loop {
             tokio::select! {
                 request = requests.recv() => match request {
                     Some(request) => {
-                        if let Some(started) = self.start(request) {
-                            running = started;
+                        let Some(started) = self.start(request) else {
+                            continue;
+                        };
+                        running = started.listings;
+                        if let Some(unpriced) = started.unpriced {
+                            let about = Some((unpriced.check, unpriced.league.clone()));
+                            if sought != about {
+                                sought = about;
+                                pricing = Box::pin(self.estimate(unpriced));
+                            }
                         }
                     }
                     None => return,
                 },
                 () = &mut running => running = Box::pin(pending()),
+                () = &mut pricing => {
+                    pricing = Box::pin(pending());
+                    sought = None;
+                }
+                Ok(()) = preferences.changed() => self.follow(),
             }
         }
     }
 
+    /// Bring the newest check in line with the settings
+    ///
+    /// This only marks what the next search uses. It never starts one, which
+    /// is up to the user.
+    fn follow(&self) {
+        self.update(|check| {
+            let chosen = self.chosen(check.card.item.game());
+            let terms = SearchTerms::from(&*chosen);
+            let mut changed = check.terms != terms;
+            check.terms = terms;
+            if let Some(estimate) = &mut check.estimate {
+                changed |= estimate.currency != chosen.currency;
+                estimate.currency = chosen.currency;
+            }
+            changed
+        });
+    }
+
+    /// What the user chose for `game`
+    fn chosen(&self, game: Game) -> Arc<GamePreferences> {
+        Arc::clone(self.preferences.borrow().game(game))
+    }
+
     /// Start `request`, or `None` when it is out of date
-    fn start(&self, request: Request) -> Option<Running<'_>> {
+    fn start(&self, request: Request) -> Option<Started<'_>> {
         match request {
             Request::Search { check, query } => self.search_again(check, &query),
             Request::More(search) => self.more(search),
@@ -220,8 +254,12 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
             let superseded = matches!(state, PriceCheckState::Active(newest)
                 if newest.reopened.is_none() && Some(newest.id) != reopen.over);
             if !superseded {
-                let earlier = Some((reopen.entry, reopen.earlier));
-                self.replace(state, card, reopen.league, earlier);
+                let earlier = Earlier {
+                    entry: reopen.entry,
+                    league: reopen.league,
+                    reopened: reopen.earlier,
+                };
+                self.replace(state, card, Some(earlier));
             }
             !superseded
         });
@@ -234,54 +272,78 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         drop(page);
     }
 
-    fn search_again(&self, id: CheckId, query: &TradeQuery) -> Option<Running<'_>> {
+    /// Search for the edited `query` with the terms of the settings
+    fn search_again(&self, id: CheckId, query: &TradeQuery) -> Option<Started<'_>> {
         let mut page = self.page();
         let engine = self.engine(query.game)?;
+        let terms = SearchTerms::from(&*self.chosen(query.game));
+        let query = &TradeQuery {
+            status: terms.status,
+            ..query.clone()
+        };
         let mut started = None;
         self.update(|check| {
             // A second click on Search must not cost a second request
-            let in_flight = check.prices == Prices::Loading && check.searched.same_search(query);
+            let in_flight = check.prices == Prices::Loading
+                && check.league == terms.league
+                && check.searched.same_search(query);
             let current = check.id == id && check.card.item.game() == query.game && !in_flight;
             if current {
+                if check.league != terms.league {
+                    // Another league has other prices
+                    check.estimate = None;
+                }
                 check.search = SearchId(check.search.0.wrapping_add(1));
                 check.searched.clone_from(query);
                 check.prices = Prices::Loading;
-                // A reopened check has only an old price until now
-                let unpriced = check.reopened.is_some() && check.estimate.is_none();
-                let item = unpriced.then(|| check.card.item.clone());
-                started = Some((check.search, check.league.clone(), item));
+                check.league.clone_from(&terms.league);
+                check.terms.clone_from(&terms);
+                let unpriced = check.estimate.is_none() && !terms.league_ended;
+                let unpriced = unpriced.then(|| Unpriced {
+                    check: id,
+                    item: check.card.item.clone(),
+                    league: terms.league.clone(),
+                });
+                started = Some((check.search, unpriced));
             }
             current
         });
-        let (search, league, unpriced) = started?;
-        let listings = self.search(&mut page, engine, search, &league, query);
+        let (search, unpriced) = started?;
+        let listings = self.search(&mut page, engine, search, &terms, query);
         drop(page);
-        Some(Box::pin(async move {
-            let estimate = async {
-                if let Some(item) = unpriced {
-                    self.estimate(id, &item, &league).await;
-                }
-            };
-            tokio::join!(listings, estimate);
-        }))
+        Some(Started {
+            listings: Box::pin(listings),
+            unpriced,
+        })
     }
 
-    /// Search `league` for `query` and publish the first listings as those
-    /// of `search`
+    /// Search the league of `terms` for `query` and publish the first
+    /// listings as those of `search`
     ///
-    /// The call itself cancels the client's older requests.
+    /// The call itself cancels the client's older requests. A league that
+    /// ended gets no request, because the trade site counts refused ones
+    /// towards a ban.
     fn search<'a>(
         &'a self,
         page: &mut Option<Page>,
         engine: &'a Engine<T>,
         search: SearchId,
-        league: &LeagueId,
+        terms: &SearchTerms,
         query: &TradeQuery,
     ) -> impl Future<Output = ()> + Send + use<'a, T, W, B> {
         *page = None;
-        let request = engine.client.price_check(league, query);
+        let request = if terms.league_ended {
+            engine.client.cancel();
+            None
+        } else {
+            Some(engine.client.price_check(&terms.league, query))
+        };
         async move {
-            let prices = match request.await {
+            let found = match request {
+                Some(request) => request.await.map_err(|error| self.failure(&error)),
+                None => Err(Failure::LeagueEnded),
+            };
+            let prices = match found {
                 Ok(check) => {
                     let page = Page {
                         search,
@@ -300,7 +362,7 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
                     self.keep(page);
                     Prices::Listed(results)
                 }
-                Err(error) => Prices::Failed(self.failure(&error)),
+                Err(failure) => Prices::Failed(failure),
             };
             self.update(|check| {
                 let newest = check.search == search;
@@ -316,107 +378,29 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         }
     }
 
-    /// Remember `page` unless a newer search has started
-    fn keep(&self, page: Page) {
-        let mut kept = self.page();
-        if self.is_newest(page.search) {
-            *kept = Some(page);
-        }
-    }
-
-    /// Fetch the next page of `search`; `None` when it is not the newest
-    /// search, has no more listings or is already fetching them
-    fn more(&self, search: SearchId) -> Option<Running<'_>> {
-        let page = self.page();
-        let current = page.as_ref().filter(|page| page.search == search)?;
-        let range = current.range();
-        let engine = self.engine(current.game)?;
-        if range.is_empty() || !self.set_more(search, More::Loading) {
-            return None;
-        }
-        let end = range.end;
-        let request = engine.client.fetch(&current.found, range);
-        drop(page);
-        Some(Box::pin(async move {
-            let fetched = request.await;
-            self.finish_more(search, end, fetched);
-        }))
-    }
-
-    fn finish_more(&self, search: SearchId, end: usize, fetched: Result<FetchResult, TradeError>) {
-        match fetched {
-            Ok(fetched) => {
-                let Some(more) = self.advance(search, end) else {
-                    return;
-                };
-                self.update_results(search, |results| {
-                    results.listings.extend(fetched.listings);
-                    results.more = more;
-                    true
-                });
-            }
-            Err(error) => {
-                self.set_more(search, More::Failed(self.failure(&error)));
-            }
-        }
-    }
-
-    /// Move `search` on to the listing at `next`; `None` when a newer search
-    /// replaced it
-    fn advance(&self, search: SearchId, next: usize) -> Option<More> {
-        let mut page = self.page();
-        let current = page.as_mut().filter(|page| page.search == search);
-        let more = current.map(|current| {
-            current.next = next;
-            current.more()
-        });
-        drop(page);
-        more
-    }
-
-    /// Publish `more` for `search`; returns whether it changed
-    fn set_more(&self, search: SearchId, more: More) -> bool {
-        self.update_results(search, |results| {
-            let changed = results.more != more;
-            results.more = more;
-            changed
-        })
-    }
-
-    fn update_results(&self, search: SearchId, change: impl FnOnce(&mut Results) -> bool) -> bool {
-        self.update(|check| {
-            let unpriced = ShownPrice::of(check).is_none();
-            let changed = match &mut check.prices {
-                Prices::Listed(results) if check.search == search => change(results),
-                _ => false,
-            };
-            // The first page can have only listings without a price
-            if changed && unpriced {
-                self.record_price(check);
-            }
-            changed
-        })
-    }
-
-    /// Publish `card` as the newest check
-    fn publish(&self, card: ItemCard, league: LeagueId) -> (CheckId, SearchId) {
-        let mut ids = (CheckId(0), SearchId(0));
+    /// Publish `card` as the newest check, about to search with the terms of
+    /// the settings
+    fn publish(&self, card: ItemCard) -> (CheckId, SearchId, SearchTerms) {
+        let terms = SearchTerms::from(&*self.chosen(card.item.game()));
+        let mut published = (CheckId(0), SearchId(0), terms);
         self.state
-            .send_modify(|state| ids = self.replace(state, card, league, None));
-        ids
+            .send_modify(|state| published = self.replace(state, card, None));
+        published
     }
 
     /// Make `card` the newest check, with the ids after the replaced check's,
     /// and record it
     ///
-    /// `earlier` is what the history knows about a reopened item.
+    /// `earlier` is what the history knows about a reopened item, whose old
+    /// price is from the league there.
     fn replace(
         &self,
         state: &mut PriceCheckState,
-        card: ItemCard,
-        league: LeagueId,
-        earlier: Option<(EntryId, Reopened)>,
-    ) -> (CheckId, SearchId) {
+        mut card: ItemCard,
+        earlier: Option<Earlier>,
+    ) -> (CheckId, SearchId, SearchTerms) {
+        let terms = SearchTerms::from(&*self.chosen(card.item.game()));
+        card.query.status = terms.status;
         let (id, search) = match state {
             PriceCheckState::Active(replaced) => (
                 CheckId(replaced.id.0.wrapping_add(1)),
@@ -424,10 +408,14 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
             ),
             PriceCheckState::Idle => (CheckId(0), SearchId(0)),
         };
-        let (entry, reopened) = earlier.unzip();
+        let (entry, league, reopened) = match earlier {
+            Some(earlier) => (Some(earlier.entry), earlier.league, Some(earlier.reopened)),
+            None => (None, terms.league.clone(), None),
+        };
         let check = PriceCheck {
             id,
             league,
+            terms: terms.clone(),
             searched: card.query.clone(),
             card,
             estimate: None,
@@ -440,7 +428,7 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         };
         self.record(Event::checked(&check, entry, self.clock.unix_now()));
         *state = PriceCheckState::Active(Arc::new(check));
-        (id, search)
+        (id, search, terms)
     }
 
     /// Record the price `check` shows now
@@ -448,6 +436,7 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         if let Some(price) = ShownPrice::of(check) {
             self.record(Event::Priced {
                 check: check.id,
+                league: check.league.clone(),
                 price,
                 at: self.clock.unix_now(),
             });

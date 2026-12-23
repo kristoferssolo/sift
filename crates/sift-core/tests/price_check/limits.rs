@@ -17,7 +17,7 @@ use tokio::{
     time::{Instant, sleep},
 };
 
-use crate::{Fixed, active, block_on, client, data, item, standard};
+use crate::{Fixed, active, block_on, client, data, item};
 
 /// The search limits the recorded trade responses advertise, as hits and
 /// seconds
@@ -76,7 +76,7 @@ fn hammering_search_with_a_new_query_each_time_stays_within_every_limit() {
         .with_game(data(Game::Poe1), client(transport, Game::Poe1));
     block_on(async {
         let text = item(Game::Poe1);
-        checker.check(Game::Poe1, &text, standard()).await.unwrap();
+        checker.check(Game::Poe1, &text).await.unwrap();
         let check = active(&handle.price_check);
         let (requests, receiver) = mpsc::channel(4);
         // Three edits with a search each per second, for ten minutes
@@ -113,7 +113,7 @@ fn clicking_search_twice_sends_one_request() {
         .with_game(data(Game::Poe1), client(transport, Game::Poe1));
     block_on(async {
         let text = item(Game::Poe1);
-        checker.check(Game::Poe1, &text, standard()).await.unwrap();
+        checker.check(Game::Poe1, &text).await.unwrap();
         let first = active(&handle.price_check);
         let (requests, receiver) = mpsc::channel(4);
         let search = |query: &TradeQuery| Request::Search {

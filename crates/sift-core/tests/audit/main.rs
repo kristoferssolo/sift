@@ -4,6 +4,7 @@
 mod apply;
 mod plan;
 mod service;
+mod settings;
 
 use std::{
     fs,
@@ -21,6 +22,7 @@ use sift_core::{
     channels,
     filter_editor::{self, FilterAction, FilterEditor, FilterRequest, FilterView, SavedFilter},
     pricing::{Age, Fetched, WallClock},
+    settings::{GamePreferences, Preferences},
 };
 use sift_filter::BaseTypes;
 use sift_game::{Game, LeagueId};
@@ -88,6 +90,26 @@ impl WallClock for TestClock {
     }
 }
 
+/// What happens in the middle of the audit's work
+type Interruption = Box<dyn FnOnce() + Send>;
+
+/// The clock of the audit alone, which runs [`Self::interruption`] when it
+/// is read next
+struct AuditClock {
+    clock: TestClock,
+    interruption: Arc<Mutex<Option<Interruption>>>,
+}
+
+impl WallClock for AuditClock {
+    fn unix_now(&self) -> u64 {
+        let interruption = self.interruption.lock().unwrap().take();
+        if let Some(interrupt) = interruption {
+            interrupt();
+        }
+        self.clock.unix_now()
+    }
+}
+
 /// Prices a test sets, fetched again once they are no longer fresh unless
 /// [`FakePrices::fetched_at`] says when
 struct FakePrices {
@@ -97,6 +119,8 @@ struct FakePrices {
     /// Calls wait while this is false
     open: watch::Sender<bool>,
     calls: AtomicUsize,
+    /// The league of the newest call
+    league: Mutex<Option<LeagueId>>,
     /// Calls that got past [`Self::open`]
     served: AtomicUsize,
     retries: AtomicUsize,
@@ -118,7 +142,8 @@ impl FakePrices {
 struct Prices(Arc<FakePrices>);
 
 impl AuditPrices for Prices {
-    async fn prices(&self, _: Game) -> Option<Fetched<PriceBook>> {
+    async fn prices(&self, _: Game, league: &LeagueId) -> Option<Fetched<PriceBook>> {
+        *self.0.league.lock().unwrap() = Some(league.clone());
         self.0.calls.fetch_add(1, Ordering::Relaxed);
         let mut open = self.0.open.subscribe();
         open.wait_for(|open| *open).await.ok()?;
@@ -153,7 +178,9 @@ struct Bench {
     dir: TempDir,
     game: Game,
     core: CoreHandle,
+    preferences: watch::Sender<Preferences>,
     prices: Arc<FakePrices>,
+    interruption: Arc<Mutex<Option<Interruption>>>,
     answered: u64,
 }
 
@@ -170,6 +197,7 @@ impl Bench {
             cached_at: Mutex::default(),
             open: watch::Sender::new(true),
             calls: AtomicUsize::default(),
+            league: Mutex::default(),
             served: AtomicUsize::default(),
             retries: AtomicUsize::default(),
             clock,
@@ -180,16 +208,30 @@ impl Bench {
         let (requests, received) = mpsc::channel(4);
         channels.services.filter = Some(edits.clone());
         channels.services.audit = Some(requests);
+        let chosen = GamePreferences {
+            filter: Some(path),
+            ..GamePreferences::default()
+        };
+        channels
+            .preferences
+            .send_modify(|preferences| preferences.set_game(game, chosen));
         let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
-            .with_filter(saved.clone(), path, dir.path().join("data"));
+            .with_filter(saved.clone(), dir.path().join("data"))
+            .with_preferences(channels.preferences.subscribe());
+        let interruption = Arc::default();
         let audit = AuditService::new(
             Prices(Arc::clone(&prices)),
-            clock,
+            AuditClock {
+                clock,
+                interruption: Arc::clone(&interruption),
+            },
             editor.open_filters(),
             edits,
             channels.audit.clone(),
         )
-        .with_filter(&saved);
+        .with_filter(&saved)
+        .with_preferences(channels.preferences.subscribe());
+        let preferences = channels.preferences.clone();
         tokio::spawn(audit.serve(received, channels.audit_shown.clone()));
         tokio::spawn(editor.serve(inbox));
         tokio::spawn(sift_core::run(channels));
@@ -197,7 +239,9 @@ impl Bench {
             dir,
             game,
             core,
+            preferences,
             prices,
+            interruption,
             answered: 0,
         }
     }
@@ -214,6 +258,15 @@ impl Bench {
         self.core
             .audit_shown
             .send_replace(shown.then_some(self.game));
+    }
+
+    /// The user changes the settings of this game
+    fn choose(&self, change: impl FnOnce(&mut GamePreferences)) {
+        self.preferences.send_modify(|preferences| {
+            let mut chosen = preferences.game(self.game).as_ref().clone();
+            change(&mut chosen);
+            preferences.set_game(self.game, chosen);
+        });
     }
 
     fn path(&self) -> PathBuf {

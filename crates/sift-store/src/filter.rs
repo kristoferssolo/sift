@@ -51,6 +51,8 @@ impl Checkpoint {
 }
 
 const EXTENSION: &str = ".filter";
+/// Has no [`EXTENSION`], so it is never taken for a checkpoint
+const NOTE: &str = "note";
 
 /// A filter file and the bytes it held when it was last loaded or saved
 ///
@@ -161,6 +163,22 @@ impl FilterFile {
     /// Fails like [`FilterFile::save`], and when the checkpoint is unreadable
     pub fn restore(&mut self, checkpoint: &Checkpoint) -> Result<(), Error> {
         self.save(checkpoint.read()?)
+    }
+
+    /// The note last kept with [`FilterFile::set_note`]
+    #[must_use]
+    pub fn note(&self) -> Option<String> {
+        fs::read_to_string(self.checkpoints.join(NOTE)).ok()
+    }
+
+    /// Keep a short note about this file beside its checkpoints, for what
+    /// Sift found out about the filter and its text no longer tells
+    ///
+    /// # Errors
+    /// Returns filesystem failures, after which the old note may be gone
+    pub fn set_note(&self, note: &str) -> Result<(), Error> {
+        fs::create_dir_all(&self.checkpoints)?;
+        Ok(fs::write(self.checkpoints.join(NOTE), note)?)
     }
 
     fn stage(&self, bytes: &[u8]) -> Result<NamedTempFile, Error> {

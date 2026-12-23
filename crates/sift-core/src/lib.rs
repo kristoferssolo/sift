@@ -7,6 +7,7 @@ pub mod history;
 pub mod price_check;
 pub mod pricing;
 pub mod regex;
+pub mod settings;
 
 use std::{fmt, sync::Arc};
 
@@ -21,6 +22,7 @@ use crate::{
     price_check::{PriceCheckState, Request},
     pricing::{SystemWallClock, WallClock},
     regex::RegexState,
+    settings::{Preferences, SettingsState},
 };
 
 /// A value for each game
@@ -68,6 +70,8 @@ pub enum Command {
     History(history::Request),
     /// Move items between a filter's tiers
     Audit(audit::Request),
+    /// Read or change the settings
+    Settings(settings::Request),
 }
 
 /// One action in the game client, sent once per click
@@ -136,6 +140,14 @@ pub struct CoreHandle {
     /// The game whose audit is on screen; nothing is audited while this is
     /// `None`
     pub audit_shown: watch::Sender<Option<Game>>,
+    /// Takes what a [`Command::Settings`] asks, even while `commands` is
+    /// full: the last change of a setting must reach the file
+    pub settings_requests: settings::Requests,
+    /// Everything the settings tab shows, published by a
+    /// [`SettingsService`](settings::SettingsService)
+    pub settings: watch::Receiver<SettingsState>,
+    /// The choices in use, which change only when a choice does
+    pub preferences: watch::Receiver<Preferences>,
     /// The clock views read ages and countdowns from
     pub clock: UnixClock,
 }
@@ -157,6 +169,8 @@ pub struct Services {
     pub history: Option<mpsc::Sender<history::Request>>,
     /// Read by [`AuditService::serve`](audit::AuditService::serve)
     pub audit: Option<mpsc::Sender<audit::Request>>,
+    /// Read by [`SettingsService::serve`](settings::SettingsService::serve)
+    pub settings: Option<settings::Requests>,
 }
 
 pub struct CoreChannels {
@@ -178,6 +192,13 @@ pub struct CoreChannels {
     pub audit: watch::Sender<AuditState>,
     /// Clone this for [`AuditService::serve`](audit::AuditService::serve)
     pub audit_shown: watch::Receiver<Option<Game>>,
+    settings_requests: settings::Inbox,
+    /// Clone this and `preferences` into a
+    /// [`SettingsService`](settings::SettingsService) before [`run`] takes
+    /// the channels
+    pub settings: watch::Sender<SettingsState>,
+    /// Services follow the user's choices on its receivers
+    pub preferences: watch::Sender<Preferences>,
     pub services: Services,
 }
 
@@ -192,6 +213,9 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (history, histories) = watch::channel(HistoryState::default());
     let (audit, audits) = watch::channel(AuditState::default());
     let (audit_shown, audit_views) = watch::channel(None);
+    let (settings_requests, settings_inbox) = settings::requests();
+    let (settings, all_settings) = watch::channel(SettingsState::default());
+    let (preferences, all_preferences) = watch::channel(Preferences::default());
     (
         CoreHandle {
             commands,
@@ -203,6 +227,9 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             history: histories,
             audit: audits,
             audit_shown,
+            settings_requests,
+            settings: all_settings,
+            preferences: all_preferences,
             clock: UnixClock::default(),
         },
         CoreChannels {
@@ -215,6 +242,9 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             history,
             audit,
             audit_shown: audit_views,
+            settings_requests: settings_inbox,
+            settings,
+            preferences,
             services: Services::default(),
         },
     )
@@ -248,6 +278,12 @@ pub async fn run(mut channels: CoreChannels) {
                 history::forward(service, &channels.history, request);
             }
             Command::Audit(request) => forward(channels.services.audit.as_ref(), request),
+            Command::Settings(request) => {
+                let service = channels.services.settings.as_ref();
+                if service.is_none_or(|service| service.send(request).is_err()) {
+                    tracing::warn!("no service keeps the settings; dropped a request");
+                }
+            }
             Command::Regex(request) => {
                 let refused = match &channels.services.regex {
                     Some(service) => service.push(request),
@@ -262,11 +298,12 @@ pub async fn run(mut channels: CoreChannels) {
     }
 }
 
-/// The next command or filter request; `None` once every handle is gone
+/// The next command, filter or settings request; `None` once every handle is gone
 async fn next(channels: &mut CoreChannels) -> Option<Command> {
     tokio::select! {
         Some(command) = channels.commands.recv() => Some(command),
         Some(request) = channels.filter_requests.recv() => Some(Command::Filter(request)),
+        Some(request) = channels.settings_requests.recv() => Some(Command::Settings(request)),
         else => None,
     }
 }

@@ -398,7 +398,7 @@ fn every_state_fits_every_window() {
             let mut desk = Desk::new(game);
             desk.view.focus = focus;
             let mut state = FilterState::default();
-            state.set(game, desk.view.clone());
+            state.set(game, Some(desk.view.clone()));
             desk.ui.filter(&state, NOW);
             desk
         };

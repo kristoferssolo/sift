@@ -6,7 +6,7 @@ use sift_core::{
     Command,
     filter_editor::{
         FilterAction, FilterRequest, FilterSession, FilterState, FilterView, Focus, Notice,
-        RuleView,
+        RuleView, Wanted,
     },
     price_check::Prices,
 };
@@ -62,6 +62,7 @@ impl Desk {
         let view = FilterView {
             file: "Mapping.filter".to_owned(),
             modified: false,
+            wanted: Wanted::Open,
             can_undo: false,
             can_redo: false,
             backups: Vec::new(),
@@ -89,7 +90,7 @@ impl Desk {
             ..self.view.clone()
         };
         let mut state = FilterState::default();
-        state.set(self.game, self.view.clone());
+        state.set(self.game, Some(self.view.clone()));
         self.ui.filter(&state, NOW)
     }
 

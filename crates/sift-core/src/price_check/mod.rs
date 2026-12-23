@@ -13,6 +13,11 @@
 //! from the [history](crate::history), which sends nothing: such a card has
 //! no listings until the user searches from it.
 //!
+//! League, sellers and currency come from the
+//! [settings](crate::settings). A change there marks the shown prices as out
+//! of date and changes the currency of the estimate, but it never starts a
+//! search.
+//!
 //! The state goes out on a `watch` channel: views always see the newest
 //! check and never a queue of stale ones. Every check takes an explicit
 //! [`Game`].
@@ -22,6 +27,7 @@ mod estimate;
 mod failure;
 mod prepare;
 mod shown;
+mod terms;
 
 use std::sync::Arc;
 
@@ -35,6 +41,7 @@ pub use crate::price_check::{
     failure::Failure,
     prepare::{GameData, ItemCard, ItemText, PrepareError},
     shown::{Reopen, Reopened, ShownPrice},
+    terms::SearchTerms,
 };
 
 /// Identifies one price check, so a view can tell a new card from new prices
@@ -60,7 +67,10 @@ pub enum PriceCheckState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PriceCheck {
     pub id: CheckId,
+    /// The league the shown prices are from
     pub league: LeagueId,
+    /// Where the next search looks, which follows the settings
+    pub terms: SearchTerms,
     pub card: ItemCard,
     /// What the item usually sells for; `None` until the price data arrives
     /// and for items it does not cover

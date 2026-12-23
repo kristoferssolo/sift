@@ -188,3 +188,18 @@ fn links_and_permissions_survive_a_save() {
     let mode = fs::metadata(&folder.path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o640);
 }
+
+#[test]
+fn a_note_stays_with_its_file_and_is_no_checkpoint() {
+    let folder = Folder::new();
+    let file = folder.load();
+    assert_eq!(file.note(), None);
+    file.set_note("ruthless").unwrap();
+    file.set_note("normal").unwrap();
+    assert_eq!(folder.load().note().as_deref(), Some("normal"));
+    assert_eq!(file.checkpoints().unwrap(), []);
+    let other = folder.dir.path().join("other.filter");
+    fs::write(&other, ORIGINAL).unwrap();
+    let other = FilterFile::load(&other, &folder.data()).unwrap();
+    assert_eq!(other.note(), None);
+}

@@ -121,16 +121,19 @@ impl<'d> Statement<'d> {
 /// [`Editor`](crate::Editor), for every version with the same blocks. Only
 /// an edit that comments a block out changes them: ids from before it name
 /// nothing until it is undone, and ids from after it nothing once it is.
+/// Documents of different files need numbers of their own
+/// ([`Document::with_load`]) to refuse each other's ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockId {
     index: usize,
+    load: u32,
     shape: u32,
 }
 
 impl BlockId {
     pub(super) fn find(self, doc: &Document) -> Option<Block<'_>> {
-        let same_shape = self.shape == doc.shape;
-        match doc.statements.get(self.index).filter(|_| same_shape)? {
+        let same_blocks = self.load == doc.load && self.shape == doc.shape;
+        match doc.statements.get(self.index).filter(|_| same_blocks)? {
             StatementData::Block(data) => Some(Block { doc, data }),
             StatementData::Import(_) => None,
         }
@@ -149,6 +152,7 @@ impl<'d> Block<'d> {
     pub const fn id(&self) -> BlockId {
         BlockId {
             index: self.data.index,
+            load: self.doc.load,
             shape: self.doc.shape,
         }
     }

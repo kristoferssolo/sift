@@ -191,7 +191,7 @@ pub(super) fn tiers(block: Block<'_>) -> Result<Vec<TierChoice>, TierError> {
 
 /// Which of `Hide` and `Minimal` the game takes in a filter: `Minimal` only
 /// in Ruthless ones and `Hide` only in the others
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Kind {
     #[default]
     Normal,
@@ -215,6 +215,22 @@ impl Kind {
             (true, true) => Some(Self::Mixed),
             (false, false) => None,
         }
+    }
+
+    /// How a note kept with the file names the kind
+    pub(super) const fn note(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Ruthless => "ruthless",
+            Self::Mixed => "mixed",
+        }
+    }
+
+    /// The kind a [`Kind::note`] names
+    pub(super) fn noted(note: &str) -> Option<Self> {
+        [Self::Normal, Self::Ruthless, Self::Mixed]
+            .into_iter()
+            .find(|kind| kind.note() == note)
     }
 
     /// What a rule can do in such a filter

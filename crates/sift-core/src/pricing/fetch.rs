@@ -36,6 +36,7 @@ use sift_net::{HttpRequest, HttpTransport, TokioClock};
 use sift_pricing::{CachePolicy, Feed, Source};
 use sift_store::Cache;
 use sift_trade::{Denied, Endpoint};
+use tokio::sync::watch;
 
 use crate::pricing::{PricingError, keys::Keys, limit::Limiters, switch::Switch};
 
@@ -117,6 +118,8 @@ pub(super) struct Fetcher<T, W> {
     keys: Keys,
     /// Stops background refreshes when the refresher stops
     switch: Switch,
+    /// Counts the league lists that arrived
+    leagues: watch::Sender<u64>,
 }
 
 impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
@@ -128,6 +131,7 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             limiters,
             keys: Keys::default(),
             switch: Switch::default(),
+            leagues: watch::Sender::default(),
         }
     }
 
@@ -142,6 +146,11 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
 
     pub(super) const fn clock(&self) -> &W {
         &self.clock
+    }
+
+    /// Changes with each league list that arrives, which is then in memory
+    pub(super) fn league_lists(&self) -> watch::Receiver<u64> {
+        self.leagues.subscribe()
     }
 
     pub(super) fn switch(&self) -> Switch {
@@ -357,6 +366,10 @@ impl<T: HttpTransport + 'static, W: WallClock> Fetcher<T, W> {
             // after the in-memory copy is gone
             let _ = self.cache.put(key, entry, feed.policy().lifetime()).await;
             self.remember(key, fetched_at, feed.policy(), &value);
+            if feed.source() == Source::Leagues {
+                self.leagues
+                    .send_modify(|count| *count = count.wrapping_add(1));
+            }
         } else {
             let until = feed.retry_at(&value, fetched_at);
             self.keys.cool(key, until, fetched_at);

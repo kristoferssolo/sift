@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use sift_filter::{Applied, BlockId, Document, Edit, EditError, Editor, LastBase};
 use sift_item::Item;
+use sift_store::FilterFile;
 
 use crate::filter_editor::{
     Fit, Focus, RuleView, SavedFilter, TierMoves,
@@ -69,6 +70,23 @@ impl FilterSession {
     #[must_use]
     pub(super) fn following(mut self, former: &Self) -> Self {
         self.kind = self.kind.or(former.kind);
+        self
+    }
+
+    /// Remember with `file` which kind of filter this is, for a later start
+    /// at which the file no longer tells
+    ///
+    /// Reads and writes on the calling thread.
+    #[must_use]
+    pub(super) fn remembering(mut self, file: &FilterFile) -> Self {
+        let noted = file.note().as_deref().and_then(Kind::noted);
+        self.kind = self.kind.or(noted);
+        let kind = self.kind.unwrap_or_default();
+        if kind != noted.unwrap_or_default()
+            && let Err(error) = file.set_note(kind.note())
+        {
+            tracing::warn!(%error, "could not remember the kind of the filter");
+        }
         self
     }
 

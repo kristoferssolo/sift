@@ -1,47 +1,7 @@
-use sift_store::{Cache, Error, Settings, State};
+use sift_store::{Cache, Error, State};
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
 use std::{fs, time::Duration};
 use tempfile::tempdir;
-
-#[test]
-fn settings_migrate_both_steps_and_back_up_original() {
-    let dir = tempdir().unwrap();
-    let path = dir.path().join("settings.toml");
-    let raw = "# old\nschema = 1\n[game]\nscale = 2\n[global]\nlocale = 'en'";
-    fs::write(&path, raw).unwrap();
-    let mut settings = Settings::load(dir.path()).unwrap();
-    assert_eq!(settings.schema(), 3);
-    assert_eq!(
-        settings.global.get("locale").and_then(toml::Value::as_str),
-        Some("en")
-    );
-    assert_eq!(
-        settings.poe1.get("scale").and_then(toml::Value::as_integer),
-        Some(2)
-    );
-    settings.poe2.insert("scale".into(), 4.into());
-    settings.save(dir.path()).unwrap();
-    assert_eq!(
-        fs::read_to_string(dir.path().join("settings.toml.bak")).unwrap(),
-        raw
-    );
-    let next = Settings::load(dir.path()).unwrap();
-    assert_eq!(next.poe1, settings.poe1);
-    assert_eq!(next.poe2, settings.poe2);
-    assert_eq!(next.global, settings.global);
-}
-
-#[test]
-fn newer_settings_survive_stale_writers() {
-    let dir = tempdir().unwrap();
-    let path = dir.path().join("settings.toml");
-    fs::write(&path, "schema = 9").unwrap();
-    let future = Settings::load(dir.path()).unwrap();
-    for settings in [future, Settings::default()] {
-        assert!(matches!(settings.save(dir.path()), Err(Error::ReadOnly(9))));
-    }
-    assert_eq!(fs::read_to_string(path).unwrap(), "schema = 9");
-}
 
 #[tokio::test]
 async fn a_prefix_lists_its_own_keys_and_reports_each_bad_value() {

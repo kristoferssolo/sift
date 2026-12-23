@@ -23,8 +23,8 @@ impl ShownPrice {
     pub(super) fn of(check: &PriceCheck) -> Option<Self> {
         if let Some(estimate) = &check.estimate {
             return Some(Self {
-                amount: estimate.price.amount,
-                currency: estimate.price.currency.as_str().to_owned(),
+                amount: estimate.price().amount,
+                currency: estimate.price().currency.as_str().to_owned(),
                 estimated: true,
             });
         }

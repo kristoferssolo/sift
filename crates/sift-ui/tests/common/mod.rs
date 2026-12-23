@@ -10,8 +10,12 @@ pub mod sweep;
 
 use std::sync::{Arc, LazyLock};
 
-use sift_core::price_check::{
-    CheckId, Estimate, GameData, More, PriceCheck, PriceCheckState, Prices, Results, SearchId,
+use sift_core::{
+    price_check::{
+        CheckId, Estimate, GameData, More, PriceCheck, PriceCheckState, Prices, Results, SearchId,
+        SearchTerms,
+    },
+    settings::{Currency, GamePreferences},
 };
 use sift_filter::Document;
 use sift_game::{Game, LeagueId};
@@ -58,10 +62,13 @@ pub fn check(id: u64, game: Game, prices: Prices) -> PriceCheck {
     PriceCheck {
         id: CheckId(id),
         league: LeagueId("Standard".to_owned()),
+        terms: SearchTerms::from(&GamePreferences::default()),
         searched: card.query.clone(),
         card,
         estimate: Some(Estimate {
-            price: Price::new(38.0, "Chaos Orb"),
+            base: Price::new(38.0, "Chaos Orb"),
+            divine: None,
+            currency: Currency::default(),
             credit: "poe.ninja",
         }),
         reopened: None,

@@ -155,8 +155,7 @@ fn change_row<'a>(show: Show<'_>, category: &Category, change: &Change) -> Eleme
         .spacing(t.space.md.0)
         .align_y(Alignment::Center)
         .wrap();
-    let unit = wording::unit(show.theme.game());
-    let price = format!("{} {unit}", wording::amount(change.price));
+    let price = show.units().price(change);
     let price = show.value(TextClass::Accent, price);
     let (below, beside) = match metrics.price {
         Some(width) => (

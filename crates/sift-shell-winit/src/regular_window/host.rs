@@ -253,8 +253,9 @@ mod tests {
     use sift_core::{
         Command, UnixClock, channels,
         history::{Checks, EntryId, PastCheck},
-        price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
+        price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId, SearchTerms},
         pricing::WallClock,
+        settings::GamePreferences,
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
@@ -276,6 +277,7 @@ mod tests {
         PriceCheckState::Active(Arc::new(PriceCheck {
             id: CheckId(1),
             league: LeagueId("Standard".to_owned()),
+            terms: SearchTerms::from(&GamePreferences::default()),
             searched: card.query.clone(),
             card,
             estimate: None,
