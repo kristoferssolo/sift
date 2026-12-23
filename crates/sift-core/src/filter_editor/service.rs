@@ -6,14 +6,11 @@ use sift_filter::Document;
 use sift_game::Game;
 use sift_item::Item;
 use sift_store::{Checkpoint, Error, FilterChange, FilterFile};
-use tokio::{
-    sync::{mpsc, watch},
-    task::spawn_blocking,
-};
+use tokio::{sync::watch, task::spawn_blocking};
 
 use crate::{
     filter_editor::{
-        FilterAction, FilterRequest, FilterSession, FilterState, FilterView, Focus, Notice,
+        FilterAction, FilterRequest, FilterSession, FilterState, FilterView, Focus, Inbox, Notice,
         SavedFilter, Unreadable,
     },
     price_check::{CheckId, PriceCheckState},
@@ -88,7 +85,7 @@ impl FilterEditor {
     }
 
     /// Load the filters, then run requests until every sender is dropped
-    pub async fn serve(self, mut requests: mpsc::Receiver<FilterRequest>) {
+    pub async fn serve(self, mut requests: Inbox) {
         let mut checks = self.price_check.subscribe();
         let start = checks.borrow_and_update().clone();
         let mut seen = check_id(&start);
@@ -101,8 +98,8 @@ impl FilterEditor {
         };
         loop {
             let event = tokio::select! {
-                request = requests.recv() => match request {
-                    Some(first) => Event::Requests(batch(first, &mut requests)),
+                requests = requests.recv_all() => match requests {
+                    Some(requests) => Event::Requests(requests),
                     None => return,
                 },
                 changed = checks.changed() => {
@@ -204,6 +201,9 @@ impl Desk {
         })?;
         let document = self.parse(file.bytes().to_vec())?;
         let mut session = FilterSession::new(self.filter.clone(), Arc::new(document));
+        if let Ok(former) = &self.opened {
+            session = session.following(&former.session);
+        }
         if let Some(item) = &self.item {
             session.check(item.clone());
         }
@@ -392,19 +392,6 @@ fn check_id(state: &PriceCheckState) -> Option<CheckId> {
         PriceCheckState::Active(check) => Some(check.id),
         PriceCheckState::Idle => None,
     }
-}
-
-/// `first` and the requests queued behind it, without the values a drag
-/// already moved past
-fn batch(first: FilterRequest, requests: &mut mpsc::Receiver<FilterRequest>) -> Vec<FilterRequest> {
-    let mut batch = vec![first];
-    while let Ok(next) = requests.try_recv() {
-        if batch.last().is_some_and(|last| last.is_replaced_by(&next)) {
-            batch.pop();
-        }
-        batch.push(next);
-    }
-    batch
 }
 
 /// Run `work` on a thread that may block; `None` when it panicked or the

@@ -20,10 +20,10 @@ mod mods;
 pub(super) mod text;
 mod view;
 
-use iced::widget::{keyed_column, responsive};
+use iced::widget::responsive;
 use sift_core::price_check::{CheckId, PriceCheckState};
 use sift_trade::ListingId;
-use sift_widgets::Element;
+use sift_widgets::{Element, widget::Keyed};
 
 pub use crate::tabs::price::{bounds::Side, chips::ChipFilter, mods::ModChange, view::reveal};
 use crate::tabs::{Action, Context, TabModule, note, price::card::Card};
@@ -118,7 +118,7 @@ impl TabModule for State {
         };
         let view = responsive(move |size| card.view(&context.theme, context.now, size));
         // Keyed, so a new item starts scrolled to the top
-        keyed_column([(card.id, view.into())]).into()
+        Keyed::new(card.id, view).into()
     }
 
     fn next_tick(&self, context: Context) -> Option<u64> {

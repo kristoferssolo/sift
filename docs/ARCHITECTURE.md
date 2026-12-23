@@ -130,12 +130,12 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - Stat matching normalizes numbers to `#` and looks up a precomputed index from repoe-fork data joined with trade stat ids, with a disambiguation step and a runtime `/data/stats` freshness check.
 - The core loop is: hotkey, one copy keystroke, clipboard capture and restore, parse, match, show the item card with the filter verdict, query prices, refine filters.
 - Search strings come from `sift-regex`. `sift-core`'s regex service builds an engine per game and tool, searches off the UI thread, answers only the newest selection and keeps presets in `state.db`; the regex tab owns the selection.
-- Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. The price check's verdict always follows the saved version.
+- Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. Its requests have a queue of their own, from the view to the service, that never drops one or changes their order; the values of one slider drag share a place in it. The price check's verdict always follows the saved version.
 
 ## Services and runtime
 
 - One Tokio runtime owned by `sift-app`, shared with iced through a custom executor (pending PoC) ([ADR 0009](adr/0009-runtime-and-persistence.md)).
-- Services are Tokio tasks with cancellation tokens and bounded channels. The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
+- Services are Tokio tasks with cancellation tokens and bounded channels. A full channel drops a click rather than run it late; filter requests are the exception (see Domain model). The UI gets a `watch` snapshot and a bounded event stream; background events are deduplicated before reaching it.
 - HTTP goes through `sift-net`. Price feeds are described by `sift-pricing`; `sift-core`'s pricing service fetches them on a schedule and caches them in `cache.db`. Trade rate limiting keeps state per `X-Rate-Limit-Policy` and rule, shared by every endpoint mapped to that policy, and persists penalties ([ADR 0008](adr/0008-trade-and-external-services.md)).
 - Settings are versioned TOML with migrations and atomic writes. `state.db` keeps user state and `cache.db` holds disposable data. Each file has its own SQLx pool and embedded SQLx migrations on the shared Tokio runtime ([ADR 0014](adr/0014-sqlx-for-sqlite.md)).
 

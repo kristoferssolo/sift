@@ -49,6 +49,9 @@ pub enum Message {
     /// Opened the list of backups, whose ages must be right
     ListBackups,
     /// Restore a backup, once the user agrees to lose unsaved edits
+    ///
+    /// Always asks: the core may not have answered the newest edit yet, so
+    /// a filter that looks saved can still have something to lose.
     PickBackup(Game, SystemTime),
     /// Leave the picked backup alone
     KeepEdits,
@@ -100,7 +103,7 @@ pub struct State {
     /// The colour whose sliders show
     paint: Option<Paint>,
     effects: bool,
-    /// The backup that waits for the user to give up unsaved edits
+    /// The backup that waits for the user's yes
     restoring: Option<(Game, SystemTime)>,
 }
 
@@ -140,10 +143,6 @@ impl State {
         Action::Command(Command::Filter(request))
     }
 
-    fn is_modified(&self, game: Game) -> bool {
-        self.filters.get(game).is_some_and(|view| view.modified)
-    }
-
     /// The rule's label with the value under a dragged slider
     fn style(&self, game: Game, rule: &RuleView) -> LabelStyle {
         self.draft.over(game, rule)
@@ -164,16 +163,9 @@ impl TabModule for State {
                 let request = self.draft.slide(game, rule, setting);
                 return Some(Action::Command(Command::Filter(request)));
             }
-            Message::PickBackup(game, taken) if !self.is_modified(game) => {
-                let action = FilterAction::Restore(taken);
-                return Some(self.send(FilterRequest { game, action }));
-            }
             Message::PickBackup(game, taken) => self.restoring = Some((game, taken)),
             Message::KeepEdits => self.restoring = None,
-            Message::Settle => {
-                let request = self.draft.release()?;
-                return Some(Action::Command(Command::Filter(request)));
-            }
+            Message::Settle => self.draft.settle(),
             Message::TogglePaint(paint) => {
                 self.paint = (self.paint != Some(paint)).then_some(paint);
             }

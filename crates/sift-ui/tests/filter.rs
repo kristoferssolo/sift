@@ -255,21 +255,6 @@ fn a_slider_stays_where_it_was_put_until_the_core_catches_up() {
 }
 
 #[test]
-fn a_release_repeats_a_value_the_core_never_got() {
-    let mut desk = Desk::new(Game::Poe1);
-    let rule = desk.rule().id;
-    desk.send(slide(Game::Poe1, rule, size(35)));
-    let dropped = desk.ask(slide(Game::Poe1, rule, size(37)));
-    let again = desk.ask(FilterMessage::Settle);
-    assert_eq!(again, dropped, "the same value of the same drag");
-    desk.answer(again.unwrap());
-    assert_eq!(desk.changed_lines(), ["SetFontSize 37"]);
-    assert_eq!(desk.ask(FilterMessage::Settle), None, "the core has it");
-    desk.request(FilterAction::Undo);
-    assert!(!desk.view.modified, "still one undo step");
-}
-
-#[test]
 fn unsaved_edits_survive_tabs_and_items() {
     let mut desk = Desk::new(Game::Poe1);
     let block = desk.rule().id;
@@ -353,7 +338,7 @@ fn the_last_base_type_goes_only_with_its_rule() {
 }
 
 #[test]
-fn a_backup_replaces_unsaved_edits_only_after_a_yes() {
+fn a_backup_comes_back_only_after_a_yes() {
     let taken = UNIX_EPOCH + Duration::from_secs(NOW - 600);
     let restore = FilterRequest {
         game: Game::Poe1,
@@ -363,10 +348,14 @@ fn a_backup_replaces_unsaved_edits_only_after_a_yes() {
     let mut desk = Desk::new(Game::Poe1);
     desk.view.backups = vec![taken];
     desk.publish();
-    assert_eq!(desk.ask(pick()), Some(restore.clone()), "nothing to lose");
-
-    desk.edit(remove(&desk, 1));
+    // The core has not answered the edit, so the filter still looks saved
+    let edit = remove(&desk, 1);
+    let action = FilterAction::Edit { edit, drag: None };
+    let game = Game::Poe1;
+    let edit = desk.ask(FilterMessage::Send(FilterRequest { game, action }));
+    assert!(edit.is_some() && !desk.view.modified);
     assert_eq!(desk.ask(pick()), None, "asks first");
+    desk.answer(edit.unwrap());
     let Some(mut screen) = Screen::new(desk.ui, DESKTOP) else {
         return;
     };

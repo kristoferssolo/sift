@@ -121,6 +121,13 @@ impl Screen {
         self.run(&[(event, point)], None).1
     }
 
+    /// How far the part that is scrolled the furthest is scrolled
+    pub fn scrolled(&mut self) -> f32 {
+        let mut scrolled = Scrolled(0.0);
+        self.run(&[], Some(&mut scrolled));
+        scrolled.0
+    }
+
     /// The interactive regions of the overlay
     ///
     /// # Panics
@@ -162,6 +169,25 @@ impl Screen {
         let mut find = FindListings(None);
         self.run(&[], Some(&mut find));
         find.0.expect("the listings show")
+    }
+}
+
+struct Scrolled(f32);
+
+impl Operation for Scrolled {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn scrollable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        _content_bounds: Rectangle,
+        translation: Vector,
+        _state: &mut dyn Scrollable,
+    ) {
+        self.0 = self.0.max(translation.y);
     }
 }
 

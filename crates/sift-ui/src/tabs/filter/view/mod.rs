@@ -6,7 +6,7 @@ mod rule;
 
 use iced::{
     Alignment, Length, Padding, Size,
-    widget::{button, column, container, keyed_column, row},
+    widget::{button, column, container, row},
 };
 use sift_core::filter_editor::{FilterAction, FilterView, Focus, RuleView};
 use sift_game::Game;
@@ -14,7 +14,7 @@ use sift_widgets::{
     Element,
     fonts::FontRole,
     theme::{ButtonClass, SiftTheme, TextClass},
-    widget::{Label, hairline},
+    widget::{Keyed, Label, hairline},
 };
 
 use crate::tabs::{
@@ -130,11 +130,9 @@ fn rule_view<'a>(show: Show<'a>, state: &'a State, rule: &'a RuleView) -> Elemen
     ]
     .spacing(t.space.md.0)
     .padding(Padding::from([t.space.md.0, show.metrics.pad_x]));
-    // Keyed, so a new item starts scrolled to the top
+    // Keyed, so a new item or another rule starts scrolled to the top
     let check = show.item.map(|item| item.check);
-    keyed_column([(check, scroll(&show.theme, content).into())])
-        .height(Length::Fill)
-        .into()
+    Keyed::new((check, rule.id), scroll(&show.theme, content)).into()
 }
 
 /// Says why there is no rule to show and offers another try

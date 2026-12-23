@@ -316,6 +316,14 @@ fn a_ruthless_filter_offers_minimal_in_place_of_hide() {
         [Visibility::Show, Visibility::Minimal],
         "and back again"
     );
+    session.mark_saved();
+    let saved = rule(&session.focus());
+    assert_eq!(saved.visibility, Visibility::Show);
+    assert_eq!(
+        saved.choices,
+        [Visibility::Show, Visibility::Minimal],
+        "also once the last `Minimal` is gone from the file"
+    );
 }
 
 #[test]

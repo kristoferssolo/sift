@@ -189,22 +189,40 @@ pub(super) fn tiers(block: Block<'_>) -> Result<Vec<TierChoice>, TierError> {
         .collect())
 }
 
-/// What a rule can do in a filter with these versions
-///
-/// The game takes `Minimal` only in Ruthless filters and `Hide` only in the
-/// others, and the filter's own rules are the only sign of its kind. The
-/// saved version counts too, so changing a filter's only `Minimal` rule does
-/// not take the choice away.
-pub(super) fn choices(versions: [&Document; 2]) -> Vec<Visibility> {
-    let uses = |visibility| {
-        versions
-            .iter()
-            .flat_map(|document| document.blocks())
-            .any(|block| block.visibility() == visibility)
-    };
-    match (uses(Visibility::Minimal), uses(Visibility::Hide)) {
-        (true, false) => vec![Visibility::Show, Visibility::Minimal],
-        (true, true) => vec![Visibility::Show, Visibility::Hide, Visibility::Minimal],
-        (false, _) => vec![Visibility::Show, Visibility::Hide],
+/// Which of `Hide` and `Minimal` the game takes in a filter: `Minimal` only
+/// in Ruthless ones and `Hide` only in the others
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) enum Kind {
+    #[default]
+    Normal,
+    Ruthless,
+    /// The filter uses both, so it does not tell
+    Mixed,
+}
+
+impl Kind {
+    /// The kind of `document` by its own rules, the only sign of it; `None`
+    /// when they all show their items
+    pub(super) fn of(document: &Document) -> Option<Self> {
+        let uses = |visibility| {
+            document
+                .blocks()
+                .any(|block| block.visibility() == visibility)
+        };
+        match (uses(Visibility::Hide), uses(Visibility::Minimal)) {
+            (true, false) => Some(Self::Normal),
+            (false, true) => Some(Self::Ruthless),
+            (true, true) => Some(Self::Mixed),
+            (false, false) => None,
+        }
+    }
+
+    /// What a rule can do in such a filter
+    pub(super) fn choices(self) -> Vec<Visibility> {
+        match self {
+            Self::Normal => vec![Visibility::Show, Visibility::Hide],
+            Self::Ruthless => vec![Visibility::Show, Visibility::Minimal],
+            Self::Mixed => vec![Visibility::Show, Visibility::Hide, Visibility::Minimal],
+        }
     }
 }

@@ -6,17 +6,16 @@ mod result;
 
 use iced::{
     Alignment, Length, Padding,
-    widget::{Button, TextInput, button, column, container, responsive, sensor, space, text_input},
+    widget::{Button, TextInput, button, column, container, responsive, sensor, text_input},
 };
 use sift_core::regex::Mods;
-use sift_game::Game;
 use sift_regex::{Engine, Tool};
 use sift_theme::Tokens;
 use sift_widgets::{
     Element,
     fonts::FontRole,
     theme::{ButtonClass, SiftTheme, TextClass, TextInputClass},
-    widget::{Fill, FocusWalk, Focusable, Label},
+    widget::{Fill, FocusWalk, Focusable, Keyed, Label},
 };
 
 use crate::tabs::{
@@ -91,19 +90,8 @@ pub(super) fn board(board: &Board, theme: SiftTheme) -> Element<'_, Event> {
 
 /// `content` with widget state of its own for each tool, so that another
 /// tool's list starts at the top
-///
-/// Each tool has its own place in the column, because iced hands the state of
-/// a single keyed child on to the next key.
 fn per_tool<'a>(board: &Board, content: Element<'a, Event>) -> Element<'a, Event> {
-    let shown = (board.game(), board.draft.tool);
-    let games = [Game::Poe1, Game::Poe2].into_iter();
-    let places = games.flat_map(|game| Tool::ALL.into_iter().map(move |tool| (game, tool)));
-    let mut content = Some(content);
-    let places = places.map(|place| {
-        let content = content.take_if(|_| place == shown);
-        content.unwrap_or_else(|| space().into())
-    });
-    column(places).into()
+    Keyed::new((board.game(), board.draft.tool), content).into()
 }
 
 /// The mod list and the search string below the header

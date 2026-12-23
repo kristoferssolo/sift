@@ -81,6 +81,10 @@ impl fmt::Debug for UnixClock {
 #[derive(Clone)]
 pub struct CoreHandle {
     pub commands: mpsc::Sender<Command>,
+    /// Takes what a [`Command::Filter`] asks, even while `commands` is full:
+    /// a lost Save, or one that overtook an edit, would leave the file
+    /// without the user's work
+    pub filter_requests: filter_editor::Requests,
     pub snapshot: watch::Receiver<AppSnapshot>,
     /// The newest price check, published by a
     /// [`PriceChecker`](price_check::PriceChecker)
@@ -103,7 +107,7 @@ pub struct Services {
     /// Read by [`PriceChecker::serve`](price_check::PriceChecker::serve)
     pub prices: Option<mpsc::Sender<Request>>,
     /// Read by [`FilterEditor::serve`](filter_editor::FilterEditor::serve)
-    pub filter: Option<mpsc::Sender<FilterRequest>>,
+    pub filter: Option<filter_editor::Requests>,
     /// Read by the platform layer, which I2 connects
     pub game: Option<mpsc::Sender<GameAction>>,
     /// Read by [`RegexService::serve`](regex::RegexService::serve)
@@ -112,6 +116,7 @@ pub struct Services {
 
 pub struct CoreChannels {
     pub commands: mpsc::Receiver<Command>,
+    filter_requests: filter_editor::Inbox,
     pub snapshot: watch::Sender<AppSnapshot>,
     /// Clone this into a [`PriceChecker`](price_check::PriceChecker) before
     /// [`run`] takes the channels
@@ -127,6 +132,7 @@ pub struct CoreChannels {
 #[must_use]
 pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (commands, receiver) = mpsc::channel(16);
+    let (filter_requests, filter_inbox) = filter_editor::requests();
     let (snapshot, updates) = watch::channel(AppSnapshot { game });
     let (price_check, price_checks) = watch::channel(PriceCheckState::Idle);
     let (filter, filters) = watch::channel(FilterState::default());
@@ -134,6 +140,7 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     (
         CoreHandle {
             commands,
+            filter_requests,
             snapshot: updates,
             price_check: price_checks,
             filter: filters,
@@ -142,6 +149,7 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
         },
         CoreChannels {
             commands: receiver,
+            filter_requests: filter_inbox,
             snapshot,
             price_check,
             filter,
@@ -154,7 +162,7 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
 /// Processes commands and publishes deduplicated snapshots until all
 /// [`CoreHandle`] senders are dropped
 pub async fn run(mut channels: CoreChannels) {
-    while let Some(command) = channels.commands.recv().await {
+    while let Some(command) = next(&mut channels).await {
         match command {
             Command::SelectGame(game) => {
                 channels.snapshot.send_if_modified(|snapshot| {
@@ -167,7 +175,12 @@ pub async fn run(mut channels: CoreChannels) {
                 });
             }
             Command::Prices(request) => forward(channels.services.prices.as_ref(), request),
-            Command::Filter(request) => forward(channels.services.filter.as_ref(), request),
+            Command::Filter(request) => {
+                let service = channels.services.filter.as_ref();
+                if service.is_none_or(|service| service.push(request).is_err()) {
+                    tracing::warn!("no service edits filters; dropped a request");
+                }
+            }
             Command::Game(action) => forward(channels.services.game.as_ref(), action),
             Command::Regex(request) => {
                 let refused = match &channels.services.regex {
@@ -180,6 +193,15 @@ pub async fn run(mut channels: CoreChannels) {
                 }
             }
         }
+    }
+}
+
+/// The next command or filter request; `None` once every handle is gone
+async fn next(channels: &mut CoreChannels) -> Option<Command> {
+    tokio::select! {
+        Some(command) = channels.commands.recv() => Some(command),
+        Some(request) = channels.filter_requests.recv() => Some(Command::Filter(request)),
+        else => None,
     }
 }
 

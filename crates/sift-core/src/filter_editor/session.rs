@@ -8,7 +8,7 @@ use sift_item::Item;
 
 use crate::filter_editor::{
     Fit, Focus, RuleView, SavedFilter,
-    rule::{self, Decision},
+    rule::{self, Decision, Kind},
 };
 
 /// A filter being edited
@@ -20,6 +20,9 @@ use crate::filter_editor::{
 pub struct FilterSession {
     filter: SavedFilter,
     saved: Arc<Document>,
+    /// Told by the file as it was loaded, because an edit can take the last
+    /// sign of it away; `None` when the file had none
+    kind: Option<Kind>,
     /// Made by the first edit, as it keeps two more versions of the filter
     editor: Option<Editor>,
     item: Option<Item>,
@@ -44,9 +47,10 @@ struct Step {
 impl FilterSession {
     /// A session on the `saved` filter; `filter` tells base types
     #[must_use]
-    pub const fn new(filter: SavedFilter, saved: Arc<Document>) -> Self {
+    pub fn new(filter: SavedFilter, saved: Arc<Document>) -> Self {
         Self {
             filter,
+            kind: Kind::of(&saved),
             saved,
             editor: None,
             item: None,
@@ -56,6 +60,14 @@ impl FilterSession {
             undone: Vec::new(),
             drag: None,
         }
+    }
+
+    /// Take over the kind of filter from `former`, an older version of the
+    /// file, unless this one tells its own
+    #[must_use]
+    pub(super) fn following(mut self, former: &Self) -> Self {
+        self.kind = self.kind.or(former.kind);
+        self
     }
 
     /// Show the rule for `item`; edits so far stay
@@ -235,7 +247,7 @@ impl FilterSession {
             id: block.id(),
             fit,
             visibility: block.visibility(),
-            choices: rule::choices([&self.saved, self.document()]),
+            choices: self.kind.unwrap_or_default().choices(),
             tiers: rule::tiers(block),
             listed: rule::listed(&bases),
             conditions: rule::conditions(block),
