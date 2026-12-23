@@ -1,7 +1,7 @@
 //! Any run of edits keeps the bytes it does not concern and can be undone
 #![cfg(test)]
 
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 use proptest::{
     collection::vec,
@@ -10,8 +10,8 @@ use proptest::{
     sample::{Index, select},
 };
 use sift_filter::{
-    AlertSound, Applied, Beam, Block, BlockId, Color, Condition, CustomSound, Document, Edit,
-    Editor, EffectColor, FontSize, IconShape, IconSize, Keyword, LastBase, Line, LineEnding,
+    AlertSound, Applied, BaseMove, Beam, Block, BlockId, Color, Condition, CustomSound, Document,
+    Edit, Editor, EffectColor, FontSize, IconShape, IconSize, Keyword, LastBase, Line, LineEnding,
     MinimapIcon, Property, Setting, Severity, Sound, SoundFile, SoundId, Visibility, Volume,
 };
 use sift_game::Game;
@@ -98,6 +98,7 @@ enum Plan {
     AddBase(&'static str),
     RemoveBase(Index, LastBase),
     MoveBase(Index, Index, LastBase),
+    MoveBases(Vec<(Index, Index, Index)>, LastBase),
 }
 
 fn plan() -> impl Strategy<Value = (Index, Plan)> {
@@ -124,6 +125,8 @@ fn plan() -> impl Strategy<Value = (Index, Plan)> {
         2 => (any::<Index>(), last()).prop_map(|(base, last)| Plan::RemoveBase(base, last)),
         4 => (any::<Index>(), any::<Index>(), last())
             .prop_map(|(base, to, last)| Plan::MoveBase(base, to, last)),
+        4 => (vec(any::<(Index, Index, Index)>(), 1..6), last())
+            .prop_map(|(moves, last)| Plan::MoveBases(moves, last)),
     ];
     (any::<Index>(), plan)
 }
@@ -172,10 +175,28 @@ fn resolve(document: &Document, at: Index, plan: Plan) -> Option<Edit> {
                 last,
             }
         }
+        Plan::MoveBases(moves, last) => {
+            let tiers = pick(|block| block.tiers().is_ok_and(|tiers| tiers.len() > 1))?
+                .tiers()
+                .unwrap();
+            let moves = moves.into_iter().map(|(from, to, index)| {
+                let from = from.get(&tiers).block;
+                BaseMove {
+                    from: from.id(),
+                    to: to.get(&tiers).block.id(),
+                    base: base(from, index),
+                }
+            });
+            Edit::MoveBases {
+                moves: moves.collect(),
+                last,
+            }
+        }
     })
 }
 
-/// Blocks an edit may rewrite; the one it may comment out comes first
+/// Blocks an edit may rewrite; when it moves one base type, the one it may
+/// comment out comes first
 fn touched(edit: &Edit) -> Vec<BlockId> {
     match edit {
         Edit::Visibility { block, .. }
@@ -185,6 +206,12 @@ fn touched(edit: &Edit) -> Vec<BlockId> {
         | Edit::RemoveBase { block, .. } => vec![*block],
         Edit::MoveBase { from, to, .. } if from == to => vec![*from],
         Edit::MoveBase { from, to, .. } => vec![*from, *to],
+        Edit::MoveBases { moves, .. } => {
+            let mut ids: Vec<_> = moves.iter().flat_map(|m| [m.from, m.to]).collect();
+            let mut seen = HashSet::new();
+            ids.retain(|id| seen.insert(*id));
+            ids
+        }
     }
 }
 
@@ -198,7 +225,10 @@ fn may_rewrite(edit: &Edit, keyword: Keyword) -> bool {
     ];
     let property = match edit {
         Edit::Visibility { .. } => return false,
-        Edit::AddBase { .. } | Edit::RemoveBase { .. } | Edit::MoveBase { .. } => {
+        Edit::AddBase { .. }
+        | Edit::RemoveBase { .. }
+        | Edit::MoveBase { .. }
+        | Edit::MoveBases { .. } => {
             return keyword == Keyword::Condition(Condition::BaseType);
         }
         Edit::Unset { property, .. } => *property,
@@ -305,7 +335,18 @@ fn check(before: &Document, edit: &Edit, applied: Applied, after: &Document) {
     // Lines inside them that the edit does not name, in order
     let mut lines = after.lines();
     for block in blocks {
-        let commented_out = applied == Applied::CommentedOut && ids.first() == Some(&block.id());
+        let commented_out = applied == Applied::CommentedOut
+            && match edit {
+                Edit::MoveBases { moves, .. } => {
+                    let leaves = |name: &str| {
+                        let id = block.id();
+                        moves.iter().any(|m| m.from == id && m.base == name)
+                    };
+                    let mut names = block.base_line().unwrap().args();
+                    names.all(leaves) && moves.iter().all(|m| m.to != block.id())
+                }
+                _ => ids.first() == Some(&block.id()),
+            };
         for (text, ending) in kept_lines(block, edit, commented_out) {
             // The file's last line gains an ending when a new line follows it
             let kept = lines.any(|new| {
@@ -342,7 +383,10 @@ fn run(game: Game, text: &str, plans: Vec<(Index, Plan)>) {
             Ok(applied) => {
                 check(&before, &edit, applied, editor.document());
                 versions.push(editor.document().text().to_owned());
-                if applied != Applied::CommentedOut {
+                // Moves can trade a name between two tiers, so only they
+                // have something to do twice
+                let repeats = matches!(edit, Edit::MoveBases { .. });
+                if applied != Applied::CommentedOut && !repeats {
                     assert_eq!(
                         editor.apply(&edit).unwrap_or(Applied::Unchanged),
                         Applied::Unchanged,

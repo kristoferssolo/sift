@@ -1,15 +1,17 @@
 //! Turns edits into text replacements on the lines they concern
 
+use std::collections::{BTreeMap, HashMap, hash_map::Entry};
+
 use crate::{
     edit::{
-        BaseLineError, EditError, LastBase,
+        BaseLineError, BaseMove, EditError, LastBase,
         setting::{ActionLine, Setting},
         splice::Step,
         style::is_quotable,
         tier::Tier,
     },
     keyword::{Action, Keyword, Visibility},
-    syntax::{Block, Document, Line, LineEnding, Rule, Span, Statement, Token, TokenKind},
+    syntax::{Block, BlockId, Document, Line, LineEnding, Rule, Span, Statement, Token, TokenKind},
 };
 
 /// `Hide` works only in normal filters and `Minimal` only in Ruthless ones,
@@ -188,24 +190,64 @@ pub(super) fn remove_base(
     base: &str,
     last: LastBase,
 ) -> Result<bool, EditError> {
-    let line = block.base_line()?;
-    let listed: Vec<bool> = line.args().map(|name| name == base).collect();
-    if !listed.contains(&true) {
-        return Err(EditError::NotListed(base.into()));
+    relist(step, block, &[base], &[], last)
+}
+
+/// Append a base type to a block's list, unless it is there
+pub(super) fn add_base(step: &mut Step, block: Block<'_>, base: &str) -> Result<(), EditError> {
+    relist(step, block, &[], &[base], LastBase::Refuse).map(|_| ())
+}
+
+/// Take the names in `out` off a block's list and append those in `new`;
+/// `true` when that comments the block out
+pub(super) fn relist(
+    step: &mut Step,
+    block: Block<'_>,
+    out: &[&str],
+    new: &[&str],
+    last: LastBase,
+) -> Result<bool, EditError> {
+    if let Some(name) = new.iter().find(|name| !is_quotable(name)) {
+        return Err(EditError::InvalidName((*name).into()));
     }
-    let Some(kept) = listed.iter().position(|listed| !listed) else {
-        return match last {
-            LastBase::Refuse => Err(EditError::LastBase(base.into())),
-            LastBase::CommentOut => {
+    let line = block.base_line()?;
+    let names: Vec<&str> = line.args().collect();
+    if let Some(name) = out.iter().find(|name| !names.contains(name)) {
+        return Err(EditError::NotListed((*name).into()));
+    }
+    let kept: Vec<bool> = names.iter().map(|name| !out.contains(name)).collect();
+    let is_kept = |name: &str| names.iter().zip(&kept).any(|(n, kept)| *kept && *n == name);
+    let added: String = new
+        .iter()
+        .filter(|name| !is_kept(name))
+        .flat_map(|name| [" \"", name, "\""])
+        .collect();
+    let text = block.document().text();
+    let tokens = line.arg_tokens();
+    let (first_token, last_token) = tokens
+        .first()
+        .zip(tokens.last())
+        .ok_or(BaseLineError::Malformed)?;
+    let end = last_token.span.end;
+    let Some(first_kept) = kept.iter().position(|kept| *kept) else {
+        return match (added.is_empty(), last) {
+            (false, _) => {
+                let start = first_token.span.start;
+                step.replace(text, Span { start, end }, added.trim_start());
+                Ok(false)
+            }
+            (true, LastBase::Refuse) => Err(EditError::LastBase(
+                names.first().copied().unwrap_or_default().into(),
+            )),
+            (true, LastBase::CommentOut) => {
                 comment_out(step, block);
                 Ok(true)
             }
         };
     };
-    let tokens = line.arg_tokens();
-    for (index, _) in listed.iter().enumerate().filter(|(_, listed)| **listed) {
+    for (index, _) in kept.iter().enumerate().filter(|(_, kept)| !**kept) {
         // A name goes with the space that joins it to the kept names
-        let span = if index > kept {
+        let span = if index > first_kept {
             tokens
                 .get(index.saturating_sub(1))
                 .zip(tokens.get(index))
@@ -223,24 +265,60 @@ pub(super) fn remove_base(
                 })
         };
         if let Some(span) = span {
-            step.replace(block.document().text(), span, "");
+            step.replace(text, span, "");
         }
+    }
+    if !added.is_empty() {
+        step.insert(end, added);
     }
     Ok(false)
 }
 
-/// Append a base type to a block's list, unless it is there
-pub(super) fn add_base(step: &mut Step, block: Block<'_>, base: &str) -> Result<(), EditError> {
-    if !is_quotable(base) {
-        return Err(EditError::InvalidName(base.into()));
+/// Make every move or none; `true` when that comments a block out
+///
+/// Each list is rewritten once with everything that leaves and joins it, so
+/// a tier that trades all its names for others stays.
+pub(super) fn move_bases(
+    step: &mut Step,
+    doc: &Document,
+    moves: &[BaseMove],
+    last: LastBase,
+) -> Result<bool, EditError> {
+    let find = |id| doc.block(id).ok_or(EditError::UnknownBlock);
+    let mut siblings: HashMap<BlockId, Vec<BlockId>> = HashMap::new();
+    let mut lists: BTreeMap<usize, (Block<'_>, Vec<&str>, Vec<&str>)> = BTreeMap::new();
+    for BaseMove { from, to, base } in moves {
+        let (from, to) = (find(*from)?, find(*to)?);
+        let tiers = match siblings.entry(from.id()) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let tiers = from.tiers()?;
+                entry.insert(tiers.iter().map(|tier| tier.block.id()).collect())
+            }
+        };
+        if from.id() == to.id() || !tiers.contains(&to.id()) {
+            return Err(EditError::NotSibling);
+        }
+        let (_, out, _) = lists
+            .entry(from.span().first)
+            .or_insert_with(|| (from, Vec::new(), Vec::new()));
+        if out.contains(&base.as_str()) {
+            // An earlier move already takes it out of this list
+            return Err(EditError::NotListed(base.clone()));
+        }
+        out.push(base);
+        let (_, _, new) = lists
+            .entry(to.span().first)
+            .or_insert_with(|| (to, Vec::new(), Vec::new()));
+        if !new.contains(&base.as_str()) {
+            new.push(base);
+        }
     }
-    let line = block.base_line()?;
-    if line.args().any(|name| name == base) {
-        return Ok(());
+    let mut commented_out = false;
+    for (block, out, new) in lists.into_values() {
+        commented_out |= relist(step, block, &out, &new, last)?;
     }
-    let last = line.arg_tokens().last().ok_or(BaseLineError::Malformed)?;
-    step.insert(last.span.end, format!(" \"{base}\""));
-    Ok(())
+    Ok(commented_out)
 }
 
 pub(super) fn move_base(

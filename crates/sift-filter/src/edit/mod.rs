@@ -8,6 +8,8 @@ mod splice;
 mod style;
 mod tier;
 
+use std::sync::Arc;
+
 use thiserror::Error;
 
 pub use crate::edit::{
@@ -33,6 +35,15 @@ pub enum LastBase {
     Refuse,
     /// Comment out the whole block, the base type's line included
     CommentOut,
+}
+
+/// One base type that changes tiers
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BaseMove {
+    pub from: BlockId,
+    /// A sibling of `from`, from [`Block::tiers`]
+    pub to: BlockId,
+    pub base: String,
 }
 
 /// One change to a filter
@@ -70,6 +81,13 @@ pub enum Edit {
         from: BlockId,
         to: BlockId,
         base: String,
+        last: LastBase,
+    },
+    /// Move several base types as one edit, all of them or none
+    ///
+    /// `last` applies to blocks that lose every name and get none.
+    MoveBases {
+        moves: Vec<BaseMove>,
         last: LastBase,
     },
 }
@@ -112,8 +130,8 @@ pub enum Applied {
 /// A filter being edited, with its undo history and its saved version
 #[derive(Clone, Debug)]
 pub struct Editor {
-    saved: Document,
-    document: Document,
+    saved: Arc<Document>,
+    document: Arc<Document>,
     /// Versions before each edit, latest last
     undo: Vec<Version>,
     redo: Vec<Version>,
@@ -131,9 +149,10 @@ struct Version {
 impl Editor {
     /// Edit a document whose current text is the saved filter
     #[must_use]
-    pub fn new(document: Document) -> Self {
+    pub fn new(document: impl Into<Arc<Document>>) -> Self {
+        let document = document.into();
         Self {
-            saved: document.clone(),
+            saved: Arc::clone(&document),
             shapes: document.shape(),
             document,
             undo: Vec::new(),
@@ -143,7 +162,16 @@ impl Editor {
 
     /// The filter with every edit applied
     #[must_use]
-    pub const fn document(&self) -> &Document {
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    /// The filter with every edit applied, to keep
+    ///
+    /// Every edit, undo and redo makes a new document, so the same pointer
+    /// means the same version.
+    #[must_use]
+    pub const fn shared(&self) -> &Arc<Document> {
         &self.document
     }
 
@@ -199,6 +227,9 @@ impl Editor {
                 let (from, to) = (self.block(*from)?, self.block(*to)?);
                 return rewrite::move_base(step, from, to, base, *last);
             }
+            Edit::MoveBases { moves, last } => {
+                return rewrite::move_bases(step, &self.document, moves, *last);
+            }
         }
         Ok(false)
     }
@@ -211,7 +242,8 @@ impl Editor {
     fn go_to(&mut self, version: &Version) -> Version {
         let text = version.step.apply(self.document.text());
         let shape = self.document.shape();
-        self.document = Document::parse(text, self.document.game()).with_shape(version.shape);
+        let document = Document::parse(text, self.document.game()).with_shape(version.shape);
+        self.document = Arc::new(document);
         Version {
             step: version.step.inverse(),
             shape,
@@ -264,6 +296,6 @@ impl Editor {
 
     /// Take the current text as the saved filter; undo still goes back past it
     pub fn mark_saved(&mut self) {
-        self.saved = self.document.clone();
+        self.saved = Arc::clone(&self.document);
     }
 }

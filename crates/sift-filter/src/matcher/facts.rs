@@ -1,12 +1,12 @@
 //! What a clipboard item tells the matcher
 
-use std::collections::HashSet;
+use std::{collections::HashMap, sync::Arc};
 
 use sift_data::Tables;
 use sift_game::Game;
 use sift_item::{CopyMode, Flag, Influence, Item, ModHeader, ModSource, Rarity};
 
-use crate::FilterRarity;
+use crate::{FilterRarity, matcher::Context};
 
 /// Base type names from game data, to find the base inside a magic item name
 ///
@@ -14,7 +14,8 @@ use crate::FilterRarity;
 /// identified rare and unique items, and from names that carry no affixes.
 #[derive(Clone, Debug, Default)]
 pub struct BaseTypes {
-    names: HashSet<String>,
+    /// Item class by base name, `None` for a name several classes share
+    names: HashMap<String, Option<Arc<str>>>,
     /// Most words in one base name
     max_words: usize,
 }
@@ -22,14 +23,29 @@ pub struct BaseTypes {
 impl BaseTypes {
     #[must_use]
     pub fn new(tables: &Tables) -> Self {
-        let names: HashSet<String> = tables
-            .bases
+        let classes: Vec<Option<Arc<str>>> = tables
+            .classes
             .iter()
-            .filter_map(|base| tables.text(base.name))
-            .map(str::to_owned)
+            .map(|class| tables.text(*class).map(Arc::from))
             .collect();
+        let mut names: HashMap<String, Option<Arc<str>>> = HashMap::new();
+        for base in &tables.bases {
+            let Some(name) = tables.text(base.name) else {
+                continue;
+            };
+            let row = usize::try_from(base.class).ok();
+            let class = row.and_then(|row| classes.get(row)).cloned().flatten();
+            names
+                .entry(name.to_owned())
+                .and_modify(|known| {
+                    if *known != class {
+                        *known = None;
+                    }
+                })
+                .or_insert(class);
+        }
         let max_words = names
-            .iter()
+            .keys()
             .map(|name| name.split(' ').count())
             .max()
             .unwrap_or_default();
@@ -46,7 +62,14 @@ impl BaseTypes {
 
     #[must_use]
     pub fn contains(&self, name: &str) -> bool {
-        self.names.contains(name)
+        self.names.contains_key(name)
+    }
+
+    /// Item class of a base type as the game data writes it; `None` for an
+    /// unknown name and for one that several classes share
+    #[must_use]
+    pub fn class(&self, name: &str) -> Option<&str> {
+        self.names.get(name)?.as_deref()
     }
 
     /// Longest base name made of whole words of `name`; `None` when two
@@ -82,17 +105,27 @@ pub(super) struct Facts<'i> {
     pub(super) item: &'i Item,
     pub(super) area_level: Option<u32>,
     pub(super) base_type: Option<&'i str>,
+    /// `None` when the question is about every stack size
+    pub(super) stack_size: Option<u32>,
+    /// Whether the item can have none of the properties of gear, gems and
+    /// maps
+    pub(super) plain: bool,
 }
 
 /// Name prefixes the client adds to a base name on normal items
 const NAME_PREFIXES: [&str; 2] = ["Superior ", "Synthesised "];
 
 impl<'i> Facts<'i> {
-    pub(super) fn new(item: &'i Item, area_level: Option<u32>, bases: Option<&BaseTypes>) -> Self {
+    pub(super) fn new(item: &'i Item, context: &Context<'_>) -> Self {
         Self {
             item,
-            area_level,
-            base_type: base_type(item, bases),
+            area_level: context.area_level,
+            base_type: base_type(item, context.bases),
+            plain: context.plain_item,
+            // The client prints the stack size only when it matters
+            stack_size: context
+                .stack_size
+                .or_else(|| Some(item.stack_size().map_or(1, |stack| stack.current))),
         }
     }
 
@@ -205,7 +238,7 @@ mod tests {
 
     fn bases(names: &[&str]) -> BaseTypes {
         BaseTypes {
-            names: names.iter().map(|n| (*n).to_owned()).collect(),
+            names: names.iter().map(|n| ((*n).to_owned(), None)).collect(),
             max_words: names
                 .iter()
                 .map(|n| n.split(' ').count())
