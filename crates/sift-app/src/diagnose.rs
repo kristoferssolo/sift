@@ -9,6 +9,7 @@ use std::{
 
 use color_eyre::eyre::{Result, WrapErr};
 use sift_diag::{Bundle, BundleSources, Redactor, SettingsSnapshot};
+use sift_game::Game;
 use sift_shell::ShellKind;
 use sift_store::{AppDirs, Settings};
 
@@ -45,8 +46,22 @@ fn backends() -> BTreeMap<String, String> {
 
 fn settings(config: &Path) -> SettingsSnapshot {
     match Settings::load(config) {
-        Ok(settings) => SettingsSnapshot::from_serialize(&settings),
+        Ok(mut settings) => {
+            shorten_paths(&mut settings);
+            SettingsSnapshot::from_serialize(&settings)
+        }
         Err(error) => SettingsSnapshot::Failed(error_chain(&error)),
+    }
+}
+
+/// Leave only the file names of the loot filters, as their folders can tell
+/// who the user is
+fn shorten_paths(settings: &mut Settings) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for profile in settings.game_mut(game).profiles_mut() {
+            let name = profile.filter.as_deref().and_then(Path::file_name);
+            profile.filter = name.map(PathBuf::from);
+        }
     }
 }
 
@@ -101,12 +116,56 @@ mod tests {
     }
 
     #[test]
-    fn unreadable_settings_are_reported_with_their_cause() {
+    fn loot_filters_show_without_their_folders() {
         let root = tempfile::tempdir().unwrap();
-        fs::write(root.path().join("settings.toml"), "schema = [").unwrap();
-        let SettingsSnapshot::Failed(message) = settings(root.path()) else {
-            panic!("expected a settings failure");
+        let folder = root.path().join("Someone").join("My Games");
+        let mut chosen = Settings::default();
+        for game in [Game::Poe1, Game::Poe2] {
+            let settings = chosen.game_mut(game);
+            for name in ["Mapping", "Leveling"] {
+                settings.create(name).unwrap();
+                let filter = folder.join(format!("{name}.filter"));
+                settings.active_mut().unwrap().filter = Some(filter);
+            }
+        }
+        chosen.save(root.path()).unwrap();
+        let SettingsSnapshot::Loaded(snapshot) = settings(root.path()) else {
+            panic!("expected the settings");
         };
-        assert!(message.starts_with("invalid settings: "));
+        for game in ["poe1", "poe2"] {
+            let profiles = &snapshot[game]["profiles"];
+            assert_eq!(profiles[0]["filter"], "Mapping.filter");
+            assert_eq!(profiles[1]["filter"], "Leveling.filter");
+            assert_eq!(profiles[0]["sellers"], "online");
+        }
+        assert!(!snapshot.to_string().contains("Someone"));
+    }
+
+    #[test]
+    fn unreadable_settings_are_reported_without_quoting_them() {
+        let root = tempfile::tempdir().unwrap();
+        for (raw, expected) in [
+            // `\U` starts an escape, so the path itself is the mistake
+            (
+                r#"filter = "D:\Users\Someone\x.filter""#,
+                "invalid settings: line 1: ",
+            ),
+            (
+                "schema = 4\n\npoe1 = 'D:/Users/Someone/x.filter'",
+                "invalid settings: line 3: unexpected value",
+            ),
+            // A migration moves the lines
+            (
+                "\n\nschema = 2\npoe1 = 'D:/Users/Someone/x.filter'",
+                "invalid settings: unexpected value",
+            ),
+        ] {
+            fs::write(root.path().join("settings.toml"), raw).unwrap();
+            let SettingsSnapshot::Failed(message) = settings(root.path()) else {
+                panic!("expected a settings failure");
+            };
+            assert!(message.starts_with(expected), "{message}");
+            assert!(!message.contains("Someone"), "{message}");
+        }
     }
 }
