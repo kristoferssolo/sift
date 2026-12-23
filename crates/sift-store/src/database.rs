@@ -183,6 +183,10 @@ fn corrupt(error: &Error) -> bool {
 #[derive(Clone)]
 pub struct State(SqlitePool);
 impl State {
+    pub(crate) const fn pool(&self) -> &SqlitePool {
+        &self.0
+    }
+
     /// Close the pool for every clone.
     ///
     /// # Errors
