@@ -4,6 +4,7 @@
 //! new tab replaces its `unfinished!` line below; the window and the other
 //! tabs stay as they are.
 
+pub mod economy;
 pub mod filter;
 pub mod history;
 mod parts;
@@ -158,7 +159,7 @@ macro_rules! unfinished {
     )+};
 }
 
-unfinished!(economy, settings);
+unfinished!(settings);
 
 tabs! {
     #[default]

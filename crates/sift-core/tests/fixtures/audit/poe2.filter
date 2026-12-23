@@ -1,0 +1,51 @@
+# Economy tiers
+# Written by hand for Sift's economy audit tests and demo
+
+#--- Currency ------------------------------------------------------------------
+
+Show # $type->currency $tier->s
+	Class == "Stackable Currency"
+	BaseType == "Mirror of Kalandra" "Divine Orb" "Perfect Jeweller's Orb"
+	SetFontSize 45
+	SetTextColor 255 0 0
+	SetBackgroundColor 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # $type->currency $tier->a
+	Class == "Stackable Currency"
+	BaseType == "Orb of Annulment" "Chaos Orb" "Greater Jeweller's Orb" "Artificer's Orb"
+	SetFontSize 42
+	PlayAlertSound 2 250
+
+Show # $type->currency $tier->b
+	Class == "Stackable Currency"
+	BaseType == "Vaal Orb" "Regal Orb" "Exalted Orb" "Orb of Alchemy" "Lesser Jeweller's Orb" "Gemcutter's Prism"
+	SetFontSize 36
+
+Hide # $type->currency $tier->c
+	Class == "Stackable Currency"
+	BaseType == "Orb of Transmutation" "Orb of Augmentation" "Arcanist's Etcher" "Armourer's Scrap" "Blacksmith's Whetstone"
+
+#--- Essences ------------------------------------------------------------------
+
+Show # $type->currency->essences $tier->t1
+	Class == "Stackable Currency"
+	BaseType == "Essence of the Breach" "Essence of Delirium" "Essence of Flames"
+	SetFontSize 42
+
+Show # $type->currency->essences $tier->t2
+	Class == "Stackable Currency"
+	BaseType == "Essence of Sorcery" "Essence of Ruin" "Essence of Enhancement" "Essence of Insulation" "Essence of Electricity"
+	SetFontSize 36
+
+#--- Runes ---------------------------------------------------------------------
+
+Show # $type->sockets->runes $tier->t1
+	BaseType == "Greater Iron Rune" "Greater Storm Rune" "Greater Rebirth Rune"
+	SetFontSize 40
+
+Show # $type->sockets->runes $tier->t2
+	BaseType == "Iron Rune" "Storm Rune" "Rebirth Rune" "Body Rune"
+	SetFontSize 34

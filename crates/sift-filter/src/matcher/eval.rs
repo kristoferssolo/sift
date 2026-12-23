@@ -3,8 +3,11 @@
 use sift_item::{Flag, Influence, Socket, Sockets};
 
 use crate::{
-    FilterRarity, InfluenceValue, SOCKET_LETTERS, SocketSpec, boolean, keyword::Condition,
-    matcher::facts::Facts, number, value::Operator,
+    FilterRarity, InfluenceValue, SOCKET_LETTERS, SocketSpec, boolean,
+    keyword::{Condition, ValueKind},
+    matcher::facts::Facts,
+    number,
+    value::Operator,
 };
 
 /// Outcome of one condition
@@ -35,19 +38,69 @@ pub(super) fn condition<'a>(
     args: impl ExactSizeIterator<Item = &'a str> + Clone,
     facts: &Facts<'_>,
 ) -> Truth {
+    match read(condition, operator, args.clone(), facts) {
+        Truth::Unknown if facts.plain && asks_for_property(condition, operator, args) => Truth::No,
+        truth => truth,
+    }
+}
+
+/// Whether the line matches only items that have a property which plain
+/// items lack; `false` when it could match without it
+fn asks_for_property<'a>(
+    condition: Condition,
+    operator: Option<Operator>,
+    mut args: impl Iterator<Item = &'a str>,
+) -> bool {
+    let op = operator.unwrap_or(Operator::Equal);
+    let every_item_has_it = matches!(
+        condition,
+        Condition::AlwaysShow
+            | Condition::AreaLevel
+            | Condition::BaseType
+            | Condition::Class
+            | Condition::DropLevel
+            | Condition::Height
+            | Condition::ItemLevel
+            | Condition::Rarity
+            | Condition::StackSize
+            | Condition::Width
+    );
+    if every_item_has_it || op.is_negation() {
+        return false;
+    }
+    match condition.value_kind() {
+        ValueKind::Number => match op {
+            Operator::Greater => true,
+            Operator::GreaterEqual | Operator::Equal | Operator::Exact => {
+                args.all(|arg| number(arg).is_some_and(|line| line > 0))
+            }
+            _ => false,
+        },
+        ValueKind::Boolean | ValueKind::BooleanOrNames => {
+            args.all(|arg| boolean(arg) != Some(false))
+        }
+        ValueKind::Names => true,
+        ValueKind::CountedNames | ValueKind::Rarity | ValueKind::Influence | ValueKind::Sockets => {
+            false
+        }
+    }
+}
+
+fn read<'a>(
+    condition: Condition,
+    operator: Option<Operator>,
+    args: impl ExactSizeIterator<Item = &'a str> + Clone,
+    facts: &Facts<'_>,
+) -> Truth {
     let op = operator.unwrap_or(Operator::Equal);
     let item = facts.item;
     match condition {
         Condition::AreaLevel => numbers(op, args, facts.area_level),
         Condition::ItemLevel => numbers(op, args, item.item_level()),
         Condition::GemLevel => numbers(op, args, item.gem_level()),
-        // The client prints quality and stack size only when they matter
+        // The client prints quality only when it matters
         Condition::Quality => numbers(op, args, Some(item.quality().unwrap_or(0))),
-        Condition::StackSize => numbers(
-            op,
-            args,
-            Some(item.stack_size().map_or(1, |stack| stack.current)),
-        ),
+        Condition::StackSize => numbers(op, args, facts.stack_size),
         Condition::MapTier | Condition::WaystoneTier => numbers(op, args, item.map_tier()),
         Condition::UnidentifiedItemTier => numbers(op, args, facts.unidentified_tier()),
         Condition::LinkedSockets => numbers(

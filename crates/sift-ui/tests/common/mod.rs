@@ -1,5 +1,6 @@
 //! Price checks and loot filters for the window tests
 
+pub mod audit;
 pub mod filter;
 pub mod history;
 pub mod keys;

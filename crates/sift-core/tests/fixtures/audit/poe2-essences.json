@@ -1,0 +1,31 @@
+{
+  "core": {
+    "items": [
+      { "id": "divine", "name": "Divine Orb" },
+      { "id": "exalted", "name": "Exalted Orb" },
+      { "id": "chaos", "name": "Chaos Orb" }
+    ],
+    "rates": { "exalted": 300, "chaos": 27 },
+    "primary": "divine"
+  },
+  "lines": [
+    { "id": "essence-of-electricity", "primaryValue": 0.2, "volumePrimaryValue": 8, "sparkline": { "totalChange": 6150, "data": [0, 1, -2, 0, 3, 1, 6150] } },
+    { "id": "essence-of-the-breach", "primaryValue": 0.147, "volumePrimaryValue": 129.4, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-delirium", "primaryValue": 0.07, "volumePrimaryValue": 11.9, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-flames", "primaryValue": 0.04, "volumePrimaryValue": 2.4, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-sorcery", "primaryValue": 0.024, "volumePrimaryValue": 3.6, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-ruin", "primaryValue": 0.017, "volumePrimaryValue": 3.06, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-enhancement", "primaryValue": 0.013, "volumePrimaryValue": 6.5, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "essence-of-insulation", "primaryValue": 0.01, "volumePrimaryValue": 4.3, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } }
+  ],
+  "items": [
+    { "id": "essence-of-electricity", "name": "Essence of Electricity" },
+    { "id": "essence-of-the-breach", "name": "Essence of the Breach" },
+    { "id": "essence-of-delirium", "name": "Essence of Delirium" },
+    { "id": "essence-of-flames", "name": "Essence of Flames" },
+    { "id": "essence-of-sorcery", "name": "Essence of Sorcery" },
+    { "id": "essence-of-ruin", "name": "Essence of Ruin" },
+    { "id": "essence-of-enhancement", "name": "Essence of Enhancement" },
+    { "id": "essence-of-insulation", "name": "Essence of Insulation" }
+  ]
+}

@@ -18,7 +18,9 @@ use std::time::SystemTime;
 use iced::widget::responsive;
 use sift_core::{
     Command,
-    filter_editor::{FilterAction, FilterRequest, FilterState, RuleView},
+    filter_editor::{
+        FilterAction, FilterRequest, FilterState, FilterView, Focus, Notice, RuleView,
+    },
     price_check::{CheckId, Estimate, PriceCheckState},
 };
 use sift_filter::{BlockId, Edit, LabelStyle, Setting};
@@ -91,6 +93,18 @@ impl ItemHead {
     /// The words on the item's label on the ground, as far as they are known
     fn label(&self) -> &str {
         self.base.as_deref().unwrap_or(&self.name)
+    }
+}
+
+/// Why the filter was not loaded or saved, for a tab that also saves it
+pub(super) fn problem(game: Game, filter: &FilterView) -> Option<String> {
+    if let Focus::Unreadable(error) = filter.focus {
+        return Some(wording::unreadable(error).to_owned());
+    }
+    match filter.notice {
+        // About an edit of this tab
+        None | Some(Notice::Refused { .. }) => None,
+        Some(_) => prompt::notice(game, filter).map(|prompt| prompt.text),
     }
 }
 

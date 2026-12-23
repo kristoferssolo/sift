@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use sift_filter::{Applied, BlockId, Document, Edit, EditError, Editor};
+use sift_filter::{Applied, BlockId, Document, Edit, EditError, Editor, LastBase};
 use sift_item::Item;
 
 use crate::filter_editor::{
-    Fit, Focus, RuleView, SavedFilter,
+    Fit, Focus, RuleView, SavedFilter, TierMoves,
     rule::{self, Decision, Kind},
 };
 
@@ -38,10 +38,12 @@ pub struct FilterSession {
 }
 
 /// The rule to show before and after an edit
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Step {
-    before: BlockId,
+    before: Option<BlockId>,
     after: Option<BlockId>,
+    /// What the edit moved, when it was a [`FilterSession::move_tiers`]
+    moved: Option<TierMoves>,
 }
 
 impl FilterSession {
@@ -90,6 +92,13 @@ impl FilterSession {
         self.editor.as_ref().map_or(&self.saved, Editor::document)
     }
 
+    /// The filter with every edit, to keep; the same pointer means the same
+    /// version
+    #[must_use]
+    pub fn shared(&self) -> &Arc<Document> {
+        self.editor.as_ref().map_or(&self.saved, Editor::shared)
+    }
+
     /// The version on disk
     #[must_use]
     pub const fn saved(&self) -> &Arc<Document> {
@@ -115,7 +124,7 @@ impl FilterSession {
     pub fn mark_saved(&mut self) {
         if let Some(editor) = &mut self.editor {
             editor.mark_saved();
-            self.saved = Arc::new(editor.document().clone());
+            self.saved = Arc::clone(editor.shared());
         }
         self.drag = None;
     }
@@ -133,12 +142,12 @@ impl FilterSession {
             self.undo();
         }
         self.drag = None;
-        let (block, target) = blocks_of(edit);
+        let Some((block, target)) = blocks_of(edit) else {
+            return self.apply_moves(edit, None);
+        };
         let place = |id| self.document().blocks().position(|block| block.id() == id);
         let (from, to) = (place(block), target.and_then(place));
-        let editor = self
-            .editor
-            .get_or_insert_with(|| Editor::new(self.saved.as_ref().clone()));
+        let editor = self.editor();
         let applied = editor.apply(edit)?;
         let after = match applied {
             Applied::Unchanged => return Ok(applied),
@@ -151,8 +160,9 @@ impl FilterSession {
             }),
         };
         self.done.push(Step {
-            before: block,
+            before: Some(block),
             after,
+            moved: None,
         });
         self.undone.clear();
         self.pinned = after;
@@ -161,13 +171,60 @@ impl FilterSession {
         Ok(applied)
     }
 
+    /// Move base types between tiers in one step, all of them or none
+    ///
+    /// The shown rule stays, unless a tier lost all its names: that gives
+    /// the rules new ids, and the item's rule shows.
+    ///
+    /// # Errors
+    ///
+    /// Returns the editor's [`EditError`] and changes nothing.
+    pub fn move_tiers(&mut self, moved: TierMoves) -> Result<Applied, EditError> {
+        let edit = Edit::MoveBases {
+            moves: moved.moves.clone(),
+            // A rule without names would match everything
+            last: LastBase::CommentOut,
+        };
+        self.apply_moves(&edit, Some(moved))
+    }
+
+    fn apply_moves(&mut self, edit: &Edit, moved: Option<TierMoves>) -> Result<Applied, EditError> {
+        self.drag = None;
+        let applied = self.editor().apply(edit)?;
+        if applied == Applied::Unchanged {
+            return Ok(applied);
+        }
+        let before = self.pinned;
+        self.pinned = before.filter(|_| applied == Applied::Changed);
+        self.done.push(Step {
+            before,
+            after: self.pinned,
+            moved,
+        });
+        self.undone.clear();
+        self.offer();
+        Ok(applied)
+    }
+
+    /// The moves that [`FilterSession::undo`] would take back; `None` when
+    /// the latest edit was another one
+    #[must_use]
+    pub fn last_moves(&self) -> Option<&TierMoves> {
+        self.done.last()?.moved.as_ref()
+    }
+
+    fn editor(&mut self) -> &mut Editor {
+        self.editor
+            .get_or_insert_with(|| Editor::new(Arc::clone(&self.saved)))
+    }
+
     /// Take the latest edit back and show its rule
     pub fn undo(&mut self) {
         self.drag = None;
         if self.editor.as_mut().is_some_and(Editor::undo)
             && let Some(step) = self.done.pop()
         {
-            self.pinned = Some(step.before);
+            self.pinned = step.before;
             self.undone.push(step);
             self.offer();
         }
@@ -257,14 +314,16 @@ impl FilterSession {
     }
 }
 
-/// The rule an edit changes and, for a move, the one it moves to
-const fn blocks_of(edit: &Edit) -> (BlockId, Option<BlockId>) {
+/// The rule an edit changes and, for a move, the one it moves to; `None`
+/// for an edit of many rules
+const fn blocks_of(edit: &Edit) -> Option<(BlockId, Option<BlockId>)> {
     match edit {
         Edit::Visibility { block, .. }
         | Edit::Set { block, .. }
         | Edit::Unset { block, .. }
         | Edit::AddBase { block, .. }
-        | Edit::RemoveBase { block, .. } => (*block, None),
-        Edit::MoveBase { from, to, .. } => (*from, Some(*to)),
+        | Edit::RemoveBase { block, .. } => Some((*block, None)),
+        Edit::MoveBase { from, to, .. } => Some((*from, Some(*to))),
+        Edit::MoveBases { .. } => None,
     }
 }

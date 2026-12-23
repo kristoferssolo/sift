@@ -3,14 +3,17 @@
 mod eval;
 mod facts;
 
+use std::collections::BTreeSet;
+
 use sift_game::Game;
 use sift_item::Item;
 use thiserror::Error;
 
 pub use crate::matcher::facts::BaseTypes;
 use crate::{
-    keyword::{Keyword, Visibility},
+    keyword::{Condition, Keyword, Visibility},
     matcher::{eval::Truth, facts::Facts},
+    number,
     syntax::{Block, Document, Import, LineSpan, Rule, Statement},
 };
 
@@ -20,6 +23,8 @@ pub struct Context<'a> {
     game: Game,
     area_level: Option<u32>,
     bases: Option<&'a BaseTypes>,
+    stack_size: Option<u32>,
+    plain_item: bool,
 }
 
 impl<'a> Context<'a> {
@@ -29,6 +34,8 @@ impl<'a> Context<'a> {
             game,
             area_level: None,
             bases: None,
+            stack_size: None,
+            plain_item: false,
         }
     }
 
@@ -46,6 +53,22 @@ impl<'a> Context<'a> {
         self
     }
 
+    /// Ask about a stack of `size` instead of the size the item shows
+    #[must_use]
+    pub const fn with_stack_size(mut self, size: u32) -> Self {
+        self.stack_size = Some(size);
+        self
+    }
+
+    /// The item is of a kind that only stacks, such as currency, cards and
+    /// fragments: a condition that asks for a property of gear, gems or maps
+    /// is false, not unknown
+    #[must_use]
+    pub const fn with_plain_item(mut self) -> Self {
+        self.plain_item = true;
+        self
+    }
+
     #[must_use]
     pub const fn game(&self) -> Game {
         self.game
@@ -55,7 +78,7 @@ impl<'a> Context<'a> {
     /// and the known base names do not settle it
     #[must_use]
     pub fn base_type<'i>(&self, item: &'i Item) -> Option<&'i str> {
-        Facts::new(item, self.area_level, self.bases).base_type
+        Facts::new(item, self).base_type
     }
 }
 
@@ -159,7 +182,7 @@ impl Document {
                 context: context.game,
             });
         }
-        let facts = Facts::new(item, context.area_level, context.bases);
+        let facts = Facts::new(item, context);
         let mut continued = Vec::new();
         for statement in self.statements() {
             let block = match statement {
@@ -188,6 +211,41 @@ impl Document {
             block,
             continued,
         }))
+    }
+}
+
+impl Document {
+    /// Stack sizes that cover every verdict on `item`, whatever its stack:
+    /// 1 and, for each number a rule compares the stack with, the sizes at
+    /// and next to it; in rising order
+    ///
+    /// Only rules that can decide about the item count, so most items need
+    /// the one size.
+    #[must_use]
+    pub fn stack_sizes(&self, item: &Item, context: &Context<'_>) -> Vec<u32> {
+        let mut facts = Facts::new(item, context);
+        facts.stack_size = None;
+        let mut sizes = BTreeSet::from([1]);
+        for block in self.blocks() {
+            match evaluate(block, &facts) {
+                Outcome::Yes if !block.continues() => break,
+                Outcome::Yes | Outcome::No => {}
+                Outcome::Unknown(rules) => {
+                    let stacks = rules
+                        .into_iter()
+                        .filter(|rule| rule.keyword() == Keyword::Condition(Condition::StackSize));
+                    let numbers = stacks.flat_map(|rule| rule.args()).filter_map(number);
+                    sizes.extend(numbers.flat_map(|size| {
+                        [
+                            size.saturating_sub(1).max(1),
+                            size.max(1),
+                            size.saturating_add(1),
+                        ]
+                    }));
+                }
+            }
+        }
+        sizes.into_iter().collect()
     }
 }
 

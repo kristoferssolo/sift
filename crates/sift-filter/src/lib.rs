@@ -55,6 +55,8 @@
 //! - A custom sound wins over an alert sound, so choosing an alert sound or
 //!   silence also writes `CustomAlertSound "None"` when an earlier `Continue`
 //!   block or an `Import` could supply a custom one.
+//! - [`Edit::MoveBases`] moves several base types in one undo step. One move
+//!   that does not fit refuses them all.
 //! - An edit that changes nothing leaves no undo step.
 //!
 //! [`Verdict::label`] previews the label an item gets.
@@ -99,6 +101,8 @@
 //!   condition is unknown.
 //! - Without a `Quality` or `Stack Size` line the item has quality 0 and
 //!   stack size 1; without a `Sockets` line it has no sockets.
+//!   [`Context::with_stack_size`] asks about another stack, and
+//!   [`Document::stack_sizes`] lists the ones that rules tell apart.
 //! - `BaseType` comes from the base line of identified rare and unique items,
 //!   or else from the name. With [`BaseTypes`] (game data), a name counts once
 //!   it, or the name without a `Superior ` style prefix or a `(Tier 16)` style
@@ -111,7 +115,7 @@
 //! # Conditions the item cannot answer
 //!
 //! These make a block's outcome unknown unless another of its conditions is
-//! false:
+//! false, or [`Context::with_plain_item`] rules the property out:
 //!
 //! - Always: `AlternateQuality`, `AlwaysShow`, `AnyEnchantment`,
 //!   `ArchnemesisMod`, `BaseArmour`, `BaseDefencePercentile`,
@@ -146,9 +150,10 @@ use sift_item::Influence;
 pub use crate::{
     diagnostic::{Diagnostic, DiagnosticKind, EncodingError, Severity},
     edit::{
-        AlertSound, Applied, BaseLineError, Beam, Color, CustomSound, Edit, EditError, Editor,
-        EffectColor, FontSize, Hunk, IconShape, IconSize, LabelStyle, LastBase, MinimapIcon,
-        Property, Setting, Sound, SoundFile, SoundId, Tier, TierError, TierTag, ValueError, Volume,
+        AlertSound, Applied, BaseLineError, BaseMove, Beam, Color, CustomSound, Edit, EditError,
+        Editor, EffectColor, FontSize, Hunk, IconShape, IconSize, LabelStyle, LastBase,
+        MinimapIcon, Property, Setting, Sound, SoundFile, SoundId, Tier, TierError, TierTag,
+        ValueError, Volume,
     },
     keyword::{Action, Condition, Keyword, ValueKind, Visibility},
     matcher::{BaseTypes, Context, GameMismatch, Undecided, Verdict},

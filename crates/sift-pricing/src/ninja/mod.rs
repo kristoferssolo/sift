@@ -19,6 +19,7 @@ use crate::{
     encode_component,
     error::ParseError,
     feed::{CachePolicy, Feed, Host, Source},
+    is_valid,
 };
 
 const BASE_URL: &str = "https://poe.ninja";
@@ -68,6 +69,9 @@ pub enum NinjaFeed {
 }
 
 impl NinjaFeed {
+    /// How long prices of either game count as fresh
+    pub const FRESH: Duration = POLICY.fresh;
+
     /// Every request that together makes up the price book of `league`
     #[must_use]
     pub fn for_league(game: Game, league: &LeagueId) -> Vec<Self> {
@@ -154,9 +158,55 @@ impl Feed for NinjaFeed {
     }
 }
 
+/// Days with data a week needs before its median says anything
+const MIN_DAYS: usize = 5;
+
+/// Median value of the days in `changes`, the percent changes since the
+/// first day that lead up to today's `value`
+///
+/// `None` with too few days, or when today has no data to tie `value` to.
+fn typical(value: f64, changes: &[Option<f64>]) -> Option<f64> {
+    let level = |change: f64| 1.0 + change / 100.0;
+    let today = level((*changes.last()?)?);
+    let mut levels: Vec<f64> = changes.iter().flatten().copied().map(level).collect();
+    if levels.len() < MIN_DAYS {
+        return None;
+    }
+    levels.sort_by(f64::total_cmp);
+    let middle = levels.len() / 2;
+    let upper = *levels.get(middle)?;
+    let median = if levels.len().is_multiple_of(2) {
+        f64::midpoint(*levels.get(middle.checked_sub(1)?)?, upper)
+    } else {
+        upper
+    };
+    Some(value * median / today).filter(|typical| is_valid(*typical))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_spike_leaves_the_typical_value_where_it_was() {
+        let days = |changes: &[f64]| changes.iter().copied().map(Some).collect::<Vec<_>>();
+        // 10 a day for six days, then 40
+        let spike = days(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 300.0]);
+        assert_eq!(typical(40.0, &spike), Some(10.0));
+        let even = days(&[0.0, 0.0, 0.0, 100.0, 100.0, 100.0]);
+        assert_eq!(typical(20.0, &even), Some(15.0));
+    }
+
+    #[test]
+    fn sparse_weeks_have_no_typical_value() {
+        assert_eq!(typical(5.0, &[]), None);
+        assert_eq!(typical(5.0, &[Some(0.0); 4]), None);
+        assert_eq!(typical(5.0, &[Some(0.0); 5]), Some(5.0));
+        let mut today_missing = vec![Some(0.0); 6];
+        today_missing.push(None);
+        assert_eq!(typical(5.0, &today_missing), None);
+        assert_eq!(typical(5.0, &[Some(-100.0); 7]), None);
+    }
 
     #[test]
     fn urls_encode_the_league_and_keys_separate_games() {

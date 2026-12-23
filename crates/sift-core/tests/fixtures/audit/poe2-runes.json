@@ -1,0 +1,29 @@
+{
+  "core": {
+    "items": [
+      { "id": "divine", "name": "Divine Orb" },
+      { "id": "exalted", "name": "Exalted Orb" },
+      { "id": "chaos", "name": "Chaos Orb" }
+    ],
+    "rates": { "exalted": 300, "chaos": 27 },
+    "primary": "divine"
+  },
+  "lines": [
+    { "id": "body-rune", "primaryValue": 0.047, "volumePrimaryValue": 15.04, "sparkline": { "totalChange": 250, "data": [0, 10, 60, 150, 220, 240, 250] } },
+    { "id": "greater-iron-rune", "primaryValue": 0.03, "volumePrimaryValue": 6, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "greater-storm-rune", "primaryValue": 0.027, "volumePrimaryValue": 4.05, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "greater-rebirth-rune", "primaryValue": 0.004, "volumePrimaryValue": 0.36, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "iron-rune", "primaryValue": 0.002, "volumePrimaryValue": 1.4, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "storm-rune", "primaryValue": 0.0017, "volumePrimaryValue": 1.105, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } },
+    { "id": "rebirth-rune", "primaryValue": 0.0013, "volumePrimaryValue": 0.052, "sparkline": { "totalChange": 1, "data": [0, 2, -1, 3, 1, 2, 1] } }
+  ],
+  "items": [
+    { "id": "body-rune", "name": "Body Rune" },
+    { "id": "greater-iron-rune", "name": "Greater Iron Rune" },
+    { "id": "greater-storm-rune", "name": "Greater Storm Rune" },
+    { "id": "greater-rebirth-rune", "name": "Greater Rebirth Rune" },
+    { "id": "iron-rune", "name": "Iron Rune" },
+    { "id": "storm-rune", "name": "Storm Rune" },
+    { "id": "rebirth-rune", "name": "Rebirth Rune" }
+  ]
+}

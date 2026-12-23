@@ -6,7 +6,7 @@ use iced::{
     Alignment, Length, Padding,
     advanced::widget::Id,
     widget::{
-        Button, Column, PickList, TextInput, button, column, container, pick_list,
+        Button, Column, PickList, TextInput, button, column, container, pick_list, row,
         scrollable::{Direction, Scrollable, Scrollbar},
         stack,
         svg::Handle,
@@ -168,6 +168,34 @@ pub(super) fn control<'a, Message: Clone + 'a>(
     Focusable::button(button.on_press_maybe(press.clone()), press)
 }
 
+/// A main action of a tab: a large button with an icon, `width` wide
+/// besides its padding; disabled without `press`
+pub(super) fn action<'a, Message: Clone + 'a>(
+    theme: &SiftTheme,
+    icon: Handle,
+    text: impl Into<String>,
+    class: ButtonClass,
+    press: Option<Message>,
+    width: Length,
+) -> Focusable<'a, Message> {
+    let t = theme.tokens();
+    // Disabled text says more than its colour alone
+    let tint = match (class, &press) {
+        (_, None) => TextClass::Disabled,
+        (ButtonClass::Primary, _) => TextClass::OnAccent,
+        _ => TextClass::Body,
+    };
+    let label = Label::new(theme, FontRole::Value, t.typography.label_size.0, text);
+    let content = row![icons::icon(icon, t.icon.sm, tint), label]
+        .spacing(t.space.sm.0)
+        .align_y(Alignment::Center);
+    let button = button(container(content).center_x(width).center_y(Length::Fill))
+        .padding([0.0, t.space.xl.0])
+        .height(t.control.action_height.0)
+        .class(class);
+    control(button, press)
+}
+
 /// `content` behind a thin vertical scrollbar
 pub(super) fn scroll<'a, Message>(
     theme: &SiftTheme,
@@ -241,4 +269,27 @@ where
         .text_size(t.typography.label_size.0)
         .text_line_height(t.typography.line_tight)
         .padding([t.space.sm.0, t.space.md.0])
+}
+
+/// The options before and after `selected`, for the arrow keys
+pub(super) fn neighbours<T: Clone + PartialEq>(options: &[T], selected: &T) -> [Option<T>; 2] {
+    let at = options.iter().position(|option| option == selected);
+    let near = |at: Option<usize>| options.get(at?).cloned();
+    [
+        near(at.and_then(|at| at.checked_sub(1))),
+        near(at.and_then(|at| at.checked_add(1))),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbours_stop_at_both_ends() {
+        let options = [1, 2, 3];
+        assert_eq!(neighbours(&options, &1), [None, Some(2)]);
+        assert_eq!(neighbours(&options, &3), [Some(2), None]);
+        assert_eq!(neighbours(&options, &4), [None, None]);
+    }
 }
