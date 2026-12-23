@@ -98,3 +98,9 @@ panic_in_result_fn = "deny"
 panic = "deny"
 exit = "deny"
 as_conversions = "deny"
+
+# Every Linux test binary embeds its debug info, and full debug info filled the CI
+# runners' disks. Backtraces, breakpoints and stepping still work. To inspect
+# variables in a debugger, build with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
