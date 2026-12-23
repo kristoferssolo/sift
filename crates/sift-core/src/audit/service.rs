@@ -2,7 +2,7 @@
 
 use std::{future::pending, sync::Arc};
 
-use sift_filter::{BaseTypes, Document};
+use sift_filter::Document;
 use sift_game::Game;
 use tokio::{
     select,
@@ -14,6 +14,7 @@ use crate::{
     audit::{
         Audit, AuditState, GameAudit, Notice, Request, Status,
         compare::{AuditPrices, Found, GRACE, Input, Known, Work},
+        desk::{Asked, Desk, Wish},
         plan::Change,
     },
     filter_editor::{
@@ -21,6 +22,7 @@ use crate::{
         TierRequest,
     },
     pricing::WallClock,
+    settings::Preferences,
 };
 
 /// Seconds between looks at the pricing service while it replaces stale
@@ -31,6 +33,8 @@ const POLLS: u64 = GRACE / POLL;
 /// Seconds between looks after that
 const SLOW_POLL: u64 = 60;
 
+const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
+
 /// Compares the open filters with current prices
 pub struct AuditService<P, W> {
     prices: Arc<P>,
@@ -38,50 +42,10 @@ pub struct AuditService<P, W> {
     filters: watch::Receiver<OpenFilters>,
     edits: Requests,
     state: watch::Sender<AuditState>,
+    /// Tells whose prices to compare with
+    preferences: watch::Receiver<Preferences>,
     desks: PerGame<Desk>,
     last_id: u64,
-}
-
-/// One game's audit
-#[derive(Default)]
-struct Desk {
-    bases: Option<Arc<BaseTypes>>,
-    status: Status,
-    /// What a [`Status::Ready`] was made from
-    known: Option<Known>,
-    /// Moves that wait until the prices turn out to be the same
-    wish: Option<Wish>,
-    /// The request the filter editor has not answered yet
-    asked: Option<Asked>,
-    told: Option<Told>,
-    answered: u64,
-    busy: bool,
-    /// How often in a row the prices were stale
-    polls: u64,
-}
-
-/// What the newest request led to
-struct Told {
-    notice: Notice,
-    /// The version of the filter it was open with; an edit after that makes
-    /// the notice old news
-    of: Option<Arc<Document>>,
-}
-
-/// A change for the filter editor
-struct Wish {
-    /// The version it is for
-    of: Arc<Document>,
-    change: TierChange,
-    /// What to tell once it is done
-    done: Notice,
-}
-
-#[derive(Clone, Copy)]
-struct Asked {
-    id: u64,
-    /// What to tell once it is done
-    done: Notice,
 }
 
 impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
@@ -102,6 +66,7 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
             filters,
             edits,
             state,
+            preferences: Preferences::unchanging(),
             desks: PerGame::default(),
             last_id: 0,
         }
@@ -114,6 +79,13 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
         self
     }
 
+    /// Use the league and currency of `preferences`, also after they change
+    #[must_use]
+    pub fn with_preferences(mut self, preferences: watch::Receiver<Preferences>) -> Self {
+        self.preferences = preferences;
+        self
+    }
+
     /// Keep the audit of the game in `shown` up to date and run requests,
     /// until every sender is dropped
     ///
@@ -123,6 +95,9 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
         mut requests: mpsc::Receiver<Request>,
         mut shown: watch::Receiver<Option<Game>>,
     ) {
+        for game in GAMES {
+            self.follow(game);
+        }
         let mut game = *shown.borrow_and_update();
         let mut work = game.and_then(|game| self.start(game, None));
         // When to look at the prices again
@@ -169,6 +144,17 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
                         work = self.start(game, work.take());
                     }
                 }
+                Ok(()) = self.preferences.changed() => {
+                    for changed in GAMES {
+                        let moved = self.follow(changed);
+                        if moved && game == Some(changed) {
+                            // Stops the request for the other league
+                            drop(work.take());
+                            due = None;
+                            work = self.start(changed, None);
+                        }
+                    }
+                }
                 found = async {
                     match &mut work {
                         Some(work) => work.finish().await,
@@ -187,6 +173,16 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
         }
     }
 
+    /// Take the league and currency in use for `game`; whether the league is
+    /// another one or ended
+    fn follow(&mut self, game: Game) -> bool {
+        let chosen = Arc::clone(self.preferences.borrow_and_update().game(game));
+        let desk = self.desks.get_mut(game);
+        let moved = desk.follow(chosen);
+        self.publish(game);
+        moved
+    }
+
     /// Compare the filter of `game` with its prices, on other threads,
     /// instead of what is `running`
     fn start(&mut self, game: Game, running: Option<Work>) -> Option<Work> {
@@ -203,6 +199,15 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
             self.publish(game);
             return None;
         };
+        if desk.chosen.league_ended {
+            desk.known = None;
+            desk.status = Status::LeagueEnded;
+            desk.busy = false;
+            self.refuse(game);
+            self.publish(game);
+            return None;
+        }
+        let league = desk.chosen.league.clone();
         let known = desk.known.clone().filter(|known| !known.is_old(now));
         let outdated =
             |known: &Known| !Arc::ptr_eq(&known.document, &document) || known.is_expired(now);
@@ -217,7 +222,7 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
             bases,
             known,
         };
-        let start = |input| Work::start(Arc::clone(&self.prices), game, input);
+        let start = |input| Work::start(Arc::clone(&self.prices), (game, league), input);
         Some(match running.filter(|work| work.game == game) {
             Some(work) => match work.replace(input) {
                 Ok(()) => work,
@@ -231,8 +236,11 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
     fn take(&mut self, game: Game, found: Found) -> Option<u64> {
         let now = self.clock.unix_now();
         let current = self.is_current(game);
+        let chosen = Arc::clone(self.preferences.borrow().game(game));
         let desk = self.desks.get_mut(game);
-        let same = matches!(found, Found::Same);
+        // The settings may have changed at the same moment, and `follow` is
+        // only next
+        let same = matches!(found, Found::Same) && desk.is_for_league_of(&chosen);
         let wish = desk.wish.take();
         desk.busy = false;
         let due = match found {
@@ -395,7 +403,7 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
     /// The `compared` game is about to be compared again, and its answer
     /// shows together with the new list.
     fn take_answers(&mut self, compared: Option<Game>) {
-        for game in [Game::Poe1, Game::Poe2] {
+        for game in GAMES {
             let open = self.filters.borrow().get(game).clone();
             let answer = open.as_ref().and_then(|open| open.answer);
             let document = open.map(|open| open.document);
@@ -434,6 +442,7 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
             .and_then(|open| open.undo.as_ref());
         let audit = GameAudit {
             status: desk.status.clone(),
+            currency: desk.chosen.currency,
             notice: desk.told.as_ref().map(|told| told.notice),
             undo: undo.cloned(),
             answered: desk.answered,
@@ -448,13 +457,6 @@ impl<P: AuditPrices, W: WallClock> AuditService<P, W> {
             }
             changed
         });
-    }
-}
-
-impl Desk {
-    fn answer(&mut self, notice: Notice, of: Option<Arc<Document>>) {
-        self.told = Some(Told { notice, of });
-        self.answered = self.answered.saturating_add(1);
     }
 }
 

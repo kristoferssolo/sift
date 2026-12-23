@@ -271,7 +271,9 @@ impl TabModule for State {
         let from = match &self.boards.get(context.theme.game()).audit.status {
             Status::Ready(list) => list.fetched_at,
             Status::Stale(at) => *at,
-            Status::NoFilter | Status::Loading | Status::Failed => return None,
+            Status::NoFilter | Status::Loading | Status::Failed | Status::LeagueEnded => {
+                return None;
+            }
         };
         clock::ages_change([from].into_iter(), context.now)
     }

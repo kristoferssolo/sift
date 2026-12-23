@@ -301,6 +301,7 @@ fn states(game: Game) -> Vec<Ui> {
         },
         status(Status::Loading),
         status(Status::Failed),
+        status(Status::LeagueEnded),
         status(Status::Stale(NOW - 7200)),
         status(Status::NoFilter),
     ];
@@ -387,7 +388,12 @@ fn keys_and_clicks_reach_every_control_in_order() {
 
 #[test]
 fn edits_can_be_saved_and_undone_whatever_the_prices_do() {
-    for status in [Status::Loading, Status::Failed, Status::Stale(NOW - 7200)] {
+    for status in [
+        Status::Loading,
+        Status::Failed,
+        Status::LeagueEnded,
+        Status::Stale(NOW - 7200),
+    ] {
         let reachable = |modified, audit: &GameAudit| {
             let mut tester = Tester::new(Game::Poe1, audit);
             tester.file(modified, None);

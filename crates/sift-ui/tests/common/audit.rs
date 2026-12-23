@@ -83,6 +83,7 @@ pub fn ready(categories: Vec<Category>) -> GameAudit {
     GameAudit {
         status: Status::Ready(Arc::new(Audit {
             categories,
+            divine: Some(200.0),
             fetched_at: NOW - 180,
             credit: Source::PoeNinja.credit(),
         })),

@@ -9,13 +9,16 @@ use std::{
 };
 
 use sift_filter::{BaseTypes, Document};
-use sift_game::Game;
+use sift_game::{Game, LeagueId};
 use sift_net::HttpTransport;
-use sift_pricing::{NinjaFeed, PriceBook};
+use sift_pricing::{DIVINE_ORB, NinjaFeed, PriceBook};
 use tokio::task::{JoinHandle, spawn_blocking};
 
 use crate::{
-    audit::{Audit, plan::categories},
+    audit::{
+        Audit,
+        plan::{categories, unit},
+    },
     pricing::{Age, Fetched, PricingService, WallClock},
 };
 
@@ -25,21 +28,21 @@ pub(super) const GRACE: u64 = 15;
 
 /// Where the audit's prices come from
 pub trait AuditPrices: Send + Sync + 'static {
-    /// The prices of the league the user plays, or `None` when they are not
-    /// to be had
-    fn prices(&self, game: Game) -> impl Future<Output = Option<Fetched<PriceBook>>> + Send;
+    /// The prices of `league`, or `None` when they are not to be had
+    fn prices(
+        &self,
+        game: Game,
+        league: &LeagueId,
+    ) -> impl Future<Output = Option<Fetched<PriceBook>>> + Send;
 
     /// The user asks to try again
     fn retry(&self) {}
 }
 
 impl<T: HttpTransport + 'static, W: WallClock> AuditPrices for PricingService<T, W> {
-    async fn prices(&self, game: Game) -> Option<Fetched<PriceBook>> {
-        let book = async {
-            let league = self.league(game).await?;
-            self.price_book(game, &league.league.id).await
-        };
-        book.await
+    async fn prices(&self, game: Game, league: &LeagueId) -> Option<Fetched<PriceBook>> {
+        self.price_book(game, league)
+            .await
             .inspect_err(|error| tracing::debug!(%error, "no prices to audit with"))
             .ok()
     }
@@ -96,10 +99,19 @@ pub(super) struct Work {
 
 impl Work {
     /// Compare on other threads
-    pub(super) fn start<P: AuditPrices>(prices: Arc<P>, game: Game, input: Input) -> Self {
+    pub(super) fn start<P: AuditPrices>(
+        prices: Arc<P>,
+        (game, league): (Game, LeagueId),
+        input: Input,
+    ) -> Self {
         let wanted = Arc::new(AtomicBool::new(true));
         let input = Arc::new(Mutex::new(Some(input)));
-        let compared = compare(prices, game, Arc::clone(&input), Arc::clone(&wanted));
+        let compared = compare(
+            prices,
+            (game, league),
+            Arc::clone(&input),
+            Arc::clone(&wanted),
+        );
         Self {
             game,
             task: tokio::spawn(compared),
@@ -153,11 +165,11 @@ pub(super) enum Found {
 /// the known comparison did
 async fn compare<P: AuditPrices>(
     prices: Arc<P>,
-    game: Game,
+    (game, league): (Game, LeagueId),
     input: Arc<Mutex<Option<Input>>>,
     wanted: Arc<AtomicBool>,
 ) -> Found {
-    let Some(book) = prices.prices(game).await else {
+    let Some(book) = prices.prices(game, &league).await else {
         return Found::NoPrices;
     };
     if book.age == Age::Stale {
@@ -185,6 +197,7 @@ async fn compare<P: AuditPrices>(
         let categories = categories(&document, &bases, &book.value, wanted)?;
         let audit = Audit {
             categories,
+            divine: book.value.rates().rate(DIVINE_ORB, unit(game)),
             fetched_at: book.fetched_at,
             credit: book.source.credit(),
         };

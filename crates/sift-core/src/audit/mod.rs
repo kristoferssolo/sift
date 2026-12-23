@@ -10,6 +10,7 @@
 //! file changes only when the user saves, as for every other edit.
 
 mod compare;
+mod desk;
 mod evidence;
 mod ladder;
 mod limits;
@@ -26,7 +27,7 @@ pub use crate::audit::{
     plan::{Category, Change, Direction, Hides, TierLimit, unit},
     service::AuditService,
 };
-use crate::{PerGame, filter_editor::TierMoves};
+use crate::{PerGame, filter_editor::TierMoves, settings::Currency};
 
 /// The audit of each game
 pub type AuditState = PerGame<GameAudit>;
@@ -35,6 +36,9 @@ pub type AuditState = PerGame<GameAudit>;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameAudit {
     pub status: Status,
+    /// The currency the user wants prices in; those of less than one
+    /// [`Audit::divine`] stay in the game's [`unit()`]
+    pub currency: Currency,
     /// What the newest request led to
     pub notice: Option<Notice>,
     /// The moves [`Request::Undo`] takes back; `None` when the filter's
@@ -56,6 +60,8 @@ pub enum Status {
     Loading,
     /// No prices are to be had
     Failed,
+    /// The user's league ended, so nothing has a price there
+    LeagueEnded,
     /// The newest prices are too old to go by; they are from this Unix
     /// second
     Stale(u64),
@@ -66,6 +72,8 @@ pub enum Status {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Audit {
     pub categories: Vec<Category>,
+    /// What a divine orb costs, in the game's [`unit()`]
+    pub divine: Option<f64>,
     /// Unix second the prices are from
     pub fetched_at: u64,
     /// The credit to show with the prices

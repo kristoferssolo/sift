@@ -1,15 +1,55 @@
 //! How the economy tab words prices, limits, categories and notices
 
-use sift_core::audit::{Category, GameAudit, Hides, Notice, TierLimit};
+use std::iter;
+
+use sift_core::{
+    audit::{Category, Change, GameAudit, Hides, Notice, Status, TierLimit},
+    settings::Currency,
+};
 use sift_game::Game;
 
 use crate::tabs::price::text::decimal;
 
-/// The short name of the currency prices are in
-pub(super) const fn unit(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "Chaos",
-        Game::Poe2 => "Exalted",
+/// The currencies prices show in
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Units {
+    /// The short name of the game's currency
+    base: &'static str,
+    /// What a divine orb costs in it; `None` to show no divine orbs
+    divine: Option<f64>,
+}
+
+impl Units {
+    /// The currencies the user wants for the prices of `audit`
+    pub(super) fn new(game: Game, audit: &GameAudit) -> Self {
+        let divine = match (&audit.status, audit.currency) {
+            (Status::Ready(list), Currency::Divine) => list.divine,
+            _ => None,
+        };
+        let base = match game {
+            Game::Poe1 => "Chaos",
+            Game::Poe2 => "Exalted",
+        };
+        Self { base, divine }
+    }
+
+    /// The digits and the currency of `value`: divine orbs from one of them
+    /// on, as in a price check
+    fn split(self, value: f64) -> (String, &'static str) {
+        match self.divine {
+            Some(divine) if value >= divine => (amount(value / divine), "Divine"),
+            _ => (amount(value), self.base),
+        }
+    }
+
+    /// The price of the item that `change` moves
+    pub(super) fn price(self, change: &Change) -> String {
+        let units = Self {
+            divine: self.divine.filter(|_| !change.is_divine_orb()),
+            ..self
+        };
+        let (amount, unit) = units.split(change.price);
+        format!("{amount} {unit}")
     }
 }
 
@@ -26,16 +66,39 @@ pub(super) fn amount(value: f64) -> String {
     }
 }
 
-/// The prices each of `tiers` is for, such as `T2 · 10 to under 100`; the
-/// first one names the currency
-pub(super) fn limits(tiers: &[TierLimit], game: Game) -> Vec<String> {
-    let above = std::iter::once(None).chain(tiers.iter().map(|tier| tier.from));
-    let ranges = tiers.iter().zip(above).map(|(tier, above)| {
+/// The prices each of `tiers` is for, such as `T2 · 10 to under 100`
+///
+/// The first one names the currency, and with a second currency every one
+/// does.
+pub(super) fn limits(tiers: &[TierLimit], units: Units) -> Vec<String> {
+    let limits: Vec<_> = tiers
+        .iter()
+        .map(|tier| tier.from.map(|from| units.split(from)))
+        .collect();
+    let mut used = limits.iter().flatten().map(|(_, unit)| unit);
+    let first = used.next();
+    let mixed = used.any(|unit| Some(unit) != first);
+    let named = |(amount, unit): &(String, &str)| {
+        if mixed {
+            format!("{amount} {unit}")
+        } else {
+            amount.clone()
+        }
+    };
+    let above = iter::once(None).chain(limits.iter().map(Option::as_ref));
+    let ranges = tiers.iter().zip(&limits).zip(above);
+    let ranges = ranges.map(|((tier, from), above)| {
         let name = &tier.name;
-        match (tier.from.map(amount), above.map(amount)) {
-            (Some(from), None) => format!("{name} · {from}+ {}", unit(game)),
-            (Some(from), Some(above)) => format!("{name} · {from} to under {above}"),
-            (None, Some(above)) => format!("{name} · Below {above}"),
+        match (from, above) {
+            (Some((from, unit)), None) => format!("{name} · {from}+ {unit}"),
+            // One currency for both ends is named once
+            (Some((from, unit)), Some(above)) if *unit == above.1 => {
+                format!("{name} · {from} to under {}", named(above))
+            }
+            (Some(from), Some(above)) => {
+                format!("{name} · {} to under {}", named(from), named(above))
+            }
+            (None, Some(above)) => format!("{name} · Below {}", named(above)),
             (None, None) => format!("{name} · Any price"),
         }
     });
@@ -100,7 +163,20 @@ pub(super) fn nothing(shown: Option<&Category>, all: &[Category]) -> &'static st
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use sift_core::audit::{Audit, Direction};
+    use sift_filter::Document;
+    use sift_pricing::Source;
+
     use super::*;
+
+    fn tier(name: &str, from: Option<f64>) -> TierLimit {
+        TierLimit {
+            name: name.to_owned(),
+            from,
+        }
+    }
 
     #[test]
     fn amounts_keep_their_first_digits() {
@@ -123,20 +199,64 @@ mod tests {
 
     #[test]
     fn limits_read_from_the_most_valuable_tier_down() {
-        let tier = |name: &str, from| TierLimit {
-            name: name.to_owned(),
-            from,
-        };
         let tiers = [
             tier("S", Some(100.0)),
             tier("A", Some(10.0)),
             tier("B", None),
         ];
         let expected = ["S · 100+ Exalted", "A · 10 to under 100", "B · Below 10"];
-        assert_eq!(limits(&tiers, Game::Poe2), expected);
-        assert_eq!(limits(&tiers[..1], Game::Poe1), ["S · 100+ Chaos"]);
-        assert_eq!(limits(&tiers[2..], Game::Poe1), ["B · Any price"]);
-        assert_eq!(limits(&[], Game::Poe1), [""; 0]);
+        let units = |base, divine| Units { base, divine };
+        let base = units("Exalted", None);
+        assert_eq!(limits(&tiers, base), expected);
+        assert_eq!(limits(&tiers[..1], base), ["S · 100+ Exalted"]);
+        assert_eq!(limits(&tiers[2..], base), ["B · Any price"]);
+        assert_eq!(limits(&[], base), [""; 0]);
+
+        // Too cheap for divine orbs
+        assert_eq!(limits(&tiers, units("Exalted", Some(500.0))), expected);
+        let mixed = [
+            "S · 2+ Divine",
+            "A · 10 Chaos to under 2 Divine",
+            "B · Below 10 Chaos",
+        ];
+        assert_eq!(limits(&tiers, units("Chaos", Some(50.0))), mixed);
+        let five = [tiers[0].clone(), tiers[1].clone(), tier("B", Some(2.0))];
+        let last = limits(&five, units("Chaos", Some(50.0))).pop();
+        assert_eq!(last.as_deref(), Some("B · 2 to under 10 Chaos"));
+        let divine = ["S · 20+ Divine", "A · 2 to under 20", "B · Below 2"];
+        assert_eq!(limits(&tiers, units("Chaos", Some(5.0))), divine);
+    }
+
+    #[test]
+    fn prices_follow_the_currency_the_user_wants() {
+        let list = Audit {
+            categories: Vec::new(),
+            divine: Some(200.0),
+            fetched_at: 0,
+            credit: Source::PoeNinja.credit(),
+        };
+        let audit = |currency| GameAudit {
+            status: Status::Ready(Arc::new(list.clone())),
+            currency,
+            ..GameAudit::default()
+        };
+        let document = Document::parse("Show\n", Game::Poe1);
+        let rule = document.blocks().next().unwrap().id();
+        let change = |base: &str, price| Change {
+            base: base.to_owned(),
+            price,
+            from: "T2".to_owned(),
+            to: "T1".to_owned(),
+            direction: Direction::Raise,
+            hides: Hides::Nothing,
+            route: (rule, rule),
+        };
+        let divine = Units::new(Game::Poe1, &audit(Currency::Divine));
+        assert_eq!(divine.price(&change("Sacred Orb", 300.0)), "1.5 Divine");
+        assert_eq!(divine.price(&change("Sacred Orb", 199.0)), "199 Chaos");
+        assert_eq!(divine.price(&change("Divine Orb", 200.0)), "200 Chaos");
+        let base = Units::new(Game::Poe2, &audit(Currency::Base));
+        assert_eq!(base.price(&change("Sacred Orb", 300.0)), "300 Exalted");
     }
 
     #[test]

@@ -50,9 +50,9 @@ struct Market {
 }
 
 impl AuditPrices for Market {
-    async fn prices(&self, game: Game) -> Option<Fetched<PriceBook>> {
+    async fn prices(&self, game: Game, league: &LeagueId) -> Option<Fetched<PriceBook>> {
         tokio::time::sleep(self.delay).await;
-        let league = LeagueId("Standard".to_owned());
+        let league = league.clone();
         let books = match game {
             Game::Poe1 => vec![(NinjaFeed::Poe1 { league }, POE1_MARKET)],
             Game::Poe2 => POE2_MARKET
@@ -102,5 +102,6 @@ pub fn audit(
         channels.audit.clone(),
     )
     .with_filter(filter)
+    .with_preferences(channels.preferences.subscribe())
     .serve(received, channels.audit_shown.clone())
 }

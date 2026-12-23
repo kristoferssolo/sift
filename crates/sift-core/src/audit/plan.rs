@@ -21,7 +21,7 @@ use sift_filter::{
 };
 use sift_game::Game;
 use sift_item::{Item, Language};
-use sift_pricing::{CHAOS_ORB, EXALTED_ORB, Price, PriceBook};
+use sift_pricing::{CHAOS_ORB, DIVINE_ORB, EXALTED_ORB, Price, PriceBook};
 
 use crate::audit::{
     evidence::{Evidence, evidence},
@@ -97,6 +97,12 @@ pub enum Hides {
 }
 
 impl Change {
+    /// Whether it is about divine orbs, whose price in themselves says nothing
+    #[must_use]
+    pub fn is_divine_orb(&self) -> bool {
+        self.base == DIVINE_ORB
+    }
+
     pub(super) fn step(&self) -> BaseMove {
         let (from, to) = self.route;
         BaseMove {

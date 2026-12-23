@@ -4,8 +4,9 @@
 //! [`SettingsService::serve`] owns `settings.toml`. Views send [`Request`]s
 //! and draw the [`SettingsState`] that comes back on a `watch` channel. The
 //! choices in use go out on a second one as [`Preferences`], which changes
-//! only when a choice does: the price checker and the filter editor follow
-//! it, and the platform layer reads the hotkeys to register from it.
+//! only when a choice does: the price checker, the filter editor and the
+//! economy audit follow it, and the platform layer reads the hotkeys to
+//! register from it.
 //!
 //! A change shows at once and is written by one writer at a time. Changes
 //! that come during a write share the next one, so the file always ends up
