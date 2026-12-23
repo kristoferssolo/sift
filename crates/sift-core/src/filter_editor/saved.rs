@@ -33,6 +33,12 @@ impl SavedFilter {
         self.game
     }
 
+    /// The base types of the game's items
+    #[must_use]
+    pub const fn bases(&self) -> &Arc<BaseTypes> {
+        &self.bases
+    }
+
     /// Use `document` for verdicts from now on; one for the other game
     /// counts as no filter
     pub fn replace(&self, document: Option<Arc<Document>>) {

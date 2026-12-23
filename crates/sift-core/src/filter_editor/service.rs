@@ -11,7 +11,7 @@ use tokio::{sync::watch, task::spawn_blocking};
 use crate::{
     filter_editor::{
         FilterAction, FilterRequest, FilterSession, FilterState, FilterView, Focus, Inbox, Notice,
-        SavedFilter, Unreadable,
+        OpenFilter, OpenFilters, SavedFilter, TierChange, TierRequest, Unreadable,
     },
     price_check::{CheckId, PriceCheckState},
 };
@@ -23,6 +23,7 @@ pub struct FilterEditor {
     /// Read for the item the editor is about, and written when a save
     /// changes that item's verdict
     price_check: watch::Sender<PriceCheckState>,
+    open: watch::Sender<OpenFilters>,
 }
 
 /// One game's filter file and what is open of it
@@ -35,6 +36,8 @@ struct Desk {
     /// Kept for a file that loads only later
     item: Option<Item>,
     notice: Option<Notice>,
+    /// The newest tier request and whether it was done
+    answer: Option<(u64, bool)>,
 }
 
 struct Opened {
@@ -52,7 +55,7 @@ impl FilterEditor {
     /// An editor without filters that publishes to `state` and follows the
     /// checks of `price_check`
     #[must_use]
-    pub const fn new(
+    pub fn new(
         state: watch::Sender<FilterState>,
         price_check: watch::Sender<PriceCheckState>,
     ) -> Self {
@@ -60,7 +63,14 @@ impl FilterEditor {
             games: Vec::new(),
             state,
             price_check,
+            open: watch::Sender::default(),
         }
+    }
+
+    /// The filters with their edits, for the economy audit
+    #[must_use]
+    pub fn open_filters(&self) -> watch::Receiver<OpenFilters> {
+        self.open.subscribe()
     }
 
     /// Edit the filter file at `path`
@@ -80,6 +90,7 @@ impl FilterEditor {
             opened: Err(Unreadable::Missing),
             item: None,
             notice: None,
+            answer: None,
         });
         self
     }
@@ -177,6 +188,13 @@ impl FilterEditor {
             }
             changed
         });
+        self.open.send_if_modified(|open| {
+            let mut changed = false;
+            for desk in &self.games {
+                changed |= desk.show_edits(open.get_mut(desk.filter.game()));
+            }
+            changed
+        });
         let views = self
             .games
             .iter()
@@ -243,6 +261,7 @@ impl Desk {
             FilterAction::Overwrite => self.overwrite(),
             FilterAction::Restore(taken) => self.restore(taken),
             FilterAction::Dismiss => None,
+            FilterAction::Tiers(request) => self.change_tiers(request),
             action => self
                 .opened
                 .as_mut()
@@ -250,6 +269,51 @@ impl Desk {
                 .and_then(|opened| opened.run(action)),
         };
         self.share();
+    }
+
+    /// Move tiers or take that back, if `request` is about this version
+    fn change_tiers(&mut self, TierRequest { id, of, change }: TierRequest) -> Option<Notice> {
+        let session = self.opened.as_mut().ok().map(|opened| &mut opened.session);
+        let session = session.filter(|session| Arc::ptr_eq(session.shared(), &of));
+        let done = session.is_some_and(|session| match change {
+            TierChange::Move(moves) => session
+                .move_tiers(moves)
+                .inspect_err(|error| tracing::warn!(%error, "could not move the tiers"))
+                .is_ok(),
+            TierChange::Undo => {
+                let undo = session.last_moves().is_some();
+                if undo {
+                    session.undo();
+                }
+                undo
+            }
+        });
+        self.answer = Some((id, done));
+        // The audit tells the user; what the filter tab said still holds
+        self.notice.take()
+    }
+
+    /// Bring `known` up to date; whether it was not
+    ///
+    /// Some of what is open, such as the item, changes without any news for
+    /// others.
+    fn show_edits(&self, known: &mut Option<OpenFilter>) -> bool {
+        let session = self.opened.as_ref().ok().map(|opened| &opened.session);
+        let same = match (known.as_ref(), session) {
+            (None, None) => true,
+            (Some(known), Some(session)) => {
+                Arc::ptr_eq(&known.document, session.shared()) && known.answer == self.answer
+            }
+            _ => false,
+        };
+        if !same {
+            *known = session.map(|session| OpenFilter {
+                document: Arc::clone(session.shared()),
+                undo: session.last_moves().cloned(),
+                answer: self.answer,
+            });
+        }
+        !same
     }
 
     /// Load the file; the edits go only once it loaded
@@ -352,7 +416,8 @@ impl Opened {
             FilterAction::Overwrite
             | FilterAction::Reload
             | FilterAction::Restore(_)
-            | FilterAction::Dismiss => {}
+            | FilterAction::Dismiss
+            | FilterAction::Tiers(_) => {}
         }
         None
     }

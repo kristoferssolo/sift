@@ -19,8 +19,10 @@ mod session;
 
 use std::{sync::Arc, time::SystemTime};
 
-use sift_filter::{Edit, EditError};
+use sift_filter::{BaseMove, Document, Edit, EditError};
 use sift_game::Game;
+
+use crate::PerGame;
 
 pub use crate::filter_editor::{
     queue::{Inbox, Requests, requests},
@@ -153,6 +155,47 @@ pub enum FilterAction {
     Restore(SystemTime),
     /// Take the notice away
     Dismiss,
+    /// What the economy audit asks; answered in [`OpenFilter::answer`]
+    Tiers(TierRequest),
+}
+
+/// Base types to move between the tiers of one `$type`
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TierMoves {
+    pub kind: String,
+    pub moves: Vec<BaseMove>,
+}
+
+/// A change of tiers for one version of a filter
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TierRequest {
+    /// Names the request in its answer
+    pub id: u64,
+    /// The version it was made for; for any other, nothing happens
+    pub of: Arc<Document>,
+    pub change: TierChange,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TierChange {
+    /// Make every move in one undo step, or none
+    Move(TierMoves),
+    /// Take the latest edit back, if it was a [`TierChange::Move`]
+    Undo,
+}
+
+/// The filters being edited, for services that read them whole
+pub type OpenFilters = PerGame<Option<OpenFilter>>;
+
+/// One game's filter with every edit so far
+#[derive(Clone, Debug)]
+pub struct OpenFilter {
+    /// A new pointer for each version
+    pub document: Arc<Document>,
+    /// The moves that [`TierChange::Undo`] would take back
+    pub undo: Option<TierMoves>,
+    /// The newest [`TierRequest`] and whether it was done
+    pub answer: Option<(u64, bool)>,
 }
 
 impl FilterRequest {

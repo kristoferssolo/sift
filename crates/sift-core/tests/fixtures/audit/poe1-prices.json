@@ -1,0 +1,66 @@
+{
+  "currencyOverviews": [
+    {
+      "type": "Currency",
+      "lines": [
+        { "name": "Mirror of Kalandra", "chaos": 240000, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Sacred Orb", "chaos": 900, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Divine Orb", "chaos": 180, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Ancient Orb", "chaos": 95, "graph": [0, 10, 60, 150, 220, 240, 250] },
+        { "name": "Orb of Annulment", "chaos": 28, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Exalted Orb", "chaos": 14, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Awakened Sextant", "chaos": 6, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Alteration", "chaos": 2.5, "graph": [0, 1, -2, 0, 3, 1, 6150] },
+        { "name": "Gemcutter's Prism", "chaos": 1.4, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Unmaking", "chaos": 1.2, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Chaos Orb", "chaos": 1, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Regal Orb", "chaos": 0.9, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Binding", "chaos": 0.9, "graph": [0, 10, 60, 150, 220, 240, 250] },
+        { "name": "Orb of Regret", "chaos": 60, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Vaal Orb", "chaos": 0.5, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Blessed Orb", "chaos": 0.4, "graph": [0, -30, -55, -60, -62, -64, -65] },
+        { "name": "Orb of Scouring", "chaos": 0.015, "graph": [0, -30, -55, -60, -62, -64, -65] },
+        { "name": "Orb of Alchemy", "chaos": 0.12, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Chromatic Orb", "chaos": 30, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Chance", "chaos": 0.06, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Jeweller's Orb", "chaos": 0.05, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Fusing", "chaos": 0.03, "graph": [0, -30, -55, -60, -62, -64, -65] },
+        { "name": "Orb of Augmentation", "chaos": 0.02, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Orb of Transmutation", "chaos": 0.01, "graph": [0, 2, -1, 3, 1, 2, 1] }
+      ]
+    },
+    {
+      "type": "Fragment",
+      "lines": [
+        { "name": "The Maven's Writ", "chaos": 90, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Awakening Fragment", "chaos": 20, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Cosmic Fragment", "chaos": 15, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Mortal Rage", "chaos": 4, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Mortal Hope", "chaos": 3, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Sacrifice at Midnight", "chaos": 2, "graph": [0, 2, -1, 3, 1, 2, 1] }
+      ]
+    }
+  ],
+  "itemOverviews": [
+    {
+      "type": "DivinationCard",
+      "lines": [
+        { "name": "House of Mirrors", "chaos": 2600, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Doctor", "chaos": 1500, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Fiend", "chaos": 900, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Patient", "chaos": 320, "graph": [0, 10, 60, 150, 220, 240, 250] },
+        { "name": "The Lover", "chaos": 200, "graph": [null, null, null, null, 0, 4, 2] },
+        { "name": "The Nurse", "chaos": 110, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Saint's Treasure", "chaos": 22, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Enlightened", "chaos": 14, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Seven Years Bad Luck", "chaos": 9, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Wretched", "chaos": 6, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "The Hoarder", "chaos": 4, "graph": [0, -30, -55, -60, -62, -64, -65] },
+        { "name": "The Gambler", "chaos": 1, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Humility", "chaos": 0.8, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Rain of Chaos", "chaos": 0.5, "graph": [0, 2, -1, 3, 1, 2, 1] },
+        { "name": "Loyalty", "chaos": 0.3, "graph": [0, 2, -1, 3, 1, 2, 1] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+# Economy tiers
+# Written by hand for Sift's economy audit tests and demo
+
+#--- Currency ------------------------------------------------------------------
+
+# Bigger stacks have rules of their own, which stay as they are
+Show # $type->currency->stacks $tier->t1
+	Class == "Stackable Currency"
+	StackSize >= 10
+	BaseType == "Chromatic Orb" "Orb of Fusing"
+	SetFontSize 40
+
+# The Orb of Regret depends on the area, so nothing moves it
+Show # $type->currency->maps $tier->any
+	Class == "Stackable Currency"
+	AreaLevel >= 80
+	BaseType == "Orb of Regret"
+	SetFontSize 40
+
+Show # $type->currency->orbs $tier->t1
+	Class == "Stackable Currency"
+	BaseType == "Mirror of Kalandra" "Divine Orb" "Sacred Orb" "Orb of Annulment" "Blessed Orb"
+	SetFontSize 45
+	SetTextColor 255 0 0
+	SetBackgroundColor 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # $type->currency->orbs $tier->t2
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb" "Chaos Orb" "Regal Orb" "Orb of Unmaking" "Gemcutter's Prism" "Awakened Sextant" "Ancient Orb" # everyday
+	SetFontSize 40
+	SetBorderColor 200 180 120
+	PlayAlertSound 2 200
+
+Show # $type->currency->orbs $tier->t3
+	Class == "Stackable Currency"
+	BaseType == "Vaal Orb" "Orb of Regret" "Orb of Alchemy" "Orb of Scouring" "Orb of Fusing" "Chromatic Orb"
+	SetFontSize 34
+
+Hide # $type->currency->orbs $tier->t4
+	Class == "Stackable Currency"
+	BaseType == "Orb of Transmutation" "Orb of Augmentation" "Orb of Chance" "Orb of Alteration" "Jeweller's Orb" "Orb of Binding"
+
+#--- Divination cards ----------------------------------------------------------
+
+Show # $type->divination $tier->t1
+	Class == "Divination Cards"
+	BaseType == "The Doctor" "House of Mirrors" "The Fiend" "The Nurse" "The Hoarder"
+	SetFontSize 45
+	PlayAlertSound 1 300
+	PlayEffect Cyan
+
+Show # $type->divination $tier->t2
+	Class == "Divination Cards"
+	BaseType == "The Patient" "The Enlightened" "The Saint's Treasure" "Seven Years Bad Luck" "The Wretched"
+	SetFontSize 40
+
+Show # $type->divination $tier->t3
+	Class == "Divination Cards"
+	BaseType == "The Gambler" "Humility" "Rain of Chaos" "Loyalty" "The Lover"
+	SetFontSize 32
+
+Show # $type->divination $tier->restex
+	Class == "Divination Cards"
+	SetFontSize 32
+
+#--- Fragments -----------------------------------------------------------------
+
+Show # $type->fragments $tier->t1
+	Class == "Map Fragments"
+	BaseType == "The Maven's Writ" "Awakening Fragment" "Cosmic Fragment"
+	SetFontSize 42
+
+Show # $type->fragments $tier->t2
+	Class == "Map Fragments"
+	BaseType == "Sacrifice at Midnight" "Mortal Hope" "Mortal Rage"
+	SetFontSize 36

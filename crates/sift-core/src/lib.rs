@@ -1,5 +1,6 @@
 //! Layer 3 command and snapshot boundary between services and views, and
 //! the services behind it
+pub mod audit;
 pub mod capture;
 pub mod filter_editor;
 pub mod history;
@@ -14,12 +15,37 @@ use sift_trade::Whisper;
 use tokio::sync::{mpsc, watch};
 
 use crate::{
+    audit::AuditState,
     filter_editor::{FilterRequest, FilterState},
     history::HistoryState,
     price_check::{PriceCheckState, Request},
     pricing::{SystemWallClock, WallClock},
     regex::RegexState,
 };
+
+/// A value for each game
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PerGame<T> {
+    poe1: T,
+    poe2: T,
+}
+
+impl<T> PerGame<T> {
+    #[must_use]
+    pub const fn get(&self, game: Game) -> &T {
+        match game {
+            Game::Poe1 => &self.poe1,
+            Game::Poe2 => &self.poe2,
+        }
+    }
+
+    pub const fn get_mut(&mut self, game: Game) -> &mut T {
+        match game {
+            Game::Poe1 => &mut self.poe1,
+            Game::Poe2 => &mut self.poe2,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppSnapshot {
@@ -40,6 +66,8 @@ pub enum Command {
     Regex(regex::Request),
     /// Read or open past price checks
     History(history::Request),
+    /// Move items between a filter's tiers
+    Audit(audit::Request),
 }
 
 /// One action in the game client, sent once per click
@@ -102,6 +130,12 @@ pub struct CoreHandle {
     /// Past price checks, published by a
     /// [`HistoryService`](history::HistoryService)
     pub history: watch::Receiver<HistoryState>,
+    /// The economy audits, published by an
+    /// [`AuditService`](audit::AuditService)
+    pub audit: watch::Receiver<AuditState>,
+    /// The game whose audit is on screen; nothing is audited while this is
+    /// `None`
+    pub audit_shown: watch::Sender<Option<Game>>,
     /// The clock views read ages and countdowns from
     pub clock: UnixClock,
 }
@@ -121,6 +155,8 @@ pub struct Services {
     pub regex: Option<regex::Requests>,
     /// Read by [`HistoryService::serve`](history::HistoryService::serve)
     pub history: Option<mpsc::Sender<history::Request>>,
+    /// Read by [`AuditService::serve`](audit::AuditService::serve)
+    pub audit: Option<mpsc::Sender<audit::Request>>,
 }
 
 pub struct CoreChannels {
@@ -138,6 +174,10 @@ pub struct CoreChannels {
     /// Clone this into a [`HistoryService`](history::HistoryService) before
     /// [`run`] takes the channels
     pub history: watch::Sender<HistoryState>,
+    /// Clone this into an [`AuditService`](audit::AuditService)
+    pub audit: watch::Sender<AuditState>,
+    /// Clone this for [`AuditService::serve`](audit::AuditService::serve)
+    pub audit_shown: watch::Receiver<Option<Game>>,
     pub services: Services,
 }
 
@@ -150,6 +190,8 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
     let (filter, filters) = watch::channel(FilterState::default());
     let (regex, regexes) = watch::channel(RegexState::default());
     let (history, histories) = watch::channel(HistoryState::default());
+    let (audit, audits) = watch::channel(AuditState::default());
+    let (audit_shown, audit_views) = watch::channel(None);
     (
         CoreHandle {
             commands,
@@ -159,6 +201,8 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             filter: filters,
             regex: regexes,
             history: histories,
+            audit: audits,
+            audit_shown,
             clock: UnixClock::default(),
         },
         CoreChannels {
@@ -169,6 +213,8 @@ pub fn channels(game: Game) -> (CoreHandle, CoreChannels) {
             filter,
             regex,
             history,
+            audit,
+            audit_shown: audit_views,
             services: Services::default(),
         },
     )
@@ -201,6 +247,7 @@ pub async fn run(mut channels: CoreChannels) {
                 let service = channels.services.history.as_ref();
                 history::forward(service, &channels.history, request);
             }
+            Command::Audit(request) => forward(channels.services.audit.as_ref(), request),
             Command::Regex(request) => {
                 let refused = match &channels.services.regex {
                     Some(service) => service.push(request),
