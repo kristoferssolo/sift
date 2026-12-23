@@ -12,6 +12,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sift-game.workspace = true
+sift-platform-api.workspace = true
+sift-pricing.workspace = true
 etcetera.workspace = true
 sqlx.workspace = true
 serde.workspace = true

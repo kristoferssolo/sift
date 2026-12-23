@@ -2,6 +2,7 @@
 //! and asynchronous database handles
 mod database;
 mod filter;
+mod filter_folder;
 mod history;
 mod settings;
 
@@ -16,8 +17,12 @@ use thiserror::Error;
 
 pub use crate::database::{Cache, State};
 pub use crate::filter::{CHECKPOINT_LIMIT, Checkpoint, FilterChange, FilterFile};
+pub use crate::filter_folder::{filter_folders, list_filters};
 pub use crate::history::{CheckRecord, CheckSummary, History, PriceRecord};
-pub use crate::settings::Settings;
+pub use crate::settings::{
+    Currency, GameSettings, HotkeyAction, HotkeyRefused, Hotkeys, InvalidSettings, NameRefused,
+    OverlaySize, PROFILE_NAME_LIMIT, Position, Profile, Sellers, Settings,
+};
 
 #[derive(Debug)]
 pub struct AppDirs {
@@ -54,13 +59,13 @@ pub enum Error {
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error("invalid settings")]
-    Parse(#[from] toml::de::Error),
+    Invalid(#[from] InvalidSettings),
     #[error("cannot encode settings")]
     Encode(#[from] toml::ser::Error),
     #[error("invalid or unsupported settings schema")]
     Schema,
-    #[error("settings schema {0} is read-only")]
-    ReadOnly(i64),
+    #[error("settings schema {0} is from a newer Sift")]
+    NewerSettings(i64),
     #[error("database pool closed")]
     Closed,
     #[error("database operation failed")]
