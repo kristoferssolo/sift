@@ -151,8 +151,15 @@ impl Host {
     ///
     /// A busy core drops it, because a click that took effect much later
     /// would surprise the user. The regex tab waits for the string of its
-    /// newest selection, so its commands wait for room instead.
+    /// newest selection, so its commands wait for room instead. Filter
+    /// requests have a queue of their own, which always has room.
     fn send(&self, command: Command) -> Task<Message> {
+        if let Command::Filter(request) = command {
+            if self.core.filter_requests.push(request).is_err() {
+                tracing::warn!("the core is gone; dropped a filter request");
+            }
+            return Task::none();
+        }
         match self.core.commands.try_send(command) {
             Ok(()) => {}
             Err(TrySendError::Full(command @ Command::Regex(_))) => {
@@ -274,10 +281,11 @@ impl Host {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{iter, sync::Arc};
 
     use sift_core::{
         UnixClock, channels,
+        filter_editor::{self, FilterAction, FilterRequest},
         price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
         pricing::WallClock,
         regex,
@@ -414,6 +422,39 @@ mod tests {
             name: "Juicy".to_owned(),
         };
         assert_eq!(host.send(Command::Regex(change)).units(), 1, "waits");
+    }
+
+    #[test]
+    fn a_busy_core_gets_every_filter_request_in_order() {
+        let (core, mut channels) = channels(Game::Poe1);
+        let (requests, mut inbox) = filter_editor::requests();
+        channels.services.filter = Some(requests);
+        let (_shutdown_tx, shutdown) = watch::channel(false);
+        let host = Host::boot(core, shutdown, true).0;
+        let click = || Command::SelectGame(Game::Poe2);
+        while host.core.commands.try_send(click()).is_ok() {}
+        // More than the core's queue holds
+        let sent: Vec<_> = iter::repeat_n([FilterAction::Undo, FilterAction::Save], 20)
+            .flatten()
+            .collect();
+        for action in sent.clone() {
+            let game = Game::Poe1;
+            let request = Command::Filter(FilterRequest { game, action });
+            assert_eq!(host.send(request).units(), 0, "nothing waits");
+        }
+        drop(host);
+        let received = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("build test runtime")
+            .block_on(async {
+                sift_core::run(channels).await;
+                let mut received = Vec::new();
+                while let Some(request) = inbox.recv().await {
+                    received.push(request.action);
+                }
+                received
+            });
+        assert_eq!(received, sent);
     }
 
     #[test]

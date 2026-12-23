@@ -11,6 +11,7 @@
 //! A saved filter reaches the price checker through the [`SavedFilter`] both
 //! share, and the verdict of the shown price check follows at once.
 
+mod queue;
 mod rule;
 mod saved;
 mod service;
@@ -22,6 +23,7 @@ use sift_filter::{Edit, EditError};
 use sift_game::Game;
 
 pub use crate::filter_editor::{
+    queue::{Inbox, Requests, requests},
     rule::{BaseChoice, ConditionView, Fit, RuleView, TierChoice},
     saved::SavedFilter,
     service::FilterEditor,

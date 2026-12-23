@@ -60,16 +60,6 @@ impl Draft {
         request
     }
 
-    /// End the drag at a release
-    ///
-    /// A value the core has not confirmed is asked for again: a burst of
-    /// values can fill the command queue, which then drops the newest.
-    pub(super) fn release(&mut self) -> Option<FilterRequest> {
-        let request = self.value.as_ref().map(|value| value.request(self.drag));
-        self.settle();
-        request
-    }
-
     /// End the drag, so that the next value is an edit of its own
     pub(super) const fn settle(&mut self) {
         if self.dragged.take().is_some() {

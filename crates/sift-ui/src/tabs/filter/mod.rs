@@ -170,10 +170,7 @@ impl TabModule for State {
             }
             Message::PickBackup(game, taken) => self.restoring = Some((game, taken)),
             Message::KeepEdits => self.restoring = None,
-            Message::Settle => {
-                let request = self.draft.release()?;
-                return Some(Action::Command(Command::Filter(request)));
-            }
+            Message::Settle => self.draft.settle(),
             Message::TogglePaint(paint) => {
                 self.paint = (self.paint != Some(paint)).then_some(paint);
             }

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod files;
+mod queue;
 mod session;
 
 use std::{fs, sync::Arc};

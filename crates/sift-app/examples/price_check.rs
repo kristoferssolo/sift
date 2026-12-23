@@ -43,7 +43,7 @@ use clap::{Parser, ValueEnum};
 use color_eyre::eyre::Result;
 use sift_core::{
     GameAction, UnixClock,
-    filter_editor::FilterEditor,
+    filter_editor::{self, FilterEditor},
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
     regex::{self, RegexService},
@@ -239,7 +239,7 @@ fn main() -> Result<()> {
     let (actions, mut clicks) = mpsc::channel(4);
     channels.services.prices = Some(prices);
     channels.services.game = Some(actions);
-    let (filter, filter_requests) = mpsc::channel(64);
+    let (filter, filter_requests) = filter_editor::requests();
     channels.services.filter = Some(filter);
 
     let transport = Demo {

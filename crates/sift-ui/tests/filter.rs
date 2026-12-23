@@ -255,21 +255,6 @@ fn a_slider_stays_where_it_was_put_until_the_core_catches_up() {
 }
 
 #[test]
-fn a_release_repeats_a_value_the_core_never_got() {
-    let mut desk = Desk::new(Game::Poe1);
-    let rule = desk.rule().id;
-    desk.send(slide(Game::Poe1, rule, size(35)));
-    let dropped = desk.ask(slide(Game::Poe1, rule, size(37)));
-    let again = desk.ask(FilterMessage::Settle);
-    assert_eq!(again, dropped, "the same value of the same drag");
-    desk.answer(again.unwrap());
-    assert_eq!(desk.changed_lines(), ["SetFontSize 37"]);
-    assert_eq!(desk.ask(FilterMessage::Settle), None, "the core has it");
-    desk.request(FilterAction::Undo);
-    assert!(!desk.view.modified, "still one undo step");
-}
-
-#[test]
 fn unsaved_edits_survive_tabs_and_items() {
     let mut desk = Desk::new(Game::Poe1);
     let block = desk.rule().id;
