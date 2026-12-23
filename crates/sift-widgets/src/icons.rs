@@ -77,6 +77,8 @@ icons! {
     undo = strokes!("M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9");
     /// An arrow that turns forward
     redo = strokes!("m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h5");
+    /// An arrow that leads back
+    back = strokes!("M20 12H4m6-6-6 6 6 6");
     /// Two sheets of paper
     copy = strokes!("M9 8h11v13H9zM15 5V3H4v13h2");
     /// A bin

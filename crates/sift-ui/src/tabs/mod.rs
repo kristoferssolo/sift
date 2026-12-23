@@ -5,10 +5,13 @@
 //! tabs stay as they are.
 
 pub mod filter;
+pub mod history;
 mod parts;
 pub mod price;
 pub mod regex;
+mod reveal;
 
+pub use crate::tabs::reveal::reveal;
 use iced::{
     advanced::widget::Id,
     widget::{container, svg::Handle},
@@ -40,7 +43,7 @@ pub enum Action {
     OpenLink(String),
     /// Switch to another tab
     Show(Tab),
-    /// Scroll to what the tab just opened
+    /// Scroll to the open row of the tab's list
     Reveal,
     /// Put this text on the clipboard
     Copy(String),
@@ -155,7 +158,7 @@ macro_rules! unfinished {
     )+};
 }
 
-unfinished!(economy, history, settings);
+unfinished!(economy, settings);
 
 tabs! {
     #[default]

@@ -4,7 +4,9 @@
 use iced::Size;
 use sift_core::{
     Command, GameAction,
-    price_check::{CheckId, Estimate, Failure, More, PriceCheck, Prices, Request, SearchId},
+    price_check::{
+        CheckId, Estimate, Failure, More, PriceCheck, Prices, Reopened, Request, SearchId,
+    },
 };
 use sift_filter::Visibility;
 use sift_game::{Game, LeagueId};
@@ -21,6 +23,7 @@ use crate::tabs::{
         bounds::Unusable,
         chips, clock, listing,
         mods::{ModChange, ModEntry, ModList},
+        scroll::Scroll,
         text, view,
     },
 };
@@ -37,6 +40,8 @@ pub(super) struct Card {
     pub(super) rarity: TextClass,
     pub(super) verdict: Option<Visibility>,
     pub(super) estimate: Option<Estimate>,
+    /// What the past check showed that this item was opened from
+    pub(super) reopened: Option<Reopened>,
     /// The search as the controls show it; Search sends it
     pub(super) query: TradeQuery,
     mods: ModList,
@@ -48,14 +53,6 @@ pub(super) struct Card {
     /// The listing that shows its full item
     pub(super) open: Option<ListingId>,
     scroll: Scroll,
-}
-
-/// How far the user got through a search's listings
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Scroll {
-    offset: f32,
-    /// How many listings there were when scrolling last asked for more
-    asked_at: Option<usize>,
 }
 
 impl Card {
@@ -72,6 +69,7 @@ impl Card {
             rarity: text::rarity_class(item.rarity()),
             verdict: check.card.verdict,
             estimate: check.estimate.clone(),
+            reopened: check.reopened.clone(),
             query,
             mods,
             search: check.search,
@@ -127,11 +125,16 @@ impl Card {
         self.unusable().is_some() || !self.query.same_search(&self.searched)
     }
 
+    /// What the past check showed, until a current estimate replaces it
+    pub(super) fn earlier(&self) -> Option<&Reopened> {
+        self.reopened.as_ref().filter(|_| self.estimate.is_none())
+    }
+
     /// The priced listings, cheapest first
     pub(super) fn listings(&self) -> impl Iterator<Item = &Listing> {
         let results = match &self.prices {
             Prices::Listed(results) => results.listings.as_slice(),
-            Prices::Loading | Prices::Failed(_) => &[],
+            Prices::Unsearched | Prices::Loading | Prices::Failed(_) => &[],
         };
         results.iter().filter(|listing| listing.price.is_some())
     }
@@ -142,7 +145,7 @@ impl Card {
         match &self.prices {
             _ if self.is_stale() => More::None,
             Prices::Listed(results) => results.more,
-            Prices::Loading | Prices::Failed(_) => More::None,
+            Prices::Unsearched | Prices::Loading | Prices::Failed(_) => More::None,
         }
     }
 
@@ -175,6 +178,7 @@ impl Card {
             Message::OpenTrade => search_page(&self.league, &self.query)
                 .ok()
                 .map(Action::OpenLink),
+            Message::History => Some(Action::Show(Tab::History)),
             Message::EditRule => Some(Action::Show(Tab::Filter)),
             Message::ToggleListing(id) => {
                 let opened = self.open.as_ref() != Some(&id);
@@ -188,17 +192,10 @@ impl Card {
             }
             Message::More => Some(self.fetch_more()),
             Message::Scrolled { offset, near_end } => {
-                let down = offset > self.scroll.offset;
-                self.scroll.offset = offset;
+                let near_end = near_end && self.more() == More::Available;
                 let listed = self.listings().count();
-                let ask = down
-                    && near_end
-                    && self.more() == More::Available
-                    && self.scroll.asked_at != Some(listed);
-                ask.then(|| {
-                    self.scroll.asked_at = Some(listed);
-                    self.fetch_more()
-                })
+                let asks = self.scroll.to(offset, near_end, listed);
+                asks.then(|| self.fetch_more())
             }
         }
     }
@@ -210,7 +207,8 @@ impl Card {
     /// When a shown age or countdown next reads differently
     pub(super) fn next_tick(&self, now: u64) -> Option<u64> {
         let listed = self.listings().map(|listing| listing.listed.unix_seconds());
-        let ages = clock::ages_change(listed, now);
+        let earlier = self.earlier().map(|earlier| earlier.at);
+        let ages = clock::ages_change(listed.chain(earlier), now);
         let failure = match (&self.prices, self.more()) {
             (Prices::Failed(failure), _) => Some(*failure),
             (_, More::Failed(failure)) => Some(failure),
@@ -266,6 +264,7 @@ mod tests {
             searched: card.query.clone(),
             card,
             estimate: None,
+            reopened: None,
             search: SearchId(1),
             prices,
         }

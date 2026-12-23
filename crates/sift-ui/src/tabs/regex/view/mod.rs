@@ -5,21 +5,20 @@ mod mods;
 mod result;
 
 use iced::{
-    Alignment, Length, Padding,
-    widget::{Button, TextInput, button, column, container, responsive, sensor, text_input},
+    Length, Padding,
+    widget::{column, responsive, sensor},
 };
 use sift_core::regex::Mods;
 use sift_regex::{Engine, Tool};
 use sift_theme::Tokens;
 use sift_widgets::{
     Element,
-    fonts::FontRole,
-    theme::{ButtonClass, SiftTheme, TextClass, TextInputClass},
-    widget::{Fill, FocusWalk, Focusable, Keyed, Label},
+    theme::SiftTheme,
+    widget::{Fill, FocusWalk, Keyed},
 };
 
 use crate::tabs::{
-    parts::scroll,
+    parts::{message, scroll},
     regex::{
         Event,
         board::Board,
@@ -115,63 +114,6 @@ fn failed<'a>(theme: &SiftTheme) -> Element<'a, Event> {
     let retry = ("Try again", Event::Load);
     let text = "Couldn’t load mods. Your presets are safe.";
     message(theme, text, Some(retry))
-}
-
-/// A short line in place of content, with a button to go on
-fn message<'a>(theme: &SiftTheme, text: &str, button: Option<(&str, Event)>) -> Element<'a, Event> {
-    let t = theme.tokens();
-    let text = Label::new(theme, FontRole::Body, t.typography.label_size.0, text);
-    let button = button.map(|(label, press)| {
-        control(
-            text_button(theme, label, ButtonClass::Secondary),
-            Some(press),
-        )
-    });
-    let content = column![text.class(TextClass::Dim).wrapping(), button]
-        .spacing(t.space.md.0)
-        .align_x(Alignment::Center);
-    container(content)
-        .center_x(Length::Fill)
-        .padding([t.space.xxl.0, t.space.md.0])
-        .into()
-}
-
-/// A button as high as a row of controls
-fn text_button<'a>(
-    theme: &SiftTheme,
-    label: &str,
-    class: ButtonClass,
-) -> Button<'a, Event, SiftTheme> {
-    let t = theme.tokens();
-    let label = Label::new(theme, FontRole::Body, t.typography.label_size.0, label);
-    button(container(label).center_y(Length::Fill))
-        .padding([0.0, t.control.pad_x.0])
-        .height(t.control.row_height.0)
-        .class(class)
-}
-
-/// A text field as high as a row of controls, with its text
-/// `left` away from its left edge
-fn field<'a>(
-    theme: &SiftTheme,
-    placeholder: &str,
-    value: &str,
-    left: f32,
-) -> TextInput<'a, Event, SiftTheme> {
-    let t = theme.tokens();
-    let size = t.typography.label_size.0;
-    let pad_y = size.mul_add(-t.typography.line_tight, t.control.row_height.0) / 2.0;
-    text_input(placeholder, value)
-        .font(FontRole::Body.font(t))
-        .size(size)
-        .line_height(t.typography.line_tight)
-        .padding(Padding::from([pad_y.max(0.0), t.space.md.0]).left(left))
-        .class(TextInputClass::Sunken)
-}
-
-/// `button` for the pointer and the keyboard; disabled without `press`
-fn control(button: Button<'_, Event, SiftTheme>, press: Option<Event>) -> Focusable<'_, Event> {
-    Focusable::button(button.on_press_maybe(press.clone()), press)
 }
 
 /// Padding only at the sides of the tab

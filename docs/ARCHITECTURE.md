@@ -49,7 +49,7 @@ Virtual workspace, `members = ["crates/*", "xtask"]`, every crate `sift-*` and `
 | 1 | `sift-regex` | Stash and map search regex generation | serde |
 | 1 | `sift-clientlog` | `Client.txt` grammar and tail state machine | none |
 | 2 | `sift-net` | `HttpTransport`, reqwest implementation, User-Agent, fixture transport; `TradeClient` price checks (search then fetch, each under a `sift-trade` limiter permit, with cancellation) | reqwest, rustls, tokio |
-| 2 | `sift-store` | Settings files and migrations, loot filter files (atomic saves, conflict detection, checkpoints), SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
+| 2 | `sift-store` | Settings files and migrations, loot filter files (atomic saves, conflict detection, checkpoints), past price checks, SQLx pools and migrations for `state.db` and `cache.db`, app directories | sqlx, tokio, toml |
 | 2 | `sift-diag` | Tracing subscriber, rolling logs, ring buffer, crash files, diagnostics bundle | tracing-* |
 | 2 | `sift-ipc` | Local socket protocol: single instance, `sift ctl`, external event stream | interprocess |
 | 3 | `sift-core` | App state, `Command`, `CoreEvent`, services, policies, extension registries | tokio, tokio-util |
@@ -131,6 +131,7 @@ Coordinates: platform events carry logical rectangles plus scale; `sift-platform
 - The core loop is: hotkey, one copy keystroke, clipboard capture and restore, parse, match, show the item card with the filter verdict, query prices, refine filters.
 - Search strings come from `sift-regex`. `sift-core`'s regex service builds an engine per game and tool, searches off the UI thread, answers only the newest selection and keeps presets in `state.db`; the regex tab owns the selection.
 - Filters are lossless concrete syntax trees with atomic saves and checkpoints to restore from. `sift-core`'s filter editor service owns the open filter, its unsaved edits and undo history in memory; the filter tab sends it edits and draws the rule it publishes. Its requests have a queue of their own, from the view to the service, that never drops one or changes their order; the values of one slider drag share a place in it. The price check's verdict always follows the saved version.
+- `sift-core`'s history service records each price check in `state.db` with its item text, league, time and the price Sift showed, and keeps the newest 500 of each game. The price checker hands it events without waiting, so storage never delays a check. A past check opens again from its text with its old price, marked with its age; only a search from there asks the trade site. Item text can hold player notes, so its type prints only its length and log messages leave it out.
 
 ## Services and runtime
 

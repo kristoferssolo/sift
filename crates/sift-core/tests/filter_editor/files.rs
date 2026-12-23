@@ -85,6 +85,7 @@ impl Bench {
             estimate: None,
             search: SearchId(self.checks),
             prices: Prices::Loading,
+            reopened: None,
         };
         self.price_check
             .send_replace(PriceCheckState::Active(Arc::new(check)));

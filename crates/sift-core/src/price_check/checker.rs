@@ -8,14 +8,16 @@ use std::{
 };
 
 use sift_game::{Clock as _, Game, LeagueId};
+use sift_item::Item;
 use sift_net::{HttpTransport, TokioClock, TradeClient, TradeError};
 use sift_trade::{FETCH_LIMIT, FetchResult, SearchResult, TradeQuery};
 use tokio::sync::{mpsc, watch};
 
 use crate::{
+    history::{EntryId, Event, Recorder},
     price_check::{
         CheckError, CheckId, Estimate, Failure, GameData, ItemCard, More, PriceBooks, PriceCheck,
-        PriceCheckState, Prices, Request, Results, SearchId,
+        PriceCheckState, Prices, Reopen, Reopened, Request, Results, SearchId, ShownPrice,
     },
     pricing::{SystemWallClock, WallClock},
 };
@@ -62,6 +64,7 @@ pub struct PriceChecker<T, W = SystemWallClock, B = ()> {
     books: B,
     state: watch::Sender<PriceCheckState>,
     clock: W,
+    history: Option<Recorder>,
     /// `None` until a search succeeds. Held while a search starts and
     /// cancels older requests, so one that lost the race never cancels the
     /// newest one
@@ -77,8 +80,16 @@ impl<T: HttpTransport, W: WallClock> PriceChecker<T, W> {
             books: (),
             state,
             clock,
+            history: None,
             page: Mutex::new(None),
         }
+    }
+
+    /// Tell `history` about every check and the prices it shows
+    #[must_use]
+    pub fn with_history(mut self, history: Recorder) -> Self {
+        self.history = Some(history);
+        self
     }
 
     /// Estimate prices from `books`
@@ -89,6 +100,7 @@ impl<T: HttpTransport, W: WallClock> PriceChecker<T, W> {
             books,
             state: self.state,
             clock: self.clock,
+            history: self.history,
             page: self.page,
         }
     }
@@ -138,21 +150,24 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
             drop(page);
             (id, listings)
         };
-        let estimate = async {
-            if let Some(book) = self.books.price_book(game, &league).await
-                && let Some(estimate) = Estimate::of(&item, &book)
-            {
-                self.update(|check| {
-                    let newest = check.id == id;
-                    if newest {
-                        check.estimate = Some(estimate);
-                    }
-                    newest
-                });
-            }
-        };
-        tokio::join!(listings, estimate);
+        tokio::join!(listings, self.estimate(id, &item, &league));
         Ok(id)
+    }
+
+    /// Look up what `item` usually sells for and publish it for `id`
+    async fn estimate(&self, id: CheckId, item: &Item, league: &LeagueId) {
+        if let Some(book) = self.books.price_book(item.game(), league).await
+            && let Some(estimate) = Estimate::of(item, &book)
+        {
+            self.update(|check| {
+                let newest = check.id == id;
+                if newest {
+                    check.estimate = Some(estimate);
+                    self.record_price(check);
+                }
+                newest
+            });
+        }
     }
 
     /// Run the card's requests until every sender is dropped
@@ -182,7 +197,41 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
         match request {
             Request::Search { check, query } => self.search_again(check, &query),
             Request::More(search) => self.more(search),
+            Request::Reopen(reopen) => {
+                self.reopen(reopen);
+                None
+            }
         }
+    }
+
+    /// Show an item from the history again, unless an item was copied since
+    /// the user asked for it
+    ///
+    /// The older check's requests end, and none starts.
+    fn reopen(&self, reopen: Reopen) {
+        let Some(engine) = self.engine(reopen.game) else {
+            return self.record(Event::NotReopened);
+        };
+        let Ok(card) = engine.data.prepare(reopen.text.as_str()) else {
+            return self.record(Event::Unreadable(reopen.entry));
+        };
+        let mut page = self.page();
+        let replaced = self.state.send_if_modified(|state| {
+            let superseded = matches!(state, PriceCheckState::Active(newest)
+                if newest.reopened.is_none() && Some(newest.id) != reopen.over);
+            if !superseded {
+                let earlier = Some((reopen.entry, reopen.earlier));
+                self.replace(state, card, reopen.league, earlier);
+            }
+            !superseded
+        });
+        if replaced {
+            for engine in &self.engines {
+                engine.client.cancel();
+            }
+            *page = None;
+        }
+        drop(page);
     }
 
     fn search_again(&self, id: CheckId, query: &TradeQuery) -> Option<Running<'_>> {
@@ -197,14 +246,24 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
                 check.search = SearchId(check.search.0.wrapping_add(1));
                 check.searched.clone_from(query);
                 check.prices = Prices::Loading;
-                started = Some((check.search, check.league.clone()));
+                // A reopened check has only an old price until now
+                let unpriced = check.reopened.is_some() && check.estimate.is_none();
+                let item = unpriced.then(|| check.card.item.clone());
+                started = Some((check.search, check.league.clone(), item));
             }
             current
         });
-        let (search, league) = started?;
-        let request = self.search(&mut page, engine, search, &league, query);
+        let (search, league, unpriced) = started?;
+        let listings = self.search(&mut page, engine, search, &league, query);
         drop(page);
-        Some(Box::pin(request))
+        Some(Box::pin(async move {
+            let estimate = async {
+                if let Some(item) = unpriced {
+                    self.estimate(id, &item, &league).await;
+                }
+            };
+            tokio::join!(listings, estimate);
+        }))
     }
 
     /// Search `league` for `query` and publish the first listings as those
@@ -247,6 +306,10 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
                 let newest = check.search == search;
                 if newest {
                     check.prices = prices;
+                    // An estimate leads, and was recorded when it arrived
+                    if check.estimate.is_none() {
+                        self.record_price(check);
+                    }
                 }
                 newest
             });
@@ -321,35 +384,84 @@ impl<T: HttpTransport, W: WallClock, B: PriceBooks> PriceChecker<T, W, B> {
     }
 
     fn update_results(&self, search: SearchId, change: impl FnOnce(&mut Results) -> bool) -> bool {
-        self.update(|check| match &mut check.prices {
-            Prices::Listed(results) if check.search == search => change(results),
-            _ => false,
+        self.update(|check| {
+            let unpriced = ShownPrice::of(check).is_none();
+            let changed = match &mut check.prices {
+                Prices::Listed(results) if check.search == search => change(results),
+                _ => false,
+            };
+            // The first page can have only listings without a price
+            if changed && unpriced {
+                self.record_price(check);
+            }
+            changed
         })
     }
 
-    /// Publish `card` as the newest check, with the ids after the replaced
-    /// check's
+    /// Publish `card` as the newest check
     fn publish(&self, card: ItemCard, league: LeagueId) -> (CheckId, SearchId) {
         let mut ids = (CheckId(0), SearchId(0));
-        self.state.send_modify(|state| {
-            if let PriceCheckState::Active(replaced) = state {
-                ids = (
-                    CheckId(replaced.id.0.wrapping_add(1)),
-                    SearchId(replaced.search.0.wrapping_add(1)),
-                );
-            }
-            let (id, search) = ids;
-            *state = PriceCheckState::Active(Arc::new(PriceCheck {
-                id,
-                league,
-                searched: card.query.clone(),
-                card,
-                estimate: None,
-                search,
-                prices: Prices::Loading,
-            }));
-        });
+        self.state
+            .send_modify(|state| ids = self.replace(state, card, league, None));
         ids
+    }
+
+    /// Make `card` the newest check, with the ids after the replaced check's,
+    /// and record it
+    ///
+    /// `earlier` is what the history knows about a reopened item.
+    fn replace(
+        &self,
+        state: &mut PriceCheckState,
+        card: ItemCard,
+        league: LeagueId,
+        earlier: Option<(EntryId, Reopened)>,
+    ) -> (CheckId, SearchId) {
+        let (id, search) = match state {
+            PriceCheckState::Active(replaced) => (
+                CheckId(replaced.id.0.wrapping_add(1)),
+                SearchId(replaced.search.0.wrapping_add(1)),
+            ),
+            PriceCheckState::Idle => (CheckId(0), SearchId(0)),
+        };
+        let (entry, reopened) = earlier.unzip();
+        let check = PriceCheck {
+            id,
+            league,
+            searched: card.query.clone(),
+            card,
+            estimate: None,
+            search,
+            prices: match reopened {
+                Some(_) => Prices::Unsearched,
+                None => Prices::Loading,
+            },
+            reopened,
+        };
+        self.record(Event::checked(&check, entry, self.clock.unix_now()));
+        *state = PriceCheckState::Active(Arc::new(check));
+        (id, search)
+    }
+
+    /// Record the price `check` shows now
+    fn record_price(&self, check: &PriceCheck) {
+        if let Some(price) = ShownPrice::of(check) {
+            self.record(Event::Priced {
+                check: check.id,
+                price,
+                at: self.clock.unix_now(),
+            });
+        }
+    }
+
+    /// Tell the history, if there is one
+    ///
+    /// Called while the state is locked, so events arrive in the order of
+    /// the changes they are about.
+    fn record(&self, event: Event) {
+        if let Some(history) = &self.history {
+            history.send(event);
+        }
     }
 
     /// Change the newest check and publish it if `change` returns true

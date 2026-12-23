@@ -26,8 +26,8 @@ use crate::tabs::{
         listing::{self, Details},
         metrics::Metrics,
         text,
-        view::reveal,
     },
+    reveal,
 };
 
 /// Widths of the price, age and button columns, as in the mock
@@ -72,7 +72,7 @@ pub(super) fn listings<'a>(
         .class(class);
         if open {
             container(column![row, details(theme, listing)])
-                .id(reveal::OPEN_LISTING)
+                .id(reveal::OPEN_ROW)
                 .into()
         } else {
             row.into()
@@ -81,7 +81,7 @@ pub(super) fn listings<'a>(
     let more = text::more(card.more(), now).map(|(text, class)| more(theme, text, class));
     let row_height = t.listing.row_height.0;
     scroll(theme, column(rows).push(more))
-        .id(reveal::LISTINGS)
+        .id(reveal::LIST)
         .on_scroll(move |viewport| scrolled(viewport, row_height))
         .into()
 }

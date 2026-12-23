@@ -20,6 +20,10 @@
 //! The Regex tab has the bundled mods of both games. Its presets go to a
 //! temporary folder that is deleted when the demo ends.
 //!
+//! The History tab starts with past checks of both games in a temporary
+//! folder and records new ones. Press Enter in the terminal to check another
+//! item of the game, which also opens the window again.
+//!
 //! ```text
 //! cargo run -p sift-app --example price_check -- poe1
 //! cargo run -p sift-app --example price_check -- poe2 --delay-ms 2000
@@ -29,13 +33,14 @@
 //! ```
 //!
 //! The hotkey and clipboard path arrives with I2. Close the desktop window
-//! or press Ctrl+C to quit; the window inside it closes for good, as only
-//! the hotkey opens it again.
+//! or press Ctrl+C to quit.
 
 use std::{
     fs,
     future::{Future, ready},
+    io,
     sync::{Arc, Mutex, PoisonError},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -44,6 +49,7 @@ use color_eyre::eyre::Result;
 use sift_core::{
     GameAction, UnixClock,
     filter_editor::{self, FilterEditor},
+    history::{HistoryService, recorder},
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
     regex::{self, RegexService},
@@ -66,9 +72,11 @@ use tokio::{
 /// Embeds a fixture of another crate
 macro_rules! fixture {
     ($crate_name:literal, $path:literal) => {
-        include_str!(concat!("../../", $crate_name, "/tests/fixtures/", $path))
+        include_str!(concat!("../../../", $crate_name, "/tests/fixtures/", $path))
     };
 }
+
+pub mod history;
 
 const POE1_RING: &str = fixture!("sift-item", "poe1/rare-ring-basic.txt");
 const POE1_ARMOUR: &str = fixture!("sift-item", "poe1/rare-body-armour-advanced.txt");
@@ -141,8 +149,13 @@ impl Scenario {
         }
     }
 
-    const fn cassette(self) -> &'static str {
+    /// The replies of the trade site of `game`
+    fn cassette(self, game: Game) -> &'static str {
         match self {
+            _ if game != self.game() => match game {
+                Game::Poe1 => POE1_ARMOUR_LISTED,
+                Game::Poe2 => POE2_ARMOUR_LISTED,
+            },
             Self::Poe1 => POE1_ARMOUR_LISTED,
             Self::Poe2 => POE2_ARMOUR_LISTED,
             Self::Unique => POE1_UNIQUE_LISTED,
@@ -237,17 +250,11 @@ fn main() -> Result<()> {
     core.clock = UnixClock::new(clock);
     let (prices, requests) = mpsc::channel(4);
     let (actions, mut clicks) = mpsc::channel(4);
-    channels.services.prices = Some(prices);
+    channels.services.prices = Some(prices.clone());
     channels.services.game = Some(actions);
     let (filter, filter_requests) = filter_editor::requests();
     channels.services.filter = Some(filter);
 
-    let transport = Demo {
-        cassette: scenario.cassette(),
-        playing: Mutex::default(),
-        delay: Duration::from_millis(args.delay_ms),
-    };
-    let client = TradeClient::new(transport, TradeApi::new(game), RateLimiter::new(TokioClock));
     let data = GameData::baseline(game)?;
     let folder = tempfile::tempdir()?;
     let (name, text) = scenario.filter();
@@ -256,11 +263,30 @@ fn main() -> Result<()> {
     eprintln!("filter: {}", path.display());
     let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
         .with_filter(data.filter(), path, folder.path().join("data"));
-    let checker = PriceChecker::new(channels.price_check.clone(), clock)
-        .with_books(DemoBooks)
-        .with_game(data, client);
-    let presets = tempfile::tempdir()?;
-    let store = runtime.block_on(State::open(presets.path()))?;
+    let saved = tempfile::tempdir()?;
+    let store = runtime.block_on(State::open(saved.path()))?;
+    let (recorder, events) = recorder();
+    let mut checker = PriceChecker::new(channels.price_check.clone(), clock)
+        .with_history(recorder)
+        .with_books(DemoBooks);
+    for game in [Game::Poe1, Game::Poe2] {
+        let data = GameData::baseline(game)?;
+        runtime.block_on(history::seed(&store, game, &data))?;
+        let transport = Demo {
+            cassette: scenario.cassette(game),
+            playing: Mutex::default(),
+            delay: Duration::from_millis(args.delay_ms),
+        };
+        let limiter = RateLimiter::new(TokioClock);
+        let client = TradeClient::new(transport, TradeApi::new(game), limiter);
+        checker = checker.with_game(data, client);
+    }
+    let checker = Arc::new(checker);
+    let (past_checks, inbox) = mpsc::channel(4);
+    channels.services.history = Some(past_checks);
+    let clock = UnixClock::new(clock);
+    let history = HistoryService::new(channels.history.clone(), &store, prices, clock);
+    let history = runtime.spawn(history.serve(events, inbox));
     let (searches, inbox) = regex::requests();
     channels.services.regex = Some(searches);
     let regexes = RegexService::new(channels.regex.clone(), store);
@@ -268,15 +294,29 @@ fn main() -> Result<()> {
     let core_task = runtime.spawn(sift_core::run(channels));
 
     let editor = runtime.spawn(editor.serve(filter_requests));
-    let check = runtime.spawn(async move {
-        let league = LeagueId("Standard".to_owned());
-        let check = async {
-            if let Err(error) = checker.check(game, scenario.item(), league).await {
-                eprintln!("price check failed: {error}");
+    let (next, mut copied) = mpsc::channel(1);
+    next.try_send(scenario.item())?;
+    thread::spawn(move || {
+        let lines = io::stdin().lines().map_while(Result::ok);
+        for (_, item) in lines.zip(history::items(game)) {
+            if next.blocking_send(item).is_err() {
+                break;
             }
-        };
-        tokio::join!(check, checker.serve(requests));
+        }
     });
+    let checks = Arc::clone(&checker);
+    let check = runtime.spawn(async move {
+        while let Some(item) = copied.recv().await {
+            let checker = Arc::clone(&checks);
+            tokio::spawn(async move {
+                let league = LeagueId("Standard".to_owned());
+                if let Err(error) = checker.check(game, item, league).await {
+                    eprintln!("price check failed: {error}");
+                }
+            });
+        }
+    });
+    let searches = runtime.spawn(async move { checker.serve(requests).await });
     runtime.spawn(async move {
         while let Some(GameAction::Whisper(whisper)) = clicks.recv().await {
             eprintln!("whisper: {}", whisper.as_str());
@@ -294,6 +334,8 @@ fn main() -> Result<()> {
 
     editor.abort();
     check.abort();
+    searches.abort();
+    history.abort();
     regex_task.abort();
     core_task.abort();
     runtime.shutdown_timeout(Duration::from_secs(1));

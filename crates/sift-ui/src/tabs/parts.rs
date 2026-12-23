@@ -3,12 +3,14 @@
 use std::fmt;
 
 use iced::{
-    Alignment, Length,
+    Alignment, Length, Padding,
+    advanced::widget::Id,
     widget::{
-        Button, Column, PickList, button, column, container, pick_list,
+        Button, Column, PickList, TextInput, button, column, container, pick_list,
         scrollable::{Direction, Scrollable, Scrollbar},
+        stack,
         svg::Handle,
-        tooltip,
+        text_input, tooltip,
     },
 };
 use sift_core::price_check::Estimate;
@@ -17,8 +19,8 @@ use sift_widgets::{
     Element,
     fonts::FontRole,
     icons,
-    theme::{ButtonClass, ContainerClass, SiftTheme, TextClass},
-    widget::Label,
+    theme::{ButtonClass, ContainerClass, SiftTheme, TextClass, TextInputClass},
+    widget::{Focusable, Label},
 };
 
 use crate::tabs::price::{metrics::Metrics, text};
@@ -60,15 +62,110 @@ pub(super) fn estimate<'a, Message: 'a>(
     theme: &SiftTheme,
     estimate: &Estimate,
 ) -> Element<'a, Message> {
+    price(
+        theme,
+        (text::estimate(estimate), TextClass::Accent),
+        estimate.credit,
+    )
+}
+
+/// A large price above the line that says where it comes from
+pub(super) fn price<'a, Message: 'a>(
+    theme: &SiftTheme,
+    (value, class): (String, TextClass),
+    source: impl Into<String>,
+) -> Element<'a, Message> {
     let ty = &theme.tokens().typography;
-    let value = text::estimate(estimate);
     column![
-        Label::new(theme, FontRole::Price, ty.estimate_size.0, value).class(TextClass::Accent),
-        Label::new(theme, FontRole::Body, ty.caption_size.0, estimate.credit)
-            .class(TextClass::Disabled),
+        Label::new(theme, FontRole::Price, ty.estimate_size.0, value).class(class),
+        Label::new(theme, FontRole::Body, ty.caption_size.0, source).class(TextClass::Disabled),
     ]
     .align_x(Alignment::End)
     .into()
+}
+
+/// A short line in place of content, with a button to go on
+pub(super) fn message<'a, Message: Clone + 'a>(
+    theme: &SiftTheme,
+    text: &str,
+    button: Option<(&str, Message)>,
+) -> Element<'a, Message> {
+    let t = theme.tokens();
+    let text = Label::new(theme, FontRole::Body, t.typography.label_size.0, text);
+    let button = button.map(|(label, press)| {
+        control(
+            text_button(theme, label, ButtonClass::Secondary),
+            Some(press),
+        )
+    });
+    let content = column![text.class(TextClass::Dim).wrapping(), button]
+        .spacing(t.space.md.0)
+        .align_x(Alignment::Center);
+    container(content)
+        .center_x(Length::Fill)
+        .padding([t.space.xxl.0, t.space.md.0])
+        .into()
+}
+
+/// A button as high as a row of controls
+pub(super) fn text_button<'a, Message: Clone + 'a>(
+    theme: &SiftTheme,
+    label: &str,
+    class: ButtonClass,
+) -> Button<'a, Message, SiftTheme> {
+    let t = theme.tokens();
+    let label = Label::new(theme, FontRole::Body, t.typography.label_size.0, label);
+    button(container(label).center_y(Length::Fill))
+        .padding([0.0, t.control.pad_x.0])
+        .height(t.control.row_height.0)
+        .class(class)
+}
+
+/// A text field as high as a row of controls, with its text
+/// `left` away from its left edge
+pub(super) fn field<'a, Message: Clone + 'a>(
+    theme: &SiftTheme,
+    placeholder: &str,
+    value: &str,
+    left: f32,
+) -> TextInput<'a, Message, SiftTheme> {
+    let t = theme.tokens();
+    let size = t.typography.label_size.0;
+    let pad_y = size.mul_add(-t.typography.line_tight, t.control.row_height.0) / 2.0;
+    text_input(placeholder, value)
+        .font(FontRole::Body.font(t))
+        .size(size)
+        .line_height(t.typography.line_tight)
+        .padding(Padding::from([pad_y.max(0.0), t.space.md.0]).left(left))
+        .class(TextInputClass::Sunken)
+}
+
+/// A text field behind a magnifying glass, for the text that filters a list
+pub(super) fn search_field<'a, Message: Clone + 'a>(
+    theme: &SiftTheme,
+    id: Id,
+    placeholder: &str,
+    value: &str,
+    on_input: impl Fn(String) -> Message + 'a,
+) -> Element<'a, Message> {
+    let t = theme.tokens();
+    let inset = t.space.md.0;
+    let left = inset.mul_add(2.0, t.icon.sm.0);
+    let field = field(theme, placeholder, value, left)
+        .on_input(on_input)
+        .id(id);
+    let glass = container(icons::icon(icons::search(), t.icon.sm, TextClass::Dim))
+        .padding([0.0, inset])
+        .center_y(Length::Fill);
+    stack![field, glass].into()
+}
+
+/// `button` for the pointer and the keyboard; disabled without `press`
+pub(super) fn control<'a, Message: Clone + 'a>(
+    button: Button<'a, Message, SiftTheme>,
+    press: Option<Message>,
+) -> Focusable<'a, Message> {
+    Focusable::button(button.on_press_maybe(press.clone()), press)
 }
 
 /// `content` behind a thin vertical scrollbar

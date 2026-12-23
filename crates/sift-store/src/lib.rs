@@ -1,7 +1,8 @@
-//! Native Sift directories, settings, loot filter files and asynchronous
-//! database handles
+//! Native Sift directories, settings, loot filter files, recent price checks
+//! and asynchronous database handles
 mod database;
 mod filter;
+mod history;
 mod settings;
 
 use etcetera::app_strategy::{AppStrategy, AppStrategyArgs, choose_native_strategy};
@@ -15,6 +16,7 @@ use thiserror::Error;
 
 pub use crate::database::{Cache, State};
 pub use crate::filter::{CHECKPOINT_LIMIT, Checkpoint, FilterChange, FilterFile};
+pub use crate::history::{CheckRecord, CheckSummary, History, PriceRecord};
 pub use crate::settings::Settings;
 
 #[derive(Debug)]

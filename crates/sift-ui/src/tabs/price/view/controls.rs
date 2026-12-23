@@ -12,7 +12,10 @@ use sift_widgets::{
     widget::Label,
 };
 
-use crate::tabs::price::{Message, card::Card, chips::chips};
+use crate::tabs::{
+    parts::control,
+    price::{Message, card::Card, chips::chips},
+};
 
 /// The chips of the search, on further lines where one is too short
 pub(super) fn chip_row<'a>(theme: &SiftTheme, card: &Card) -> Element<'a, Message> {
@@ -29,6 +32,23 @@ pub(super) fn chip_row<'a>(theme: &SiftTheme, card: &Card) -> Element<'a, Messag
     .spacing(t.space.sm.0)
     .wrap()
     .into()
+}
+
+/// Leads back to the history a past check was opened from
+pub(super) fn back<'a>(theme: &SiftTheme) -> Element<'a, Message> {
+    let t = theme.tokens();
+    let label = Label::new(theme, FontRole::Body, t.typography.label_size.0, "History");
+    let content = row![
+        icons::icon(icons::back(), t.icon.sm, TextClass::Body),
+        label
+    ]
+    .spacing(t.space.sm.0)
+    .align_y(Alignment::Center);
+    let button = button(container(content).center_y(Length::Fill))
+        .padding([0.0, t.control.pad_x.0])
+        .height(t.control.row_height.0)
+        .class(ButtonClass::Secondary);
+    control(button, Some(Message::History)).into()
 }
 
 /// Search, as wide as it can be, and Open in Trade, whose icon points away;

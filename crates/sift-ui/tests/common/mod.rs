@@ -1,6 +1,8 @@
 //! Price checks and loot filters for the window tests
 
 pub mod filter;
+pub mod history;
+pub mod keys;
 pub mod regex;
 pub mod screen;
 pub mod sweep;
@@ -61,6 +63,7 @@ pub fn check(id: u64, game: Game, prices: Prices) -> PriceCheck {
             price: Price::new(38.0, "Chaos Orb"),
             credit: "poe.ninja",
         }),
+        reopened: None,
         search: SearchId(id),
         prices,
     }

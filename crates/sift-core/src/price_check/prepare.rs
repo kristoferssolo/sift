@@ -1,7 +1,7 @@
 //! The synchronous half of a price check: from clipboard text to an item
 //! card, before any request
 
-use std::sync::Arc;
+use std::{fmt, sync::Arc};
 
 use sift_data::Tables;
 use sift_filter::{BaseTypes, Document, Visibility};
@@ -13,16 +13,59 @@ use thiserror::Error;
 
 use crate::filter_editor::SavedFilter;
 
+/// An item as the game copied it
+///
+/// It can hold a note the player wrote, so its `Debug` output leaves it out.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ItemText(Arc<str>);
+
+impl ItemText {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for ItemText {
+    fn from(text: &str) -> Self {
+        Self(text.into())
+    }
+}
+
+impl fmt::Debug for ItemText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ItemText")
+            .field("bytes", &self.0.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// What the UI shows before prices arrive
-#[derive(Clone, Debug, PartialEq)]
+///
+/// The parsed item also holds the player's note, so the `Debug` output only
+/// names the item.
+#[derive(Clone, PartialEq)]
 pub struct ItemCard {
     pub item: Item,
+    /// What `item` was parsed from, which the history keeps
+    pub text: ItemText,
     /// The search the card starts with; its stat filters are the card's mod
     /// rows
     pub query: TradeQuery,
     /// How the loot filter shows the item; `None` without a filter or when
     /// the filter cannot decide
     pub verdict: Option<Visibility>,
+}
+
+impl fmt::Debug for ItemCard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ItemCard")
+            .field("item", &self.item.name())
+            .field("text", &self.text)
+            .field("query", &self.query)
+            .field("verdict", &self.verdict)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Why clipboard text produced no card
@@ -94,6 +137,7 @@ impl GameData {
         let verdict = self.filter.verdict(&item);
         Ok(ItemCard {
             item,
+            text: text.into(),
             query,
             verdict,
         })

@@ -206,7 +206,7 @@ impl Operation for FindListings {
         _translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
-        if id == Some(&Id::new("listings")) {
+        if id == Some(&Id::new("list")) {
             self.0 = Some(bounds);
         }
     }

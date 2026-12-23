@@ -88,7 +88,7 @@ async fn state_migrates_once_and_preserves_types_across_reopen() {
         .fetch_one(&raw)
         .await
         .unwrap();
-    assert_eq!(applied, 1);
+    assert_eq!(applied, 2);
     raw.close().await;
 }
 

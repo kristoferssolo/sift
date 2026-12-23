@@ -5,7 +5,10 @@ use std::{
     time::Duration,
 };
 
-use iced::futures::{Stream, stream};
+use iced::{
+    Subscription,
+    futures::{Stream, stream},
+};
 use sift_core::UnixClock;
 use tokio::{sync::watch, time::sleep};
 
@@ -15,6 +18,7 @@ pub(super) const PRICE_CHECK_SUBSCRIPTION_ID: u64 = 3;
 const DEADLINE_SUBSCRIPTION_ID: u64 = 4;
 pub(super) const FILTER_SUBSCRIPTION_ID: u64 = 5;
 pub(super) const REGEX_SUBSCRIPTION_ID: u64 = 6;
+pub(super) const HISTORY_SUBSCRIPTION_ID: u64 = 7;
 
 /// A `watch` receiver identified by a fixed id, so iced keeps one
 /// subscription per channel across view rebuilds
@@ -28,6 +32,15 @@ impl<T> Hash for WatchSource<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.id.hash(state);
     }
+}
+
+/// A subscription to every new value of the core channel `rx`
+pub(super) fn watched<T: Clone + Send + Sync + 'static>(
+    id: u64,
+    rx: &watch::Receiver<T>,
+) -> Subscription<T> {
+    let rx = rx.clone();
+    Subscription::run_with(WatchSource { id, rx }, changes)
 }
 
 /// Yields every new value of a core channel, such as the app snapshot or
