@@ -20,8 +20,8 @@ use sift_core::{
     Command,
     filter_editor::{FilterAction, FilterRequest, Focus, Notice, Unreadable, Wanted},
     settings::{
-        Change, Currency, FileState, HotkeyAction, LeagueChoice, Request, SaveState, Sellers,
-        SettingsState, Unusable,
+        Change, Currency, FileState, HotkeyAction, LeagueChoice, PROFILE_NAME_LIMIT, Request,
+        SaveState, Sellers, SettingsState, Unusable,
     },
 };
 use sift_game::{Game, LeagueId};
@@ -263,7 +263,8 @@ fn a_new_profile_needs_an_unused_name() {
     let Some(Effect::Focus(field)) = send(&mut screen.ui, game, Event::NewProfile) else {
         panic!("the field gets the focus");
     };
-    for refused in ["", "  ", "Mapping"] {
+    let long = "x".repeat(PROFILE_NAME_LIMIT + 1);
+    for refused in ["", "  ", "Mapping", &long] {
         send(&mut screen.ui, game, Event::Name(refused.to_owned()));
         let again = send(&mut screen.ui, game, Event::CreateProfile);
         assert_eq!(again, Some(Effect::Focus(field.clone())), "{refused:?}");
@@ -277,8 +278,6 @@ fn a_new_profile_needs_an_unused_name() {
     let cancel = press(&mut screen, Named::Escape);
     assert_eq!(cancel, [message(game, Event::CancelName)]);
 
-    let long = Event::Name(format!(" Leveling{}and more", " ".repeat(15)));
-    send(&mut screen.ui, game, long);
     let created = send(&mut screen.ui, game, Event::CreateProfile);
     let new = Change::NewProfile("Leveling".to_owned());
     assert_eq!(created, Some(change(game, new)));

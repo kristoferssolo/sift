@@ -1,8 +1,6 @@
 //! What the tab of one game shows besides the settings themselves
 
-use sift_core::settings::{
-    Change, HotkeyAction, HotkeyRefused, NameRefused, PROFILE_NAME_LIMIT, SaveState,
-};
+use sift_core::settings::{Change, HotkeyAction, HotkeyRefused, NameRefused, SaveState};
 use sift_widgets::theme::TextClass;
 
 /// Controls in use and answers to wait for
@@ -21,19 +19,6 @@ pub(super) struct Form {
 }
 
 impl Form {
-    /// Take the name as typed, up to the longest one a profile can have
-    ///
-    /// A full name takes no more keys, rather than lose its end to one in
-    /// its middle.
-    pub(super) fn type_name(&mut self, typed: &str) {
-        let is_full = |name: &str| name.chars().count() >= PROFILE_NAME_LIMIT;
-        let longer = typed.chars().count() > PROFILE_NAME_LIMIT;
-        if longer && self.naming.as_deref().is_some_and(is_full) {
-            return;
-        }
-        self.naming = Some(typed.chars().take(PROFILE_NAME_LIMIT).collect());
-    }
-
     /// Where the settings of `profile` start
     pub(super) fn offset(&self, profile: &str) -> f32 {
         let scrolled = self.scrolled.as_ref();
@@ -60,7 +45,7 @@ impl Notice {
             Self::Hotkey(HotkeyRefused::Reserved) => "The game or the system needs that hotkey.",
             Self::Hotkey(HotkeyRefused::Unnamed) => "That key can’t be a hotkey.",
             Self::Name(NameRefused::Taken) => "Choose a different name.",
-            Self::Name(NameRefused::Unusable) => "Choose a name.",
+            Self::Name(NameRefused::Unusable) => "Use a name of 1 to 24 characters.",
         }
     }
 
@@ -93,6 +78,8 @@ pub(super) fn status(notice: Option<Notice>, save: SaveState) -> Vec<(&'static s
 
 #[cfg(test)]
 mod tests {
+    use sift_core::settings::PROFILE_NAME_LIMIT;
+
     use super::*;
 
     fn texts(notice: Option<Notice>, save: SaveState) -> Vec<&'static str> {
@@ -101,15 +88,9 @@ mod tests {
     }
 
     #[test]
-    fn a_full_name_takes_no_more_keys() {
-        let mut form = Form::default();
-        let full = "abcdefghijklmnopqrstuvwx";
-        form.type_name(&format!("{full}yz"));
-        assert_eq!(form.naming.as_deref(), Some(full), "a long paste is cut");
-        form.type_name(&format!("X{full}"));
-        assert_eq!(form.naming.as_deref(), Some(full));
-        form.type_name("abc");
-        assert_eq!(form.naming.as_deref(), Some("abc"));
+    fn a_refused_name_says_how_long_it_may_be() {
+        let text = Notice::Name(NameRefused::Unusable).text();
+        assert!(text.contains(&PROFILE_NAME_LIMIT.to_string()), "{text}");
     }
 
     #[test]

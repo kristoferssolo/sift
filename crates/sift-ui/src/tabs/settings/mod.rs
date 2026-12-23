@@ -244,7 +244,7 @@ impl TabModule for State {
                 Some(Action::Focus(NAME))
             }
             Event::Name(name) => {
-                form.type_name(&name);
+                form.naming = Some(name);
                 None
             }
             Event::CreateProfile => self.create(game),

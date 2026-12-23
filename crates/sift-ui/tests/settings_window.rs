@@ -130,6 +130,19 @@ fn every_problem_and_notice_gets_a_line() {
 }
 
 #[test]
+fn a_selector_shows_its_choice() {
+    let game = Game::Poe1;
+    let Some(mut screen) = Screen::new(mapped(game), DESKTOP) else {
+        return;
+    };
+    let chosen = widgets(&screen.node());
+    let mut none = mapping();
+    none.chosen.filter = None;
+    screen.ui.settings(&ready(game, none));
+    assert!(widgets(&screen.node()) < chosen);
+}
+
+#[test]
 fn a_dragged_window_is_kept_for_its_game() {
     let mut ui = mapped(Game::Poe1);
     let mut state = mapping();

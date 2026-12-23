@@ -352,6 +352,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_choice_is_its_value_under_any_name() {
+        let choice = |value, label: &str| Choice {
+            value,
+            label: label.to_owned(),
+        };
+        // The open list highlights the choice whose name shows on top
+        assert_eq!(choice(1, "Standard"), choice(1, ""));
+        assert_ne!(choice(1, "Standard"), choice(2, "Standard"));
+    }
+
+    #[test]
     fn neighbours_stop_at_both_ends() {
         let options = [1, 2, 3];
         assert_eq!(neighbours(&options, &1), [None, Some(2)]);
