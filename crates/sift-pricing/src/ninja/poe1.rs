@@ -6,6 +6,7 @@ use crate::{
     book::{PriceBook, PriceLine},
     currency::{CHAOS_ORB, Rates},
     error::ParseError,
+    ninja::typical,
 };
 
 /// The category whose lines are currencies
@@ -63,6 +64,7 @@ pub(super) fn parse(league: LeagueId, body: &[u8]) -> Result<PriceBook, ParseErr
                 value: line.chaos,
                 change: line.graph.iter().rev().find_map(|change| *change),
                 volume: None,
+                typical: typical(line.chaos, &line.graph),
             });
         }
     }

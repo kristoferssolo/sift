@@ -22,6 +22,19 @@ pub struct PriceLine {
     pub change: Option<f64>,
     /// Traded volume in the base currency, when the source reports it
     pub volume: Option<f64>,
+    /// Median value over the source's sparkline window, in the base
+    /// currency; `None` when it covers too few days to tell
+    ///
+    /// A price someone pushed up or down for a day or two is far from it.
+    pub typical: Option<f64>,
+}
+
+impl PriceLine {
+    /// Units traded, when the source reports the volume
+    #[must_use]
+    pub fn traded(&self) -> Option<f64> {
+        self.volume.map(|volume| volume / self.value)
+    }
 }
 
 /// Prices of one game and league, all in one base currency
@@ -154,6 +167,7 @@ mod tests {
             value,
             change: None,
             volume: None,
+            typical: None,
         }
     }
 

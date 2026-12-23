@@ -223,6 +223,7 @@ impl PriceBooks for DemoBooks {
             value: 705.0,
             change: None,
             volume: None,
+            typical: None,
         });
         ready(Some(Fetched {
             value: Arc::new(book),

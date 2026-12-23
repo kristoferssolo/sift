@@ -146,6 +146,7 @@ mod tests {
                 value: *value,
                 change: None,
                 volume: None,
+                typical: None,
             }));
         }
         book

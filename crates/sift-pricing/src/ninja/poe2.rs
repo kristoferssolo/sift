@@ -9,7 +9,7 @@ use crate::{
     book::{PriceBook, PriceLine},
     currency::Rates,
     error::ParseError,
-    ninja::ExchangeCategory,
+    ninja::{ExchangeCategory, typical},
 };
 
 #[derive(Deserialize)]
@@ -54,6 +54,10 @@ struct Line {
 struct Sparkline {
     #[serde(default)]
     total_change: Option<f64>,
+    /// Daily price change in percent over the last week, oldest first;
+    /// days without data are null
+    #[serde(default)]
+    data: Vec<Option<f64>>,
 }
 
 pub(super) fn parse(
@@ -100,6 +104,10 @@ pub(super) fn parse(
             value: line.primary_value,
             change: line.sparkline.as_ref().and_then(|s| s.total_change),
             volume: line.volume_primary_value,
+            typical: line
+                .sparkline
+                .as_ref()
+                .and_then(|s| typical(line.primary_value, &s.data)),
         });
     }
     Ok(book)
