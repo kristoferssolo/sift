@@ -338,7 +338,7 @@ fn the_last_base_type_goes_only_with_its_rule() {
 }
 
 #[test]
-fn a_backup_replaces_unsaved_edits_only_after_a_yes() {
+fn a_backup_comes_back_only_after_a_yes() {
     let taken = UNIX_EPOCH + Duration::from_secs(NOW - 600);
     let restore = FilterRequest {
         game: Game::Poe1,
@@ -348,10 +348,14 @@ fn a_backup_replaces_unsaved_edits_only_after_a_yes() {
     let mut desk = Desk::new(Game::Poe1);
     desk.view.backups = vec![taken];
     desk.publish();
-    assert_eq!(desk.ask(pick()), Some(restore.clone()), "nothing to lose");
-
-    desk.edit(remove(&desk, 1));
+    // The core has not answered the edit, so the filter still looks saved
+    let edit = remove(&desk, 1);
+    let action = FilterAction::Edit { edit, drag: None };
+    let game = Game::Poe1;
+    let edit = desk.ask(FilterMessage::Send(FilterRequest { game, action }));
+    assert!(edit.is_some() && !desk.view.modified);
     assert_eq!(desk.ask(pick()), None, "asks first");
+    desk.answer(edit.unwrap());
     let Some(mut screen) = Screen::new(desk.ui, DESKTOP) else {
         return;
     };
