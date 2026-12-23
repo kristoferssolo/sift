@@ -1,8 +1,8 @@
 //! The window's tabs
 //!
 //! Every tab is a module with its own [`TabModule`] state and messages. A
-//! new tab replaces its `unfinished!` line below; the window and the other
-//! tabs stay as they are.
+//! new tab is a line of `tabs!` below; the window and the other tabs stay as
+//! they are.
 
 pub mod economy;
 pub mod filter;
@@ -11,6 +11,7 @@ mod parts;
 pub mod price;
 pub mod regex;
 mod reveal;
+pub mod settings;
 
 pub use crate::tabs::reveal::reveal;
 use iced::{
@@ -40,6 +41,8 @@ pub struct Context {
 pub enum Action {
     /// Ask the core for something
     Command(Command),
+    /// Ask the core for several things in this order
+    Commands(Vec<Command>),
     /// Open a web page in the browser
     OpenLink(String),
     /// Switch to another tab
@@ -126,40 +129,6 @@ macro_rules! tabs {
         }
     };
 }
-
-/// A module for each tab that has no content yet
-macro_rules! unfinished {
-    ($($module:ident),+ $(,)?) => {$(
-        pub mod $module {
-            use std::convert::Infallible;
-
-            use sift_widgets::Element;
-
-            use crate::tabs::{Action, Context, TabModule, note};
-
-            /// This tab has no controls yet
-            #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-            pub struct Message(Infallible);
-
-            #[derive(Debug, Default)]
-            pub struct State;
-
-            impl TabModule for State {
-                type Message = Message;
-
-                fn update(&mut self, message: Message) -> Option<Action> {
-                    match message.0 {}
-                }
-
-                fn view(&self, context: Context) -> Element<'_, Message> {
-                    note(&context.theme, "Not available yet")
-                }
-            }
-        }
-    )+};
-}
-
-unfinished!(settings);
 
 tabs! {
     #[default]

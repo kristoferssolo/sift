@@ -5,6 +5,9 @@
 //! widget tree and reports the bounds of its interactive content, so a shell
 //! can make everything else click-through. This follows the custom-operation
 //! approach `iced_exwlshell` uses for input regions; no code is shared.
+
+mod enclosing;
+
 use std::{any::Any, collections::BTreeMap};
 
 use iced::{
@@ -19,6 +22,8 @@ use iced::{
     },
 };
 use sift_platform_api::{SurfaceId, SurfaceRect};
+
+use crate::regions::enclosing::enclosing_rect;
 
 /// Interactive regions per surface, in surface-local logical pixels
 pub type RegionMap = BTreeMap<SurfaceId, Vec<SurfaceRect>>;
@@ -66,9 +71,10 @@ where
     })
 }
 
-/// A task that collects the interactive regions of every open surface
-pub fn collect() -> Task<RegionMap> {
-    operate(InteractiveRegions::default())
+/// A task that collects the interactive regions of every open surface,
+/// whose content is drawn `scale` times as large as it is laid out
+pub(crate) fn collect(scale: f32) -> Task<RegionMap> {
+    operate(InteractiveRegions::new(scale))
 }
 
 /// Widget operation that collects interactive regions per surface
@@ -78,14 +84,28 @@ pub fn collect() -> Task<RegionMap> {
 /// visible viewport, and fully scrolled-out content reports nothing. A
 /// surface root with no interactive content reports an empty region.
 /// Interactive content outside any surface root is ignored.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct InteractiveRegions {
+    scale: f32,
     current: Option<SurfaceId>,
     viewport: Viewport,
     /// The viewport a scrollable reported for its children, entered by the
     /// traversal that follows it
     pending: Option<Viewport>,
     regions: RegionMap,
+}
+
+impl InteractiveRegions {
+    #[must_use]
+    pub fn new(scale: f32) -> Self {
+        Self {
+            scale,
+            current: None,
+            viewport: Viewport::default(),
+            pending: None,
+            regions: RegionMap::new(),
+        }
+    }
 }
 
 /// How the content being visited maps onto its surface
@@ -158,7 +178,7 @@ impl Operation<RegionMap> for InteractiveRegions {
                     self.regions
                         .entry(id)
                         .or_default()
-                        .push(enclosing_rect(visible));
+                        .push(enclosing_rect(visible, self.scale));
                 }
             }
             None => {}
@@ -170,35 +190,13 @@ impl Operation<RegionMap> for InteractiveRegions {
     }
 }
 
-/// The smallest whole-pixel rectangle that contains `bounds`, so rounding
-/// never shrinks a clickable area
-fn enclosing_rect(bounds: Rectangle) -> SurfaceRect {
-    let left = saturating_i32(bounds.x.floor());
-    let top = saturating_i32(bounds.y.floor());
-    let right = saturating_i32((bounds.x + bounds.width).ceil());
-    let bottom = saturating_i32((bounds.y + bounds.height).ceil());
-    SurfaceRect {
-        x: left,
-        y: top,
-        width: if right > left {
-            right.abs_diff(left)
-        } else {
-            0
-        },
-        height: if bottom > top {
-            bottom.abs_diff(top)
-        } else {
-            0
-        },
-    }
-}
-
+/// `value` as a whole layout pixel
 #[expect(
     clippy::as_conversions,
     clippy::cast_possible_truncation,
     reason = "no TryFrom<f32> exists; a float-to-int `as` saturates and maps NaN to 0, which is the clamping wanted for whole layout pixels"
 )]
-const fn saturating_i32(value: f32) -> i32 {
+pub(crate) const fn saturating_i32(value: f32) -> i32 {
     value as i32
 }
 
@@ -341,7 +339,7 @@ mod tests {
     /// them, the way iced runs it over every open window
     fn collect_from(surfaces: Vec<TestElement<'_>>, offset: f32) -> RegionMap {
         let (tx, rx) = mpsc::channel();
-        let mut operation = operation::map(InteractiveRegions::default(), move |regions| {
+        let mut operation = operation::map(InteractiveRegions::new(1.0), move |regions| {
             let _ = tx.send(regions);
         });
         let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
@@ -465,35 +463,5 @@ mod tests {
     fn interactive_content_outside_a_surface_is_ignored() {
         let regions = collect_from(vec![interactive(block(10.0, 10.0))], 0.0);
         assert_eq!(regions, RegionMap::new());
-    }
-
-    #[test]
-    fn fractional_bounds_round_outward() {
-        let rect = enclosing_rect(Rectangle {
-            x: 1.5,
-            y: -0.25,
-            width: 2.0,
-            height: 1.0,
-        });
-        assert_eq!(
-            rect,
-            SurfaceRect {
-                x: 1,
-                y: -1,
-                width: 3,
-                height: 2,
-            }
-        );
-    }
-
-    #[test]
-    fn non_finite_bounds_collapse_instead_of_panicking() {
-        let rect = enclosing_rect(Rectangle {
-            x: f32::NAN,
-            y: 0.0,
-            width: f32::INFINITY,
-            height: -5.0,
-        });
-        assert!(rect.is_empty());
     }
 }

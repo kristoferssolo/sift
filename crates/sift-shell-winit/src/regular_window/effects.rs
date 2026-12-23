@@ -10,6 +10,9 @@ use crate::regular_window::host::Message;
 pub(super) fn run(core: &CoreHandle, effect: Effect) -> Task<Message> {
     match effect {
         Effect::Command(command) => return send(core, command),
+        Effect::Commands(commands) => {
+            return Task::batch(commands.into_iter().map(|command| send(core, command)));
+        }
         Effect::OpenLink(url) => {
             if let Err(error) = open_link(&url) {
                 tracing::warn!(%error, "could not open the browser");
@@ -26,15 +29,21 @@ pub(super) fn run(core: &CoreHandle, effect: Effect) -> Task<Message> {
 ///
 /// A busy core drops it, because a click that took effect much later would
 /// surprise the user. The regex tab waits for the string of its newest
-/// selection, so its commands wait for room instead. Filter requests have a
-/// queue of their own, which always has room.
+/// selection, so its commands wait for room instead. Requests about filters
+/// and settings have queues of their own, which always have room.
 fn send(core: &CoreHandle, command: Command) -> Task<Message> {
-    if let Command::Filter(request) = command {
-        if core.filter_requests.push(request).is_err() {
-            tracing::warn!("the core is gone; dropped a filter request");
-        }
-        return Task::none();
+    let sent = match command {
+        Command::Filter(request) => core.filter_requests.push(request).is_ok(),
+        Command::Settings(request) => core.settings_requests.send(request).is_ok(),
+        command => return try_send(core, command),
+    };
+    if !sent {
+        tracing::warn!("the core is gone; dropped a request");
     }
+    Task::none()
+}
+
+fn try_send(core: &CoreHandle, command: Command) -> Task<Message> {
     match core.commands.try_send(command) {
         Ok(()) => {}
         Err(TrySendError::Full(command @ Command::Regex(_))) => {
@@ -54,6 +63,7 @@ mod tests {
         channels,
         filter_editor::{self, FilterAction, FilterRequest},
         regex,
+        settings::{self, Change, OverlaySize},
     };
     use sift_game::Game;
 
@@ -100,6 +110,36 @@ mod tests {
                     received.push(request.action);
                 }
                 received
+            });
+        assert_eq!(received, sent);
+    }
+
+    #[test]
+    fn a_busy_core_gets_every_change_of_the_settings_in_order() {
+        let (core, mut channels) = channels(Game::Poe1);
+        let (requests, mut inbox) = settings::requests();
+        channels.services.settings = Some(requests);
+        while core
+            .commands
+            .try_send(Command::SelectGame(Game::Poe2))
+            .is_ok()
+        {}
+        let sent: Vec<_> = (75..=150)
+            .map(|percent| settings::Request::Change {
+                game: Game::Poe1,
+                change: Change::Size(OverlaySize::from(percent)),
+            })
+            .collect();
+        let commands = sent.iter().cloned().map(Command::Settings).collect();
+        let task = run(&core, Effect::Commands(commands));
+        assert_eq!(task.units(), 0, "nothing waits");
+        drop(core);
+        let received = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("build test runtime")
+            .block_on(async {
+                sift_core::run(channels).await;
+                iter::from_fn(|| inbox.try_recv().ok()).collect::<Vec<_>>()
             });
         assert_eq!(received, sent);
     }

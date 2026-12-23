@@ -134,7 +134,7 @@ impl Screen {
     ///
     /// Panics when the view reports none for the overlay.
     pub fn regions(&mut self) -> Vec<SurfaceRect> {
-        let mut regions = InteractiveRegions::default();
+        let mut regions = InteractiveRegions::new(self.ui.scale());
         self.run(&[], Some(&mut black_box(&mut regions)));
         let Outcome::Some(mut regions) = Operation::<RegionMap>::finish(&regions) else {
             panic!("the operation always finishes with the regions");

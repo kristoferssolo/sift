@@ -83,6 +83,7 @@ impl Shell for RegularWindow {
             )
             .title("Sift")
             .theme(Host::theme)
+            .scale_factor(Host::scale_factor)
             .subscription(Host::subscription)
             .executor::<SharedTokioExecutor>()
             .run()

@@ -6,12 +6,18 @@
 //! never takes focus from the game. While the window is closed the overlay
 //! is blank and its region empty.
 
+mod placement;
 mod window;
 
-use iced::{Point, advanced::widget::Id, widget::space};
+use iced::{Point, Task, advanced::widget::Id, widget::space};
 use sift_core::{
-    Command, audit::AuditState, filter_editor::FilterState, history::HistoryState,
-    price_check::PriceCheckState, regex::RegexState,
+    Command, PerGame,
+    audit::AuditState,
+    filter_editor::FilterState,
+    history::HistoryState,
+    price_check::PriceCheckState,
+    regex::RegexState,
+    settings::{Change, Request, SettingsState},
 };
 use sift_game::Game;
 use sift_platform_api::{
@@ -20,8 +26,8 @@ use sift_platform_api::{
 use sift_widgets::{Element, theme::SiftTheme};
 
 use crate::{
-    regions::surface,
-    surfaces::window::window,
+    regions::{RegionMap, collect, surface},
+    surfaces::{placement::Placement, window::window},
     tabs::{self, Action, Context, Tab, Tabs, price::Taken},
 };
 
@@ -46,6 +52,8 @@ pub enum Message {
 pub enum Effect {
     /// Send this to the core
     Command(Command),
+    /// Send these to the core in this order
+    Commands(Vec<Command>),
     /// Open this web page in the user's browser
     OpenLink(String),
     /// Run [`tabs::reveal`] once the view shows the new state
@@ -59,7 +67,7 @@ pub enum Effect {
 /// The outcome of a message
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Response {
-    /// Whether the window closed or moved, so that its surfaces and regions
+    /// Whether the window closed, moved or shows another game, so that its surfaces and regions
     /// are no longer what they were
     pub reshaped: bool,
     pub effect: Option<Effect>,
@@ -76,8 +84,7 @@ pub struct Ui {
     open: bool,
     tab: Tab,
     tabs: Tabs,
-    /// The window's corner; `None` until the user moves it
-    position: Option<Point>,
+    placements: PerGame<Placement>,
 }
 
 impl Ui {
@@ -90,7 +97,7 @@ impl Ui {
             open: false,
             tab: Tab::default(),
             tabs: Tabs::default(),
-            position: None,
+            placements: PerGame::default(),
         }
     }
 
@@ -122,6 +129,7 @@ impl Ui {
     pub fn filter(&mut self, state: &FilterState, now: u64) -> bool {
         let shows = self.open && matches!(self.tab, Tab::Filter | Tab::Economy);
         self.tabs.economy.filter(state);
+        self.tabs.settings.filter(state);
         let changed = self.tabs.filter.filter(state) && shows;
         if changed {
             self.now = now;
@@ -163,6 +171,31 @@ impl Ui {
         (self.open && self.tab == Tab::Economy).then_some(self.game)
     }
 
+    /// Take the newest settings from the core; returns whether the window
+    /// has another size or place now
+    pub fn settings(&mut self, state: &SettingsState) -> bool {
+        self.tabs.settings.take(state);
+        let before = *self.placements.get(self.game);
+        for game in [Game::Poe1, Game::Poe2] {
+            let chosen = &state.game(game).chosen;
+            self.placements.get_mut(game).follow(chosen);
+        }
+        self.open && *self.placements.get(self.game) != before
+    }
+
+    /// How much larger the surfaces' content is drawn than it is laid out,
+    /// which is the size the user chose for the game
+    #[must_use]
+    pub fn scale(&self) -> f32 {
+        self.placements.get(self.game).scale()
+    }
+
+    /// Read the interactive regions of the views as they show, in the logical
+    /// pixels of their surfaces
+    pub fn collect_regions(&self) -> Task<RegionMap> {
+        collect(self.scale())
+    }
+
     /// Follow the game selected in the core; returns whether the view
     /// changed
     pub fn select_game(&mut self, game: Game) -> bool {
@@ -190,7 +223,11 @@ impl Ui {
     /// Apply a message at the Unix time `now`
     pub fn update(&mut self, message: Message, now: u64) -> Response {
         self.now = now;
-        let reshaped = matches!(message, Message::Moved(_) | Message::Close);
+        // Another game's window can have another size and place
+        let reshaped = matches!(
+            message,
+            Message::Moved(_) | Message::Close | Message::SelectGame(_)
+        );
         let action = match message {
             Message::Tab(message) => self.tabs.update(message),
             Message::Open(tab) => Some(Action::Show(tab)),
@@ -198,9 +235,12 @@ impl Ui {
                 self.game = game;
                 Some(Action::Command(Command::SelectGame(game)))
             }
-            Message::Moved(position) => {
-                self.position = Some(position);
-                None
+            Message::Moved(corner) => {
+                let game = self.game;
+                let position = self.placements.get_mut(game).move_to(corner);
+                let change = Change::Move(position);
+                let request = Request::Change { game, change };
+                Some(Action::Command(Command::Settings(request)))
             }
             Message::Close => {
                 self.open = false;
@@ -209,6 +249,7 @@ impl Ui {
         };
         let effect = action.and_then(|action| match action {
             Action::Command(command) => Some(Effect::Command(command)),
+            Action::Commands(commands) => Some(Effect::Commands(commands)),
             Action::OpenLink(url) => Some(Effect::OpenLink(url)),
             Action::Reveal => Some(Effect::Reveal),
             Action::Copy(text) => Some(Effect::Copy(text)),
@@ -270,7 +311,7 @@ impl Ui {
         let content = if id == OVERLAY && self.open {
             let context = self.context();
             let margin = context.theme.tokens().space.xxl.0;
-            let position = self.position.unwrap_or_else(|| Point::new(margin, margin));
+            let position = self.placements.get(self.game).corner(margin);
             let tab = self.tabs.view(self.tab, context).map(Message::Tab);
             window(&context.theme, position, self.tab, tab)
         } else {
