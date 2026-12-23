@@ -9,12 +9,12 @@ mod reveal;
 
 use iced::{
     Length, Padding, Size,
-    widget::{column, container, keyed_column},
+    widget::{column, container},
 };
 use sift_widgets::{
     Element,
     theme::SiftTheme,
-    widget::{Fill, FocusWalk, hairline},
+    widget::{Fill, FocusWalk, Keyed, hairline},
 };
 
 use crate::tabs::parts::scroll;
@@ -54,11 +54,8 @@ pub(super) fn card<'a>(
     .spacing(t.space.md.0)
     .padding(Padding::from([0.0, metrics.pad_x]).top(t.space.md.0));
     let top = column![item(theme, metrics, card), hairline(theme), controls];
-    // Keyed, so a new search starts scrolled to the top. The column keeps the
-    // widget under the key the same when a notice replaces the rows, which a
-    // keyed column relies on without a check
-    let listings = column![listings(theme, metrics, card, now)];
-    let listings = keyed_column([(card.search, listings.into())]).height(Length::Fill);
+    // Keyed, so a new search starts scrolled to the top
+    let listings = Keyed::new(card.search, listings(theme, metrics, card, now));
     let listings = container(listings)
         .height(Length::Fill)
         .padding(Padding::from([0.0, metrics.pad_x]).bottom(t.space.md.0));

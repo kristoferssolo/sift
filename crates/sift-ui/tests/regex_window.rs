@@ -11,13 +11,10 @@ use common::{
     screen::{Screen, assert_nothing_sticks_out},
 };
 use iced::{
-    Event as Input, Point, Rectangle, Size, Vector,
+    Event as Input, Point, Rectangle, Size,
     advanced::{
         Layout,
-        widget::{
-            Id, Operation,
-            operation::{Focusable, Scrollable},
-        },
+        widget::{Id, Operation, operation::Focusable},
     },
     keyboard::{self, Key, Location, Modifiers, key, key::Named},
 };
@@ -122,27 +119,6 @@ fn clear_keeps_the_place_in_the_focus_order() {
     assert_eq!(press(&mut screen, Named::Space), [first]);
 }
 
-/// How far the mod list is scrolled
-#[derive(Default)]
-struct Scrolled(f32);
-
-impl Operation for Scrolled {
-    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-        operate(self);
-    }
-
-    fn scrollable(
-        &mut self,
-        _: Option<&Id>,
-        _: Rectangle,
-        _: Rectangle,
-        translation: Vector,
-        _: &mut dyn Scrollable,
-    ) {
-        self.0 = self.0.max(translation.y);
-    }
-}
-
 #[test]
 fn another_tool_starts_at_the_top_of_its_list() {
     let mut tester = Tester::new(Game::Poe1);
@@ -152,18 +128,13 @@ fn another_tool_starts_at_the_top_of_its_list() {
     let Some(mut screen) = Screen::new(tester.ui, Size::new(700.0, 900.0)) else {
         return;
     };
-    let scrolled = |screen: &mut Screen| {
-        let mut scrolled = Scrolled::default();
-        screen.run(&[], Some(&mut scrolled));
-        scrolled.0
-    };
     screen.scroll_down(Point::new(300.0, 400.0), 200.0);
-    assert!(scrolled(&mut screen) > 100.0);
+    assert!(screen.scrolled() > 100.0);
     let event = Event::SelectTool(Tool::Flasks);
     let game = Game::Poe1;
     let select = Message::Tab(TabMessage::Regex(RegexMessage { game, event }));
     screen.ui.update(select, NOW);
-    assert!(scrolled(&mut screen) < 1.0);
+    assert!(screen.scrolled() < 1.0);
 }
 
 #[test]
