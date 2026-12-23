@@ -14,7 +14,7 @@ pub(super) fn number(value: f64) -> String {
 }
 
 /// `value` with at most `places` decimals and none that are needless
-pub(super) fn decimal(value: f64, places: usize) -> String {
+pub(in crate::tabs) fn decimal(value: f64, places: usize) -> String {
     let text = format!("{value:.places$}");
     let text = match text.split_once('.') {
         Some(_) => text.trim_end_matches('0').trim_end_matches('.'),

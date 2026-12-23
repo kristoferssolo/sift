@@ -10,8 +10,8 @@ mod window;
 
 use iced::{Point, advanced::widget::Id, widget::space};
 use sift_core::{
-    Command, filter_editor::FilterState, history::HistoryState, price_check::PriceCheckState,
-    regex::RegexState,
+    Command, audit::AuditState, filter_editor::FilterState, history::HistoryState,
+    price_check::PriceCheckState, regex::RegexState,
 };
 use sift_game::Game;
 use sift_platform_api::{
@@ -120,7 +120,8 @@ impl Ui {
     /// Take the newest loot filters from the core; returns whether the view
     /// changed
     pub fn filter(&mut self, state: &FilterState, now: u64) -> bool {
-        let shows = self.open && self.tab == Tab::Filter;
+        let shows = self.open && matches!(self.tab, Tab::Filter | Tab::Economy);
+        self.tabs.economy.filter(state);
         let changed = self.tabs.filter.filter(state) && shows;
         if changed {
             self.now = now;
@@ -143,6 +144,23 @@ impl Ui {
             self.now = now;
         }
         changed
+    }
+
+    /// Take the newest economy audits from the core; returns whether the
+    /// view changed
+    pub fn audit(&mut self, state: &AuditState, now: u64) -> bool {
+        let changed = self.tabs.economy.take(state) && self.audit_shown().is_some();
+        if changed {
+            self.now = now;
+        }
+        changed
+    }
+
+    /// The game whose economy audit is on screen, which the core keeps up to
+    /// date
+    #[must_use]
+    pub fn audit_shown(&self) -> Option<Game> {
+        (self.open && self.tab == Tab::Economy).then_some(self.game)
     }
 
     /// Follow the game selected in the core; returns whether the view

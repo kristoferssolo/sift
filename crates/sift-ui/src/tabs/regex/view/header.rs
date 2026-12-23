@@ -17,7 +17,7 @@ use sift_widgets::{
 };
 
 use crate::tabs::{
-    parts::{Choice, icon_button, picker},
+    parts::{Choice, icon_button, neighbours, picker},
     regex::{Event, board::Board, naming::UNSAVED, view::Metrics},
 };
 
@@ -102,32 +102,9 @@ fn presets<'a>(theme: &SiftTheme, metrics: Metrics, board: &Board) -> Element<'a
     Focusable::selector(list, previous, next).into()
 }
 
-/// The choices before and after `selected`
-fn neighbours<T: Clone + PartialEq>(choices: &[T], selected: &T) -> [Option<T>; 2] {
-    let at = choices.iter().position(|choice| choice == selected);
-    let near = |at: Option<usize>| choices.get(at?).cloned();
-    [
-        near(at.and_then(|at| at.checked_sub(1))),
-        near(at.and_then(|at| at.checked_add(1))),
-    ]
-}
-
 fn delete<'a>(theme: &SiftTheme) -> Element<'a, Event> {
     let side = theme.tokens().control.row_height;
     let press = Some(Event::DeletePreset);
     let button = icon_button(theme, side, icons::delete(), "Delete preset", press.clone());
     Focusable::button(button, press).into()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn neighbours_stop_at_both_ends() {
-        let choices = [1, 2, 3];
-        assert_eq!(neighbours(&choices, &1), [None, Some(2)]);
-        assert_eq!(neighbours(&choices, &3), [Some(2), None]);
-        assert_eq!(neighbours(&choices, &4), [None, None]);
-    }
 }

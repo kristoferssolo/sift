@@ -1,5 +1,6 @@
 //! Regular desktop windows as the surfaces of the macOS development host
 
+mod effects;
 mod host;
 #[cfg(feature = "perf-probe")]
 mod perf_probe;

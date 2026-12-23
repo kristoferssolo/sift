@@ -3,7 +3,7 @@
 use iced::{
     Alignment, Length,
     alignment::Horizontal,
-    widget::{button, column, container, row},
+    widget::{column, container, row},
 };
 use sift_regex::{Engine, SearchText, Tool};
 use sift_widgets::{
@@ -15,7 +15,7 @@ use sift_widgets::{
 };
 
 use crate::tabs::{
-    parts::{control, field, scroll, text_button},
+    parts::{action, control, field, scroll, text_button},
     regex::{
         Event,
         board::{self, Board},
@@ -130,27 +130,11 @@ fn string<'a>(theme: &SiftTheme, draft: &Draft, search: Option<&SearchText>) -> 
 /// Copy search, as wide as it can be, and Save preset
 fn actions<'a>(theme: &SiftTheme, draft: &Draft) -> Element<'a, Event> {
     let t = theme.tokens();
-    let action = |icon, text, class, press: Option<Event>, width| {
-        // Disabled text says more than its colour alone
-        let tint = match (class, &press) {
-            (_, None) => TextClass::Disabled,
-            (ButtonClass::Primary, _) => TextClass::OnAccent,
-            _ => TextClass::Body,
-        };
-        let label = Label::new(theme, FontRole::Value, t.typography.label_size.0, text);
-        let content = row![icons::icon(icon, t.icon.sm, tint), label]
-            .spacing(t.space.sm.0)
-            .align_y(Alignment::Center);
-        let button = button(container(content).center_x(width).center_y(Length::Fill))
-            .padding([0.0, t.space.xl.0])
-            .height(t.control.action_height.0)
-            .class(class);
-        control(button, press)
-    };
     // Stays as it is while the string of a change is on its way, which takes
     // less than a blink; pressing it then does nothing
     let fits = draft.result().is_some_and(status::fits);
     let copy = action(
+        theme,
         icons::copy(),
         "Copy search",
         ButtonClass::Primary,
@@ -158,6 +142,7 @@ fn actions<'a>(theme: &SiftTheme, draft: &Draft) -> Element<'a, Event> {
         Length::Fill,
     );
     let save = action(
+        theme,
         icons::save(),
         "Save preset",
         ButtonClass::Secondary,

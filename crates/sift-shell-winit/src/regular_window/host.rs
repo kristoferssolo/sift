@@ -4,22 +4,24 @@
 //! the UI for its surfaces, applies only the differences to its windows and
 //! recollects interactive regions, which are logged when they change.
 //! Nothing polls: the host wakes for core snapshots, price checks, loot
-//! filter changes, search strings, past checks, shutdown, window events and, while a
-//! listing age or countdown shows, the moment it next reads differently.
-use iced::{Element, Subscription, Task, clipboard, widget::operation, window};
+//! filter changes, search strings, past checks, economy audits, shutdown,
+//! window events and, while a listing age or countdown shows, the moment it
+//! next reads differently.
+use iced::{Element, Subscription, Task, window};
 use sift_core::{
-    AppSnapshot, Command, CoreHandle, filter_editor::FilterState, history::HistoryState,
+    AppSnapshot, CoreHandle, audit::AuditState, filter_editor::FilterState, history::HistoryState,
     price_check::PriceCheckState, regex::RegexState,
 };
-use sift_shell::{Surfaces, open_link};
-use sift_ui::{Effect, OVERLAY, SiftTheme, Ui, regions::RegionMap, tabs::reveal};
-use tokio::sync::{mpsc::error::TrySendError, watch};
+use sift_shell::Surfaces;
+use sift_ui::{OVERLAY, SiftTheme, Ui, regions::RegionMap};
+use tokio::sync::watch;
 
 use crate::regular_window::{
+    effects,
     streams::{
-        Deadline, FILTER_SUBSCRIPTION_ID, HISTORY_SUBSCRIPTION_ID, PRICE_CHECK_SUBSCRIPTION_ID,
-        REGEX_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource,
-        deadline_stream, shutdown_stream, watched,
+        AUDIT_SUBSCRIPTION_ID, Deadline, FILTER_SUBSCRIPTION_ID, HISTORY_SUBSCRIPTION_ID,
+        PRICE_CHECK_SUBSCRIPTION_ID, REGEX_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID,
+        SNAPSHOT_SUBSCRIPTION_ID, WatchSource, deadline_stream, shutdown_stream, watched,
     },
     windows::Windows,
 };
@@ -31,6 +33,7 @@ pub(super) enum Message {
     Filter(FilterState),
     Regex(RegexState),
     History(HistoryState),
+    Audit(AuditState),
     Ui(sift_ui::Message),
     /// A shown age or countdown is due to change
     Tick,
@@ -65,6 +68,7 @@ impl Host {
         ui.filter(&core.filter.borrow_and_update(), now);
         ui.regex(&core.regex.borrow_and_update());
         ui.history(&core.history.borrow_and_update(), now);
+        ui.audit(&core.audit.borrow_and_update(), now);
         Self {
             core,
             shutdown,
@@ -87,6 +91,22 @@ impl Host {
     }
 
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.handle(message);
+        self.show_audit();
+        task
+    }
+
+    /// Tell the core which audit is on screen, as it works only for that one
+    fn show_audit(&self) {
+        let shown = self.ui.audit_shown();
+        self.core.audit_shown.send_if_modified(|known| {
+            let changed = *known != shown;
+            *known = shown;
+            changed
+        });
+    }
+
+    fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::SnapshotChanged(snapshot) => {
                 self.ui.select_game(snapshot.game);
@@ -112,11 +132,15 @@ impl Host {
                 self.ui.history(&state, self.core.clock.now());
                 Task::none()
             }
+            Message::Audit(state) => {
+                self.ui.audit(&state, self.core.clock.now());
+                Task::none()
+            }
             Message::Ui(message) => {
                 let response = self.ui.update(message, self.core.clock.now());
                 let effect = response
                     .effect
-                    .map_or_else(Task::none, |effect| self.run_effect(effect));
+                    .map_or_else(Task::none, |effect| effects::run(&self.core, effect));
                 if response.reshaped {
                     self.refresh().chain(effect)
                 } else {
@@ -135,46 +159,6 @@ impl Host {
             Message::CloseRequested(window) => self.close_requested(window),
             Message::Shutdown => iced::exit(),
         }
-    }
-
-    /// Does what one user action asks for, once
-    fn run_effect(&self, effect: Effect) -> Task<Message> {
-        match effect {
-            Effect::Command(command) => return self.send(command),
-            Effect::OpenLink(url) => {
-                if let Err(error) = open_link(&url) {
-                    tracing::warn!(%error, "could not open the browser");
-                }
-            }
-            Effect::Reveal => return reveal(),
-            Effect::Copy(text) => return clipboard::write(text),
-            Effect::Focus(id) => return operation::focus(id),
-        }
-        Task::none()
-    }
-
-    /// Hand `command` to the core
-    ///
-    /// A busy core drops it, because a click that took effect much later
-    /// would surprise the user. The regex tab waits for the string of its
-    /// newest selection, so its commands wait for room instead. Filter
-    /// requests have a queue of their own, which always has room.
-    fn send(&self, command: Command) -> Task<Message> {
-        if let Command::Filter(request) = command {
-            if self.core.filter_requests.push(request).is_err() {
-                tracing::warn!("the core is gone; dropped a filter request");
-            }
-            return Task::none();
-        }
-        match self.core.commands.try_send(command) {
-            Ok(()) => {}
-            Err(TrySendError::Full(command @ Command::Regex(_))) => {
-                let commands = self.core.commands.clone();
-                return Task::future(async move { commands.send(command).await }).discard();
-            }
-            Err(_) => tracing::warn!("the core is busy or gone; dropped a command"),
-        }
-        Task::none()
     }
 
     fn close_requested(&self, window: window::Id) -> Task<Message> {
@@ -218,6 +202,7 @@ impl Host {
         let filters = watched(FILTER_SUBSCRIPTION_ID, &core.filter);
         let regex = watched(REGEX_SUBSCRIPTION_ID, &core.regex);
         let history = watched(HISTORY_SUBSCRIPTION_ID, &core.history);
+        let audits = watched(AUDIT_SUBSCRIPTION_ID, &core.audit);
         let shutdown = Subscription::run_with(
             WatchSource {
                 id: SHUTDOWN_SUBSCRIPTION_ID,
@@ -236,6 +221,7 @@ impl Host {
             filters.map(Message::Filter),
             regex.map(Message::Regex),
             history.map(Message::History),
+            audits.map(Message::Audit),
             shutdown,
             tick,
             window::close_requests().map(Message::CloseRequested),
@@ -262,15 +248,13 @@ impl Host {
 
 #[cfg(test)]
 mod tests {
-    use std::{iter, sync::Arc};
+    use std::sync::Arc;
 
     use sift_core::{
-        UnixClock, channels,
-        filter_editor::{self, FilterAction, FilterRequest},
+        Command, UnixClock, channels,
         history::{Checks, EntryId, PastCheck},
         price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId},
         pricing::WallClock,
-        regex,
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
@@ -419,52 +403,24 @@ mod tests {
     }
 
     #[test]
-    fn a_busy_core_gets_the_newest_selection_later_but_no_late_clicks() {
-        let (core, _channels) = channels(Game::Poe1);
+    fn the_core_audits_only_what_is_on_screen() {
+        let (core, channels) = channels(Game::Poe1);
+        channels.price_check.send_replace(check(Prices::Loading));
         let (_shutdown_tx, shutdown) = watch::channel(false);
-        let host = Host::boot(core, shutdown, true).0;
-        let click = || Command::SelectGame(Game::Poe2);
-        while host.core.commands.try_send(click()).is_ok() {}
-        assert_eq!(host.send(click()).units(), 0, "dropped");
-        let change = regex::Request::Delete {
-            id: regex::ChangeId(1),
-            game: Game::Poe1,
-            name: "Juicy".to_owned(),
-        };
-        assert_eq!(host.send(Command::Regex(change)).units(), 1, "waits");
-    }
-
-    #[test]
-    fn a_busy_core_gets_every_filter_request_in_order() {
-        let (core, mut channels) = channels(Game::Poe1);
-        let (requests, mut inbox) = filter_editor::requests();
-        channels.services.filter = Some(requests);
-        let (_shutdown_tx, shutdown) = watch::channel(false);
-        let host = Host::boot(core, shutdown, true).0;
-        let click = || Command::SelectGame(Game::Poe2);
-        while host.core.commands.try_send(click()).is_ok() {}
-        // More than the core's queue holds
-        let sent: Vec<_> = iter::repeat_n([FilterAction::Undo, FilterAction::Save], 20)
-            .flatten()
-            .collect();
-        for action in sent.clone() {
-            let game = Game::Poe1;
-            let request = Command::Filter(FilterRequest { game, action });
-            assert_eq!(host.send(request).units(), 0, "nothing waits");
+        let mut host = Host::boot(core, shutdown, true).0;
+        let mut shown = channels.audit_shown;
+        for (message, expected) in [
+            (sift_ui::Message::Open(Tab::Economy), Some(Game::Poe1)),
+            (sift_ui::Message::SelectGame(Game::Poe2), Some(Game::Poe2)),
+            (sift_ui::Message::Open(Tab::Filter), None),
+            (sift_ui::Message::Open(Tab::Economy), Some(Game::Poe2)),
+            (sift_ui::Message::Close, None),
+        ] {
+            drop(host.update(Message::Ui(message)));
+            assert_eq!(*shown.borrow_and_update(), expected);
+            drop(host.update(Message::Tick));
+            assert!(!shown.has_changed().expect("the host has the sender"));
         }
-        drop(host);
-        let received = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("build test runtime")
-            .block_on(async {
-                sift_core::run(channels).await;
-                let mut received = Vec::new();
-                while let Some(request) = inbox.recv().await {
-                    received.push(request.action);
-                }
-                received
-            });
-        assert_eq!(received, sent);
     }
 
     #[test]

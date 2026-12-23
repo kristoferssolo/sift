@@ -17,6 +17,9 @@
 //! folder, whose path is printed, so that you can change the file behind
 //! the editor's back. The folder goes when the demo quits.
 //!
+//! The Economy audit compares tiers in that copy with invented prices. Apply
+//! changes the open filter; Save filter writes it to the file.
+//!
 //! The Regex tab has the bundled mods of both games. Its presets go to a
 //! temporary folder that is deleted when the demo ends.
 //!
@@ -39,6 +42,7 @@ use std::{
     fs,
     future::{Future, ready},
     io,
+    path::Path,
     sync::{Arc, Mutex, PoisonError},
     thread,
     time::{Duration, Instant},
@@ -47,8 +51,8 @@ use std::{
 use clap::{Parser, ValueEnum};
 use color_eyre::eyre::Result;
 use sift_core::{
-    GameAction, UnixClock,
-    filter_editor::{self, FilterEditor},
+    CoreChannels, GameAction, UnixClock,
+    filter_editor::{self, FilterEditor, SavedFilter},
     history::{HistoryService, recorder},
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
@@ -76,6 +80,7 @@ macro_rules! fixture {
     };
 }
 
+pub mod economy;
 pub mod history;
 
 const POE1_RING: &str = fixture!("sift-item", "poe1/rare-ring-basic.txt");
@@ -104,7 +109,7 @@ struct Args {
     #[arg(value_enum, default_value_t = Scenario::Poe2)]
     scenario: Scenario,
 
-    /// Delay before each trade reply, in milliseconds
+    /// Delay before each reply, in milliseconds
     #[arg(long, default_value_t = 800)]
     delay_ms: u64,
 }
@@ -167,7 +172,7 @@ impl Scenario {
 
 /// A clock that starts minutes after the cassettes' listings
 #[derive(Clone, Copy)]
-struct DemoClock {
+pub struct DemoClock {
     started: Instant,
 }
 
@@ -234,6 +239,23 @@ impl PriceBooks for DemoBooks {
     }
 }
 
+/// An editor of the filter for `scenario`, written to `folder`
+fn open_filter(
+    scenario: Scenario,
+    filter: &SavedFilter,
+    folder: &Path,
+    channels: &CoreChannels,
+) -> Result<FilterEditor> {
+    let (name, rules) = scenario.filter();
+    // Tiers for the economy audit, then the rules for the priced item
+    let text = format!("{}\n{rules}", economy::tiers(scenario.game()));
+    let path = folder.join(name);
+    fs::write(&path, text)?;
+    eprintln!("filter: {}", path.display());
+    let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone());
+    Ok(editor.with_filter(filter.clone(), path, folder.join("data")))
+}
+
 fn main() -> Result<()> {
     color_eyre::install()?;
     let args = Args::parse();
@@ -254,16 +276,14 @@ fn main() -> Result<()> {
     channels.services.prices = Some(prices.clone());
     channels.services.game = Some(actions);
     let (filter, filter_requests) = filter_editor::requests();
-    channels.services.filter = Some(filter);
+    channels.services.filter = Some(filter.clone());
 
-    let data = GameData::baseline(game)?;
     let folder = tempfile::tempdir()?;
-    let (name, text) = scenario.filter();
-    let path = folder.path().join(name);
-    fs::write(&path, text)?;
-    eprintln!("filter: {}", path.display());
-    let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
-        .with_filter(data.filter(), path, folder.path().join("data"));
+    let saved_filter = GameData::baseline(game)?.filter();
+    let editor = open_filter(scenario, &saved_filter, folder.path(), &channels)?;
+    let pace = (clock, Duration::from_millis(args.delay_ms));
+    let audit = economy::audit(pace, &saved_filter, &editor, filter, &mut channels);
+    let audit = runtime.spawn(audit);
     let saved = tempfile::tempdir()?;
     let store = runtime.block_on(State::open(saved.path()))?;
     let (recorder, events) = recorder();
@@ -334,6 +354,7 @@ fn main() -> Result<()> {
     window.run()?;
 
     editor.abort();
+    audit.abort();
     check.abort();
     searches.abort();
     history.abort();
