@@ -20,8 +20,8 @@ use sift_core::{
     Command,
     filter_editor::{FilterAction, FilterRequest, Focus, Notice, Unreadable, Wanted},
     settings::{
-        Change, Currency, FileState, HotkeyAction, Request, SaveState, Sellers, SettingsState,
-        Unusable,
+        Change, Currency, FileState, HotkeyAction, LeagueChoice, Request, SaveState, Sellers,
+        SettingsState, Unusable,
     },
 };
 use sift_game::{Game, LeagueId};
@@ -42,7 +42,7 @@ const fn asked(game: Game, change: Change) -> Command {
 }
 
 fn league(id: &str) -> Change {
-    Change::League(LeagueId(id.to_owned()))
+    Change::League(LeagueChoice::Fixed(LeagueId(id.to_owned())))
 }
 
 #[test]
@@ -101,6 +101,7 @@ fn a_choice_goes_to_the_core_at_once() {
         let mut ui = mapped(game);
         for chosen in [
             league("Keepers"),
+            Change::League(LeagueChoice::default()),
             Change::Sellers(Sellers::All),
             Change::Currency(Currency::Base),
             Change::Filter(filter("Strict.filter")),
@@ -110,6 +111,21 @@ fn a_choice_goes_to_the_core_at_once() {
             let sent = send(&mut ui, game, Event::Choose(chosen.clone()));
             assert_eq!(sent, Some(change(game, chosen)));
         }
+    }
+}
+
+#[test]
+fn a_click_on_the_text_of_a_selector_opens_its_list() {
+    // The profile, then the league
+    for selector in [0, 2] {
+        let Some(mut screen) = Screen::new(mapped(Game::Poe1), DESKTOP) else {
+            return;
+        };
+        let bounds = stops(&mut screen).bounds[selector];
+        assert!(!screen.has_menu());
+        let text = Point::new(bounds.x + 20.0, bounds.center_y());
+        assert_eq!(screen.click(text), []);
+        assert!(screen.has_menu());
     }
 }
 

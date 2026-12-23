@@ -5,8 +5,8 @@ use std::{path::PathBuf, sync::Arc};
 use sift_core::{
     filter_editor::{FilterState, FilterView},
     settings::{
-        Change, FileState, Filters, GamePreferences, GameState, Leagues, ProfileEntry,
-        SettingsState,
+        Change, FileState, Filters, GamePreferences, GameState, LeagueChoice, Leagues,
+        ProfileEntry, SettingsState,
     },
 };
 use sift_game::{Game, LeagueId};
@@ -55,6 +55,8 @@ pub fn mapping() -> GameState {
             filter: Some(filter("Mapping.filter")),
             ..GamePreferences::default()
         },
+        league: LeagueChoice::Fixed(LeagueId("Standard".to_owned())),
+        current_league: Some("Keepers".to_owned()),
         leagues: leagues(&["Keepers", "Standard", "Hardcore"]),
         filters: Filters::Listed(Arc::new(files.into())),
         filter_missing: false,

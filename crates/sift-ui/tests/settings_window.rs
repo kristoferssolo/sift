@@ -18,8 +18,8 @@ use sift_core::{
     Command,
     filter_editor::Wanted,
     settings::{
-        Change, FileState, GamePreferences, GameState, HotkeyAction, Position, Request, SaveState,
-        SettingsState, Unusable,
+        Change, FileState, GamePreferences, GameState, HotkeyAction, LeagueChoice, Position,
+        Request, SaveState, SettingsState, Unusable,
     },
 };
 use sift_game::{Game, LeagueId};
@@ -161,6 +161,8 @@ fn every_state_fits_the_window_at_every_size() {
     problems.active = Some(long.to_owned());
     problems.profiles[0].name = long.to_owned();
     problems.taken = HotkeyAction::ALL.to_vec();
+    problems.league = LeagueChoice::Fixed(LeagueId(long.to_owned()));
+    problems.current_league = Some(long.to_owned());
     problems.chosen = GamePreferences {
         league: LeagueId(long.to_owned()),
         league_ended: true,

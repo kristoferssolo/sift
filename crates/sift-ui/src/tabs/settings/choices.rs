@@ -1,32 +1,44 @@
 //! What each selector offers, with the choice in use always among it
 
-use std::path::{Path, PathBuf};
+use std::{
+    iter,
+    path::{Path, PathBuf},
+};
 
 use sift_core::{
     filter_editor::{FilterView, Focus, Unreadable, Wanted},
-    settings::{Currency, Filters, GameState, HotkeyAction, Leagues, OverlaySize, Sellers},
+    settings::{
+        Currency, Filters, GameState, HotkeyAction, LeagueChoice, Leagues, OverlaySize, Sellers,
+    },
 };
-use sift_game::{Game, LeagueId};
+use sift_game::Game;
 
 use crate::tabs::parts::Choice;
 
-/// The leagues of the trade site; one that ended stays while it is chosen
-pub(super) fn leagues(state: &GameState) -> Vec<Choice<LeagueId>> {
+/// The current league, whichever that is, then those of the trade site by
+/// name; one that ended stays while it is chosen
+pub(super) fn leagues(state: &GameState) -> Vec<Choice<LeagueChoice>> {
     let listed = match &state.leagues {
         Leagues::Listed(leagues) => leagues.as_slice(),
         Leagues::Loading | Leagues::Failed => &[],
     };
-    let mut choices: Vec<_> = listed
-        .iter()
-        .map(|league| Choice {
-            value: league.id.clone(),
-            label: league.text.clone(),
-        })
-        .collect();
+    let current = "Current league";
+    let current = Choice {
+        value: state.current(),
+        label: state.current_league.as_ref().map_or_else(
+            || current.to_owned(),
+            |league| format!("{current} ({league})"),
+        ),
+    };
+    let named = listed.iter().map(|league| Choice {
+        value: LeagueChoice::Fixed(league.id.clone()),
+        label: league.text.clone(),
+    });
+    let mut choices = iter::once(current).chain(named).collect();
     let chosen = &state.chosen;
     let ended = if chosen.league_ended { " (ended)" } else { "" };
     let label = format!("{}{ended}", chosen.league.0);
-    include(&mut choices, chosen.league.clone(), label);
+    include(&mut choices, state.league.clone(), label);
     choices
 }
 
@@ -143,6 +155,7 @@ mod tests {
     use std::sync::Arc;
 
     use sift_core::settings::GamePreferences;
+    use sift_game::LeagueId;
     use sift_pricing::{League, LeagueKind};
 
     use super::*;
@@ -166,14 +179,35 @@ mod tests {
 
     #[test]
     fn a_league_that_ended_stays_in_the_list_while_chosen() {
-        let ended = state(GamePreferences {
-            league: LeagueId("Keepers".to_owned()),
+        let league = LeagueId("Keepers".to_owned());
+        let mut ended = state(GamePreferences {
+            league: league.clone(),
             league_ended: true,
             ..GamePreferences::default()
         });
-        assert_eq!(labels(leagues(&ended)), ["Standard", "Keepers (ended)"]);
+        ended.league = LeagueChoice::Fixed(league);
+        let expected = ["Current league", "Standard", "Keepers (ended)"];
+        assert_eq!(labels(leagues(&ended)), expected);
         let other = state(GamePreferences::default());
-        assert_eq!(labels(leagues(&other)), ["Standard"]);
+        assert_eq!(labels(leagues(&other)), expected[..2]);
+    }
+
+    #[test]
+    fn the_current_league_comes_first_with_its_name_once_known() {
+        let mut state = state(GamePreferences::default());
+        state.current_league = Some("Keepers".to_owned());
+        for league in [
+            LeagueChoice::default(),
+            LeagueChoice::Current { hardcore: true },
+            LeagueChoice::Fixed(LeagueId("Standard".to_owned())),
+        ] {
+            state.league = league;
+            let choices = leagues(&state);
+            assert_eq!(choices[0].value, state.current());
+            assert!(choices.iter().any(|choice| choice.value == state.league));
+            let expected = ["Current league (Keepers)", "Standard"];
+            assert_eq!(labels(choices), expected);
+        }
     }
 
     #[test]

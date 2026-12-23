@@ -15,6 +15,10 @@ fn league(id: &str) -> LeagueId {
     LeagueId(id.to_owned())
 }
 
+fn fixed(id: &str) -> LeagueChoice {
+    LeagueChoice::Fixed(league(id))
+}
+
 fn chord(text: &str) -> Chord {
     text.parse().unwrap()
 }
@@ -38,7 +42,7 @@ fn a_new_player_prices_in_the_current_league() {
 fn a_league_that_ended_stays_chosen_until_the_user_picks_another() {
     block_on(async {
         let mut bench = Bench::with_profile().await;
-        bench.change(Change::League(league("Keepers")));
+        bench.change(Change::League(fixed("Keepers")));
         bench
             .until_game(|game| game.chosen.league == league("Keepers"))
             .await;
@@ -52,14 +56,61 @@ fn a_league_that_ended_stays_chosen_until_the_user_picks_another() {
         let game = bench.until_game(|game| !game.chosen.league_ended).await;
         assert_eq!(game.chosen.league, league("Keepers"), "it was saved");
 
-        bench.change(Change::League(league("Standard")));
+        bench.change(Change::League(fixed("Standard")));
         let game = bench
             .until_game(|game| game.chosen.league == league("Standard"))
             .await;
         assert!(!game.chosen.league_ended);
         let selected = bench.lists.selected.lock().unwrap().clone();
-        let chosen = LeagueChoice::Fixed(league("Standard"));
-        assert_eq!(selected.last(), Some(&(GAME, chosen)), "prices follow");
+        assert_eq!(
+            selected.last(),
+            Some(&(GAME, fixed("Standard"))),
+            "prices follow"
+        );
+    });
+}
+
+#[test]
+fn the_current_league_moves_on_and_a_named_one_does_not() {
+    block_on(async {
+        let mut bench = Bench::with_profile().await;
+        let game = bench.until_game(|game| game.current_league.is_some()).await;
+        assert_eq!(game.league, LeagueChoice::default());
+        assert_eq!(game.chosen.league, league("Keepers"));
+
+        // A new league starts while the current one is chosen
+        bench.lists.set(Some(&["Dawn", "Standard"]));
+        bench.send(Request::Refresh(GAME));
+        let game = bench
+            .until_game(|game| game.chosen.league == league("Dawn"))
+            .await;
+        assert_eq!(game.current_league.as_deref(), Some("Dawn"));
+        assert_eq!(game.league, LeagueChoice::default());
+        assert!(!game.chosen.league_ended);
+        let preferences = bench.core.preferences.borrow().clone();
+        assert_eq!(preferences.game(GAME).league, league("Dawn"));
+
+        // By name, the same league stays when the next one starts
+        bench.change(Change::League(fixed("Dawn")));
+        bench.until_game(|game| game.league == fixed("Dawn")).await;
+        bench.lists.set(Some(&["Covens", "Standard"]));
+        bench.send(Request::Refresh(GAME));
+        let game = bench.until_game(|game| game.chosen.league_ended).await;
+        assert_eq!(game.chosen.league, league("Dawn"));
+        assert_eq!(game.current_league.as_deref(), Some("Covens"));
+
+        bench.change(Change::League(game.current()));
+        let game = bench
+            .until_game(|game| game.chosen.league == league("Covens"))
+            .await;
+        assert!(!game.chosen.league_ended);
+        bench.until(|state| state.save == SaveState::Saved).await;
+        let selected = bench.lists.selected.lock().unwrap().clone();
+        assert_eq!(selected.last(), Some(&(GAME, LeagueChoice::default())));
+
+        let mut bench = Bench::in_dir(bench.quit().await).await;
+        let game = bench.until_game(|_| true).await;
+        assert_eq!(game.league, LeagueChoice::default(), "it was saved");
     });
 }
 

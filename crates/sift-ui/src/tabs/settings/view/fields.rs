@@ -9,11 +9,11 @@ use sift_widgets::{
     Element,
     fonts::FontRole,
     theme::{ButtonClass, ContainerClass, SiftTheme, TextClass},
-    widget::{Focusable, Label},
+    widget::Label,
 };
 
 use crate::tabs::{
-    parts::{Choice, control, neighbours, picker},
+    parts::{Choice, control, selector},
     price::metrics::Metrics,
     settings::{Event, State, choices, form::Form},
 };
@@ -35,7 +35,7 @@ pub(super) fn fields<'a>(theme: &SiftTheme, metrics: Metrics, state: &State) -> 
             select(
                 theme,
                 choices::leagues(shown),
-                Some(&chosen.league),
+                Some(&shown.league),
                 Change::League,
             ),
         ),
@@ -140,16 +140,7 @@ fn select<'a, T: Clone + PartialEq + 'a>(
     change: impl Fn(T) -> Change + Copy + 'a,
 ) -> Element<'a, Event> {
     let choose = move |value| Event::Choose(change(value));
-    let values: Vec<_> = choices.iter().map(|choice| choice.value.clone()).collect();
-    // Without a choice, Down starts with the first one
-    let [previous, next] = selected.map_or_else(
-        || [None, values.first().cloned()],
-        |selected| neighbours(&values, selected),
-    );
-    let list = picker(theme, choices, selected, choose)
-        .placeholder("None")
-        .width(Length::Fill);
-    Focusable::selector(list, previous.map(choose), next.map(choose)).into()
+    selector(theme, choices, selected, Length::Fill, choose).into()
 }
 
 fn hotkey<'a>(

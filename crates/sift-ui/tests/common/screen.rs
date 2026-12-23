@@ -115,6 +115,24 @@ impl Screen {
         self.run(&[(press, point), (release, point)], None).1
     }
 
+    /// Whether a selector's list is open
+    pub fn has_menu(&mut self) -> bool {
+        let mut view = self.ui.view(OVERLAY);
+        self.tree.diff(&view);
+        let limits = Limits::new(Size::ZERO, self.size);
+        let widget = view.as_widget_mut();
+        let node = widget.layout(&mut self.tree, &self.renderer, &limits);
+        let surface = Rectangle::with_size(self.size);
+        let menu = widget.overlay(
+            &mut self.tree,
+            Layout::new(&node),
+            &self.renderer,
+            &surface,
+            Vector::ZERO,
+        );
+        menu.is_some()
+    }
+
     pub fn scroll_down(&mut self, point: Point, pixels: f32) -> Vec<Message> {
         let delta = ScrollDelta::Pixels { x: 0.0, y: -pixels };
         let event = Event::Mouse(mouse::Event::WheelScrolled { delta });

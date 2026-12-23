@@ -14,7 +14,7 @@ use crate::{
     PerGame,
     settings::{
         Change, FileState, Filters, GamePreferences, GameState, HotkeyAction, Inbox, LeagueLists,
-        Leagues, Preferences, ProfileEntry, Request, SaveState, SettingsState, Unusable,
+        Leagues, Preferences, ProfileEntry, Request, SaveState, SettingsState, Unusable, leagues,
     },
 };
 
@@ -371,9 +371,12 @@ impl<L: LeagueLists> SettingsService<L> {
             filter: profile.filter.clone(),
         });
         let chosen = GamePreferences::of(settings, &known.leagues);
+        let league = league(settings);
         GameState {
             profiles: profiles.collect(),
             active: settings.active().map(|profile| profile.name().to_owned()),
+            current_league: leagues::followed(&league, &known.leagues),
+            league,
             leagues: known.leagues.clone(),
             filters: known.filters.clone(),
             filter_missing: chosen.filter.is_some() && chosen.filter == known.missing,
@@ -387,8 +390,7 @@ impl<L: LeagueLists> SettingsService<L> {
     /// Its `Refresher` watches a league of its own: whoever starts one has
     /// it follow the league in [`Preferences`], and stop for one that ended.
     fn select_league(&mut self, game: Game) {
-        let active = self.settings.game(game).active();
-        let choice = active.map_or_else(LeagueChoice::default, |it| it.league.clone());
+        let choice = league(self.settings.game(game));
         if self.known.get(game).selected.as_ref() != Some(&choice) {
             self.lists.select(game, &choice);
             self.known.get_mut(game).selected = Some(choice);
@@ -396,10 +398,16 @@ impl<L: LeagueLists> SettingsService<L> {
     }
 }
 
+/// The league choice in use
+fn league(settings: &GameSettings) -> LeagueChoice {
+    let active = settings.active();
+    active.map_or_else(LeagueChoice::default, |profile| profile.league.clone())
+}
+
 /// Apply a change that is about one profile
 fn choose(profile: &mut Profile, change: Change) {
     match change {
-        Change::League(league) => profile.league = LeagueChoice::Fixed(league),
+        Change::League(league) => profile.league = league,
         Change::Sellers(sellers) => profile.sellers = sellers,
         Change::Currency(currency) => profile.currency = currency,
         Change::Size(size) => profile.size = size,

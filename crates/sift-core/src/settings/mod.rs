@@ -18,7 +18,7 @@ mod service;
 
 use std::{path::PathBuf, sync::Arc};
 
-use sift_game::{Game, LeagueId};
+use sift_game::Game;
 use sift_platform_api::Chord;
 use sift_pricing::League;
 use tokio::sync::mpsc;
@@ -30,6 +30,7 @@ pub use crate::settings::{
     preferences::{GamePreferences, Preferences},
     service::SettingsService,
 };
+pub use sift_pricing::LeagueChoice;
 pub use sift_store::{
     Currency, HotkeyAction, HotkeyRefused, Hotkeys, NameRefused, OverlaySize, PROFILE_NAME_LIMIT,
     Position, Sellers,
@@ -78,7 +79,8 @@ pub enum Change {
     SelectProfile(String),
     /// Add a profile with the choices of the one in use, and use it
     NewProfile(String),
-    League(LeagueId),
+    /// One league by name, or whichever is current
+    League(LeagueChoice),
     Sellers(Sellers),
     Currency(Currency),
     Filter(PathBuf),
@@ -149,12 +151,25 @@ pub struct GameState {
     pub active: Option<String>,
     /// Its choices, or the defaults
     pub chosen: GamePreferences,
+    /// What the user chose; the league it means now is in `chosen`
+    pub league: LeagueChoice,
     pub leagues: Leagues,
+    /// Name of the league that [`Self::current`] means now, once known
+    pub current_league: Option<String>,
     pub filters: Filters,
     /// The chosen filter was not on the disk when Sift last looked
     pub filter_missing: bool,
     /// Actions whose hotkey another program owns
     pub taken: Vec<HotkeyAction>,
+}
+
+impl GameState {
+    /// The choice that moves on to each new league, with the rules the user
+    /// plays by
+    #[must_use]
+    pub fn current(&self) -> LeagueChoice {
+        leagues::following(&self.league)
+    }
 }
 
 /// One profile to choose

@@ -236,10 +236,17 @@ pub(super) fn icon_button<'a, Message: Clone + 'a>(
 }
 
 /// A value under the name a pick list shows for it
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(super) struct Choice<T> {
     pub(super) value: T,
     pub(super) label: String,
+}
+
+/// The value alone tells which choice it is
+impl<T: PartialEq> PartialEq for Choice<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
+    }
 }
 
 impl<T> fmt::Display for Choice<T> {
@@ -259,16 +266,75 @@ where
     T: Clone + PartialEq + 'a,
     Message: Clone + 'a,
 {
-    let t = theme.tokens();
     let selected = choices
         .iter()
         .find(|choice| Some(&choice.value) == selected)
         .cloned();
+    styled(theme, choices, selected, on_pick)
+}
+
+fn styled<'a, T, Message>(
+    theme: &SiftTheme,
+    choices: Vec<Choice<T>>,
+    selected: Option<Choice<T>>,
+    on_pick: impl Fn(T) -> Message + 'a,
+) -> PickList<'a, Choice<T>, Vec<Choice<T>>, Choice<T>, Message, SiftTheme>
+where
+    T: Clone + PartialEq + 'a,
+    Message: Clone + 'a,
+{
+    let t = theme.tokens();
     pick_list(choices, selected, move |choice| on_pick(choice.value))
         .font(FontRole::Body.font(t))
         .text_size(t.typography.label_size.0)
         .text_line_height(t.typography.line_tight)
         .padding([t.space.sm.0, t.space.md.0])
+}
+
+/// A [`picker`] as wide as `width` that the arrow keys step through
+///
+/// iced breaks the text of a closed pick list into lines, so this one draws
+/// its own, which ends at the arrow.
+pub(super) fn selector<'a, T, Message>(
+    theme: &SiftTheme,
+    choices: Vec<Choice<T>>,
+    selected: Option<&T>,
+    width: Length,
+    on_pick: impl Fn(T) -> Message + Copy + 'a,
+) -> Focusable<'a, Message>
+where
+    T: Clone + PartialEq + 'a,
+    Message: Clone + 'a,
+{
+    let t = theme.tokens();
+    let values: Vec<_> = choices.iter().map(|choice| choice.value.clone()).collect();
+    // Without a choice, Down starts with the first one
+    let [previous, next] = selected.map_or_else(
+        || [None, values.first().cloned()],
+        |selected| neighbours(&values, selected),
+    );
+    let shown = choices
+        .iter()
+        .find(|choice| Some(&choice.value) == selected)
+        .map(|choice| {
+            let size = t.typography.label_size.0;
+            let label = Label::new(theme, FontRole::Body, size, choice.label.clone());
+            let label = label.class(TextClass::Body).width(Length::Fill);
+            // The arrow is as wide as the text is high
+            let right = size.mul_add(1.5, t.space.md.0);
+            container(label)
+                .padding(Padding::ZERO.left(t.space.md.0).right(right))
+                .center_y(Length::Fill)
+        });
+    let blank = selected.map(|value| Choice {
+        value: value.clone(),
+        label: String::new(),
+    });
+    let list = styled(theme, choices, blank, on_pick)
+        .placeholder("None")
+        .width(Length::Fill);
+    let content = stack![list].push(shown).width(width);
+    Focusable::selector(content, previous.map(on_pick), next.map(on_pick))
 }
 
 /// The options before and after `selected`, for the arrow keys

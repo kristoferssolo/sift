@@ -9,11 +9,11 @@ use sift_widgets::{
     Element,
     fonts::FontRole,
     theme::{ButtonClass, ContainerClass, SiftTheme, TextClass},
-    widget::{Focusable, Label},
+    widget::Label,
 };
 
 use crate::tabs::{
-    parts::{Choice, control, field, neighbours, picker, text_button},
+    parts::{Choice, control, field, selector, text_button},
     price::metrics::Metrics,
     settings::{Event, NAME, State, choices::file_name},
 };
@@ -53,19 +53,17 @@ fn profiles<'a>(theme: &SiftTheme, metrics: Metrics, state: &State) -> Element<'
     let label = Label::new(theme, FontRole::Value, t.typography.label_size.0, "Profile");
     let select = |name| Event::Choose(Change::SelectProfile(name));
     let list = shown.active.as_ref().map(|active| {
-        let names: Vec<_> = shown.profiles.iter().map(|it| it.name.clone()).collect();
-        let [previous, next] = neighbours(&names, active).map(|name| name.map(select));
-        let choices = names.into_iter().map(|name| Choice {
-            label: name.clone(),
-            value: name,
+        let choices = shown.profiles.iter().map(|profile| Choice {
+            value: profile.name.clone(),
+            label: profile.name.clone(),
         });
-        let list = picker(theme, choices.collect(), Some(active), select);
-        let list = list.width(if metrics.compact {
+        let width = if metrics.compact {
             COMPACT_PROFILE_WIDTH
         } else {
             PROFILE_WIDTH
-        });
-        Focusable::selector(list, previous, next)
+        };
+        let width = Length::Fixed(width);
+        selector(theme, choices.collect(), Some(active), width, select)
     });
     let new = control(
         text_button(theme, "New profile", ButtonClass::Secondary),
