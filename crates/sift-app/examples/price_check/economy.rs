@@ -83,25 +83,27 @@ impl AuditPrices for Market {
     }
 }
 
-/// The audit of the filter in `editor`, which gets the moves through `edits`,
+/// The audit of the `filters` in `editor`, which gets the moves through `edits`,
 /// with prices that take `delay` to arrive
 pub fn audit(
     (clock, delay): (DemoClock, Duration),
-    filter: &SavedFilter,
+    filters: &[SavedFilter],
     editor: &FilterEditor,
     edits: Requests,
     channels: &mut CoreChannels,
 ) -> impl Future<Output = ()> + Send + use<> {
     let (requests, received) = mpsc::channel(4);
     channels.services.audit = Some(requests);
-    AuditService::new(
+    let service = AuditService::new(
         Market { clock, delay },
         clock,
         editor.open_filters(),
         edits,
         channels.audit.clone(),
-    )
-    .with_filter(filter)
-    .with_preferences(channels.preferences.subscribe())
-    .serve(received, channels.audit_shown.clone())
+    );
+    filters
+        .iter()
+        .fold(service, AuditService::with_filter)
+        .with_preferences(channels.preferences.subscribe())
+        .serve(received, channels.audit_shown.clone())
 }

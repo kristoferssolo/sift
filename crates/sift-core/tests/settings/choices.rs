@@ -15,6 +15,10 @@ fn league(id: &str) -> LeagueId {
     LeagueId(id.to_owned())
 }
 
+fn fixed(id: &str) -> LeagueChoice {
+    LeagueChoice::Fixed(league(id))
+}
+
 fn chord(text: &str) -> Chord {
     text.parse().unwrap()
 }
@@ -38,7 +42,7 @@ fn a_new_player_prices_in_the_current_league() {
 fn a_league_that_ended_stays_chosen_until_the_user_picks_another() {
     block_on(async {
         let mut bench = Bench::with_profile().await;
-        bench.change(Change::League(league("Keepers")));
+        bench.change(Change::League(fixed("Keepers")));
         bench
             .until_game(|game| game.chosen.league == league("Keepers"))
             .await;
@@ -52,14 +56,61 @@ fn a_league_that_ended_stays_chosen_until_the_user_picks_another() {
         let game = bench.until_game(|game| !game.chosen.league_ended).await;
         assert_eq!(game.chosen.league, league("Keepers"), "it was saved");
 
-        bench.change(Change::League(league("Standard")));
+        bench.change(Change::League(fixed("Standard")));
         let game = bench
             .until_game(|game| game.chosen.league == league("Standard"))
             .await;
         assert!(!game.chosen.league_ended);
         let selected = bench.lists.selected.lock().unwrap().clone();
-        let chosen = LeagueChoice::Fixed(league("Standard"));
-        assert_eq!(selected.last(), Some(&(GAME, chosen)), "prices follow");
+        assert_eq!(
+            selected.last(),
+            Some(&(GAME, fixed("Standard"))),
+            "prices follow"
+        );
+    });
+}
+
+#[test]
+fn the_current_league_moves_on_and_a_named_one_does_not() {
+    block_on(async {
+        let mut bench = Bench::with_profile().await;
+        let game = bench.until_game(|game| game.current_league.is_some()).await;
+        assert_eq!(game.league, LeagueChoice::default());
+        assert_eq!(game.chosen.league, league("Keepers"));
+
+        // A new league starts while the current one is chosen
+        bench.lists.set(Some(&["Dawn", "Standard"]));
+        bench.send(Request::Refresh(GAME));
+        let game = bench
+            .until_game(|game| game.chosen.league == league("Dawn"))
+            .await;
+        assert_eq!(game.current_league.as_deref(), Some("Dawn"));
+        assert_eq!(game.league, LeagueChoice::default());
+        assert!(!game.chosen.league_ended);
+        let preferences = bench.core.preferences.borrow().clone();
+        assert_eq!(preferences.game(GAME).league, league("Dawn"));
+
+        // By name, the same league stays when the next one starts
+        bench.change(Change::League(fixed("Dawn")));
+        bench.until_game(|game| game.league == fixed("Dawn")).await;
+        bench.lists.set(Some(&["Covens", "Standard"]));
+        bench.send(Request::Refresh(GAME));
+        let game = bench.until_game(|game| game.chosen.league_ended).await;
+        assert_eq!(game.chosen.league, league("Dawn"));
+        assert_eq!(game.current_league.as_deref(), Some("Covens"));
+
+        bench.change(Change::League(game.current()));
+        let game = bench
+            .until_game(|game| game.chosen.league == league("Covens"))
+            .await;
+        assert!(!game.chosen.league_ended);
+        bench.until(|state| state.save == SaveState::Saved).await;
+        let selected = bench.lists.selected.lock().unwrap().clone();
+        assert_eq!(selected.last(), Some(&(GAME, LeagueChoice::default())));
+
+        let mut bench = Bench::in_dir(bench.quit().await).await;
+        let game = bench.until_game(|_| true).await;
+        assert_eq!(game.league, LeagueChoice::default(), "it was saved");
     });
 }
 
@@ -110,7 +161,38 @@ fn opening_the_tab_looks_for_filters_again() {
         bench.send(Request::Refresh(GAME));
         let none = Filters::Listed(Vec::new().into());
         let game = bench.until_game(|game| game.filters == none).await;
-        assert_eq!(game.chosen.filter, Some(path), "it stays chosen");
+        assert_eq!(game.chosen.filter, Some(path.clone()), "it stays chosen");
+        assert!(game.filter_missing);
+        fs::write(&path, "Show\n").unwrap();
+        bench.send(Request::Refresh(GAME));
+        bench.until_game(|game| !game.filter_missing).await;
+    });
+}
+
+#[test]
+fn a_missing_filter_can_be_anywhere_and_is_forgotten_with_the_choice() {
+    block_on(async {
+        let mut bench = Bench::with_profile().await;
+        let elsewhere = bench.dir.path().join("Elsewhere.filter");
+        fs::write(&elsewhere, "Show\n").unwrap();
+        bench.change(Change::Filter(elsewhere.clone()));
+        bench.send(Request::Refresh(GAME));
+        let game = bench
+            .until_game(|game| game.filters == Filters::NoFolder)
+            .await;
+        assert!(!game.filter_missing, "it is only not in the folder");
+        fs::remove_file(&elsewhere).unwrap();
+        bench.send(Request::Refresh(GAME));
+        bench.until_game(|game| game.filter_missing).await;
+
+        let other = bench.dir.path().join("Other.filter");
+        for path in [other, elsewhere] {
+            bench.change(Change::Filter(path.clone()));
+            let game = bench
+                .until_game(|game| game.chosen.filter == Some(path.clone()))
+                .await;
+            assert!(!game.filter_missing, "nobody looked yet");
+        }
     });
 }
 
@@ -127,9 +209,10 @@ fn profiles_keep_their_own_choices_and_the_other_game_has_its_own() {
             .until_game(|game| game.active.as_deref() == Some("Mapping"))
             .await;
         assert_eq!(game.chosen.size, 125.into());
-        assert_eq!(game.profiles, ["Mapping", "Leveling"]);
+        let names: Vec<_> = game.profiles.iter().map(|it| it.name.as_str()).collect();
+        assert_eq!(names, ["Mapping", "Leveling"]);
         let other = bench.core.settings.borrow().game(Game::Poe2).clone();
-        assert_eq!(other.profiles, Vec::<String>::new());
+        assert_eq!(other.profiles, []);
         assert_eq!(other.chosen.size, 100.into());
     });
 }

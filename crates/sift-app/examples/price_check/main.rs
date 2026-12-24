@@ -13,12 +13,18 @@
 //! mod, Enter searches and Escape undoes the edit. Edits mark the listings
 //! as out of date and send nothing.
 //!
-//! The filter editor works on a copy of a fixture filter in a temporary
-//! folder, whose path is printed, so that you can change the file behind
+//! The filter editor works on copies of fixture filters in a temporary
+//! folder, whose paths are printed, so that you can change a file behind
 //! the editor's back. The folder goes when the demo quits.
 //!
-//! The Economy audit compares tiers in that copy with invented prices. Apply
-//! changes the open filter; Save filter writes it to the file.
+//! The Settings tab keeps real settings in the same folder, with two
+//! profiles for each game; the league of one has ended. A new league, seller
+//! or currency choice reaches the price check at once, and another filter
+//! opens in the filter editor. The listings are the same in every league.
+//!
+//! The Economy audit compares tiers in the open filter with invented prices
+//! and follows the league and currency too. Apply changes the open filter;
+//! Save filter writes it to the file.
 //!
 //! The Regex tab has the bundled mods of both games. Its presets go to a
 //! temporary folder that is deleted when the demo ends.
@@ -39,10 +45,8 @@
 //! or press Ctrl+C to quit.
 
 use std::{
-    fs,
     future::{Future, ready},
     io,
-    path::Path,
     sync::{Arc, Mutex, PoisonError},
     thread,
     time::{Duration, Instant},
@@ -51,13 +55,13 @@ use std::{
 use clap::{Parser, ValueEnum};
 use color_eyre::eyre::Result;
 use sift_core::{
-    CoreChannels, GameAction, UnixClock,
-    filter_editor::{self, FilterEditor, SavedFilter},
+    GameAction, UnixClock,
+    filter_editor::{self, FilterEditor},
     history::{HistoryService, recorder},
     price_check::{GameData, PriceBooks, PriceChecker},
     pricing::{Age, Fetched, WallClock},
     regex::{self, RegexService},
-    settings::GamePreferences,
+    settings::FileState,
 };
 use sift_game::{Game, LeagueId};
 use sift_net::{
@@ -83,6 +87,7 @@ macro_rules! fixture {
 
 pub mod economy;
 pub mod history;
+pub mod settings;
 
 const POE1_RING: &str = fixture!("sift-item", "poe1/rare-ring-basic.txt");
 const POE1_ARMOUR: &str = fixture!("sift-item", "poe1/rare-body-armour-advanced.txt");
@@ -95,10 +100,6 @@ const POE1_UNIQUE_LISTED: &str = fixture!("sift-core", "price_check/poe1-unique.
 const POE1_NO_MATCHES: &str = fixture!("sift-core", "price_check/poe1-no-matches.json");
 const POE2_ARMOUR_LISTED: &str = fixture!("sift-core", "price_check/poe2-armour.json");
 const POE2_THROTTLED: &str = fixture!("sift-core", "price_check/poe2-throttled.json");
-
-/// Loot filters with tiers of rare armour that hide rare rings
-const POE1_FILTER: &str = fixture!("sift-core", "filter_editor/poe1.filter");
-const POE2_FILTER: &str = fixture!("sift-core", "filter_editor/poe2.filter");
 
 /// 2026-12-21 16:20 UTC, minutes after the cassettes' listings
 const NOW: u64 = 1_797_870_000;
@@ -144,14 +145,6 @@ impl Scenario {
             Self::Unique => POE1_UNIQUE,
             Self::NoMatches => POE1_RING,
             Self::Throttled => POE2_RING,
-        }
-    }
-
-    /// The name and text of the game's loot filter
-    const fn filter(self) -> (&'static str, &'static str) {
-        match self.game() {
-            Game::Poe1 => ("Mapping.filter", POE1_FILTER),
-            Game::Poe2 => ("Atlas.filter", POE2_FILTER),
         }
     }
 
@@ -205,9 +198,15 @@ impl Demo {
 }
 
 impl HttpTransport for Demo {
-    async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+    async fn send(&self, mut request: HttpRequest) -> Result<HttpResponse, TransportError> {
         tokio::time::sleep(self.delay).await;
-        let transport = self.playing(request.method == Method::Post)?;
+        let search = request.method == Method::Post;
+        // The cassettes are of one league, whose name ends the address
+        if let Some((address, league)) = request.url.rsplit_once('/').filter(|_| search) {
+            eprintln!("search in {league}");
+            request.url = format!("{address}/Standard");
+        }
+        let transport = self.playing(search)?;
         transport.send(request).await
     }
 }
@@ -240,30 +239,20 @@ impl PriceBooks for DemoBooks {
     }
 }
 
-/// An editor of the filter for `scenario`, written to `folder`
-fn open_filter(
-    scenario: Scenario,
-    filter: &SavedFilter,
-    folder: &Path,
-    channels: &CoreChannels,
-) -> Result<FilterEditor> {
-    let (name, rules) = scenario.filter();
-    // Tiers for the economy audit, then the rules for the priced item
-    let text = format!("{}\n{rules}", economy::tiers(scenario.game()));
-    let path = folder.join(name);
-    fs::write(&path, text)?;
-    eprintln!("filter: {}", path.display());
-    let chosen = GamePreferences {
-        filter: Some(path),
-        ..GamePreferences::default()
-    };
-    channels
-        .preferences
-        .send_modify(|preferences| preferences.set_game(scenario.game(), chosen));
-    let editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone());
-    Ok(editor
-        .with_filter(filter.clone(), folder.join("data"))
-        .with_preferences(channels.preferences.subscribe()))
+/// The items to check: that of `scenario`, then one for each Enter in the
+/// terminal
+fn copied(scenario: Scenario) -> Result<mpsc::Receiver<&'static str>> {
+    let (next, copied) = mpsc::channel(1);
+    next.try_send(scenario.item())?;
+    thread::spawn(move || {
+        let lines = io::stdin().lines().map_while(Result::ok);
+        for (_, item) in lines.zip(history::items(scenario.game())) {
+            if next.blocking_send(item).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(copied)
 }
 
 fn main() -> Result<()> {
@@ -289,11 +278,11 @@ fn main() -> Result<()> {
     channels.services.filter = Some(filter.clone());
 
     let folder = tempfile::tempdir()?;
-    let saved_filter = GameData::baseline(game)?.filter();
-    let editor = open_filter(scenario, &saved_filter, folder.path(), &channels)?;
-    let pace = (clock, Duration::from_millis(args.delay_ms));
-    let audit = economy::audit(pace, &saved_filter, &editor, filter, &mut channels);
-    let audit = runtime.spawn(audit);
+    settings::seed(folder.path())?;
+    let settings = runtime.spawn(settings::service(folder.path(), &mut channels));
+    let mut editor = FilterEditor::new(channels.filter.clone(), channels.price_check.clone())
+        .with_preferences(channels.preferences.subscribe());
+    let mut filters = Vec::new();
     let saved = tempfile::tempdir()?;
     let store = runtime.block_on(State::open(saved.path()))?;
     let (recorder, events) = recorder();
@@ -303,6 +292,8 @@ fn main() -> Result<()> {
         .with_books(DemoBooks);
     for game in [Game::Poe1, Game::Poe2] {
         let data = GameData::baseline(game)?;
+        editor = editor.with_filter(data.filter(), folder.path().join("data"));
+        filters.push(data.filter());
         runtime.block_on(history::seed(&store, game, &data))?;
         let transport = Demo {
             cassette: scenario.cassette(game),
@@ -314,6 +305,9 @@ fn main() -> Result<()> {
         checker = checker.with_game(data, client);
     }
     let checker = Arc::new(checker);
+    let pace = (clock, Duration::from_millis(args.delay_ms));
+    let audit = economy::audit(pace, &filters, &editor, filter, &mut channels);
+    let audit = runtime.spawn(audit);
     let (past_checks, inbox) = mpsc::channel(4);
     channels.services.history = Some(past_checks);
     let clock = UnixClock::new(clock);
@@ -326,18 +320,14 @@ fn main() -> Result<()> {
     let core_task = runtime.spawn(sift_core::run(channels));
 
     let editor = runtime.spawn(editor.serve(filter_requests));
-    let (next, mut copied) = mpsc::channel(1);
-    next.try_send(scenario.item())?;
-    thread::spawn(move || {
-        let lines = io::stdin().lines().map_while(Result::ok);
-        for (_, item) in lines.zip(history::items(game)) {
-            if next.blocking_send(item).is_err() {
-                break;
-            }
-        }
-    });
+    let mut copied = copied(scenario)?;
     let checks = Arc::clone(&checker);
+    let mut loaded = core.settings.clone();
     let check = runtime.spawn(async move {
+        // A check before that would use the default settings
+        let _ = loaded
+            .wait_for(|settings| settings.file != FileState::Loading)
+            .await;
         while let Some(item) = copied.recv().await {
             let checker = Arc::clone(&checks);
             tokio::spawn(async move {
@@ -363,6 +353,7 @@ fn main() -> Result<()> {
     let window = RegularWindow::new(core, runtime.handle().clone(), shutdown);
     window.run()?;
 
+    settings.abort();
     editor.abort();
     audit.abort();
     check.abort();

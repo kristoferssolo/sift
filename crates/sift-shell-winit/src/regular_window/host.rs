@@ -4,13 +4,13 @@
 //! the UI for its surfaces, applies only the differences to its windows and
 //! recollects interactive regions, which are logged when they change.
 //! Nothing polls: the host wakes for core snapshots, price checks, loot
-//! filter changes, search strings, past checks, economy audits, shutdown,
-//! window events and, while a listing age or countdown shows, the moment it
-//! next reads differently.
+//! filter changes, search strings, past checks, economy audits, settings,
+//! shutdown, window events and, while a listing age or countdown shows, the
+//! moment it next reads differently.
 use iced::{Element, Subscription, Task, window};
 use sift_core::{
     AppSnapshot, CoreHandle, audit::AuditState, filter_editor::FilterState, history::HistoryState,
-    price_check::PriceCheckState, regex::RegexState,
+    price_check::PriceCheckState, regex::RegexState, settings::SettingsState,
 };
 use sift_shell::Surfaces;
 use sift_ui::{OVERLAY, SiftTheme, Ui, regions::RegionMap};
@@ -20,8 +20,9 @@ use crate::regular_window::{
     effects,
     streams::{
         AUDIT_SUBSCRIPTION_ID, Deadline, FILTER_SUBSCRIPTION_ID, HISTORY_SUBSCRIPTION_ID,
-        PRICE_CHECK_SUBSCRIPTION_ID, REGEX_SUBSCRIPTION_ID, SHUTDOWN_SUBSCRIPTION_ID,
-        SNAPSHOT_SUBSCRIPTION_ID, WatchSource, deadline_stream, shutdown_stream, watched,
+        PRICE_CHECK_SUBSCRIPTION_ID, REGEX_SUBSCRIPTION_ID, SETTINGS_SUBSCRIPTION_ID,
+        SHUTDOWN_SUBSCRIPTION_ID, SNAPSHOT_SUBSCRIPTION_ID, WatchSource, deadline_stream,
+        shutdown_stream, watched,
     },
     windows::Windows,
 };
@@ -34,6 +35,7 @@ pub(super) enum Message {
     Regex(RegexState),
     History(HistoryState),
     Audit(AuditState),
+    Settings(SettingsState),
     Ui(sift_ui::Message),
     /// A shown age or countdown is due to change
     Tick,
@@ -64,6 +66,7 @@ impl Host {
         let snapshot = *core.snapshot.borrow_and_update();
         let now = core.clock.now();
         let mut ui = Ui::new(snapshot.game, now);
+        ui.settings(&core.settings.borrow_and_update());
         ui.price_check(&core.price_check.borrow_and_update(), now);
         ui.filter(&core.filter.borrow_and_update(), now);
         ui.regex(&core.regex.borrow_and_update());
@@ -109,8 +112,12 @@ impl Host {
     fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::SnapshotChanged(snapshot) => {
-                self.ui.select_game(snapshot.game);
-                Task::none()
+                // Another game's window can have another size and place
+                if self.ui.select_game(snapshot.game) {
+                    self.refresh()
+                } else {
+                    Task::none()
+                }
             }
             Message::PriceCheck(state) => {
                 if self.ui.price_check(&state, self.core.clock.now()) {
@@ -135,6 +142,13 @@ impl Host {
             Message::Audit(state) => {
                 self.ui.audit(&state, self.core.clock.now());
                 Task::none()
+            }
+            Message::Settings(state) => {
+                if self.ui.settings(&state) {
+                    self.refresh()
+                } else {
+                    Task::none()
+                }
             }
             Message::Ui(message) => {
                 let response = self.ui.update(message, self.core.clock.now());
@@ -170,7 +184,7 @@ impl Host {
 
     fn refresh(&mut self) -> Task<Message> {
         self.sync()
-            .chain(sift_ui::regions::collect().map(Message::Regions))
+            .chain(self.ui.collect_regions().map(Message::Regions))
     }
 
     /// Applies the surfaces the UI wants now and returns the window
@@ -195,6 +209,11 @@ impl Host {
         self.ui.theme()
     }
 
+    /// Every window shows at the size the user chose for the selected game
+    pub(super) fn scale_factor(&self, _window: window::Id) -> f32 {
+        self.ui.scale()
+    }
+
     pub(super) fn subscription(&self) -> Subscription<Message> {
         let core = &self.core;
         let snapshots = watched(SNAPSHOT_SUBSCRIPTION_ID, &core.snapshot);
@@ -203,6 +222,7 @@ impl Host {
         let regex = watched(REGEX_SUBSCRIPTION_ID, &core.regex);
         let history = watched(HISTORY_SUBSCRIPTION_ID, &core.history);
         let audits = watched(AUDIT_SUBSCRIPTION_ID, &core.audit);
+        let settings = watched(SETTINGS_SUBSCRIPTION_ID, &core.settings);
         let shutdown = Subscription::run_with(
             WatchSource {
                 id: SHUTDOWN_SUBSCRIPTION_ID,
@@ -222,6 +242,7 @@ impl Host {
             regex.map(Message::Regex),
             history.map(Message::History),
             audits.map(Message::Audit),
+            settings.map(Message::Settings),
             shutdown,
             tick,
             window::close_requests().map(Message::CloseRequested),
@@ -255,7 +276,7 @@ mod tests {
         history::{Checks, EntryId, PastCheck},
         price_check::{CheckId, Failure, GameData, PriceCheck, Prices, SearchId, SearchTerms},
         pricing::WallClock,
-        settings::GamePreferences,
+        settings::{GamePreferences, GameState},
     };
     use sift_game::{Game, LeagueId};
     use sift_platform_api::{KeyboardMode, SurfaceId, SurfaceRect};
@@ -422,6 +443,36 @@ mod tests {
             assert_eq!(*shown.borrow_and_update(), expected);
             drop(host.update(Message::Tick));
             assert!(!shown.has_changed().expect("the host has the sender"));
+        }
+    }
+
+    #[test]
+    fn a_new_size_scales_the_window_of_its_game_only() {
+        let mut host = host(true);
+        assert!((host.scale_factor(window::Id::unique()) - 1.0).abs() < f32::EPSILON);
+        let mut settings = SettingsState::default();
+        let chosen = GamePreferences {
+            size: 125.into(),
+            ..GamePreferences::default()
+        };
+        let state = GameState {
+            chosen,
+            ..GameState::default()
+        };
+        settings.set_game(Game::Poe2, state.clone());
+        drop(host.update(Message::Settings(settings.clone())));
+        let id = window::Id::unique();
+        assert!((host.scale_factor(id) - 1.0).abs() < f32::EPSILON);
+        drop(host.update(Message::SnapshotChanged(AppSnapshot { game: Game::Poe2 })));
+        assert!((host.scale_factor(id) - 1.25).abs() < f32::EPSILON);
+
+        drop(host.update(Message::PriceCheck(check(Prices::Loading))));
+        let calm = host.update(Message::Settings(settings.clone()));
+        assert_eq!(calm.units(), 0, "the same size");
+        settings.set_game(Game::Poe1, state);
+        let other = Message::SnapshotChanged(AppSnapshot { game: Game::Poe2 });
+        for reshaping in [Message::Settings(settings), other] {
+            assert!(host.update(reshaping).units() > 0, "collects the regions");
         }
     }
 

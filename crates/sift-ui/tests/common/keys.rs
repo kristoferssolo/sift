@@ -39,13 +39,17 @@ pub fn stops(screen: &mut Screen) -> Stops {
 
 /// Press the key `named`; returns the messages it sent
 pub fn press(screen: &mut Screen, named: Named) -> Vec<Message> {
-    let key = Key::Named(named);
+    press_with(screen, Modifiers::empty(), Key::Named(named))
+}
+
+/// Press `key` while `modifiers` are held; returns the messages it sent
+pub fn press_with(screen: &mut Screen, modifiers: Modifiers, key: Key) -> Vec<Message> {
     let event = Input::Keyboard(keyboard::Event::KeyPressed {
         modified_key: key.clone(),
         key,
         physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
         location: Location::Standard,
-        modifiers: Modifiers::empty(),
+        modifiers,
         text: None,
         repeat: false,
     });

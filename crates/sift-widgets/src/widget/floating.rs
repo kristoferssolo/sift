@@ -14,7 +14,7 @@ use iced::{
 ///
 /// The widget fills its surface and never lets the content leave it. While a
 /// drag runs, the widget tracks the pointer itself, wherever it goes, and
-/// reports the position once at the end. Escape reaches the content first.
+/// reports a new position once at the end. Escape reaches the content first.
 pub struct Floating<'a, Message, Theme, Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     position: Point,
@@ -34,6 +34,8 @@ struct State {
 struct Drag {
     /// The pointer relative to the content's corner
     grabbed: Point,
+    /// Where the content's corner was at first
+    start: Point,
     /// The content's corner relative to the surface's
     position: Point,
 }
@@ -166,9 +168,11 @@ where
                     ..bounds
                 };
                 if let Some(pointer) = cursor.position().filter(|at| grip.contains(*at)) {
+                    let corner = relative(bounds.position(), surface.position());
                     state.drag = Some(Drag {
                         grabbed: relative(pointer, bounds.position()),
-                        position: relative(bounds.position(), surface.position()),
+                        start: corner,
+                        position: corner,
                     });
                     shell.capture_event();
                 }
@@ -185,7 +189,11 @@ where
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if let Some(drag) = state.drag.take() {
-                    shell.publish((self.on_move)(drag.position));
+                    // The content may only show here because its own place
+                    // is off the surface, and a click must not forget that
+                    if drag.position != drag.start {
+                        shell.publish((self.on_move)(drag.position));
+                    }
                     shell.capture_event();
                 }
             }
@@ -367,6 +375,16 @@ mod tests {
         let (messages, corner) = window.send(&[moved(Point::new(400.0, 400.0))]);
         assert_eq!(messages, []);
         assert_eq!(corner, Point::new(124.0, 74.0), "the drag has ended");
+    }
+
+    #[test]
+    fn a_click_on_the_grip_moves_nothing() {
+        let mut window = Window::new();
+        window.position = Point::new(5000.0, 24.0);
+        let grip = Point::new(700.0, 30.0);
+        let (messages, corner) = window.send(&[(PRESS, grip), (RELEASE, grip)]);
+        assert_eq!(messages, []);
+        assert_eq!(corner, Point::new(600.0, 24.0));
     }
 
     #[test]

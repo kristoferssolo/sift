@@ -47,15 +47,33 @@ impl<T: HttpTransport + 'static, W: WallClock> LeagueLists for PricingService<T,
     }
 }
 
+fn listed(known: &Leagues) -> &[League] {
+    match known {
+        Leagues::Listed(leagues) => leagues,
+        Leagues::Loading | Leagues::Failed => &[],
+    }
+}
+
+/// The choice of the current league that takes the place of `choice`
+pub(super) fn following(choice: &LeagueChoice) -> LeagueChoice {
+    match choice {
+        LeagueChoice::Current { .. } => choice.clone(),
+        LeagueChoice::Fixed(_) => LeagueChoice::default(),
+    }
+}
+
+/// Name of the league that [`following`] `choice` leads to, once known
+pub(super) fn followed(choice: &LeagueChoice, known: &Leagues) -> Option<String> {
+    let league = resolve(&following(choice), listed(known))?;
+    Some(league.text.clone())
+}
+
 /// The league `choice` means, and whether it has ended
 ///
 /// A league that ended stays the user's choice. The current challenge league
 /// is Standard, the one league that always exists, until the list arrives.
 pub(super) fn current(choice: &LeagueChoice, known: &Leagues) -> (LeagueId, bool) {
-    let listed = match known {
-        Leagues::Listed(leagues) => leagues.as_slice(),
-        Leagues::Loading | Leagues::Failed => &[],
-    };
+    let listed = listed(known);
     match choice {
         LeagueChoice::Current { .. } => {
             let league = resolve(choice, listed).map(|league| league.id.clone());
@@ -99,6 +117,21 @@ mod tests {
         check(&fixed("Guild (PL123)"), &list, "Guild (PL123)", false);
         for unknown in [Leagues::Loading, Leagues::Failed, listed(&[])] {
             check(&fixed("Keepers"), &unknown, "Keepers", false);
+        }
+    }
+
+    #[test]
+    fn the_current_league_keeps_the_rules_of_the_choice() {
+        let list = listed(&["Dawn", "Hardcore Dawn", "Standard"]);
+        let hardcore = LeagueChoice::Current { hardcore: true };
+        let fixed = LeagueChoice::Fixed(LeagueId("Standard".to_owned()));
+        for (choice, name) in [
+            (LeagueChoice::default(), "Dawn"),
+            (fixed, "Dawn"),
+            (hardcore, "Hardcore Dawn"),
+        ] {
+            assert_eq!(followed(&choice, &list).as_deref(), Some(name));
+            assert_eq!(followed(&choice, &Leagues::Loading), None);
         }
     }
 

@@ -6,6 +6,7 @@ pub mod history;
 pub mod keys;
 pub mod regex;
 pub mod screen;
+pub mod settings;
 pub mod sweep;
 
 use std::sync::{Arc, LazyLock};
